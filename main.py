@@ -399,6 +399,7 @@ html,body{width:100%;max-width:100%;overflow-x:hidden;overscroll-behavior-x:none
  body.mobile-menu-open nav .nav-instagram{display:flex!important}
  body.mobile-menu-open nav button,body.mobile-menu-open nav a{display:flex!important;flex:0 0 auto!important;min-width:0!important;width:100%!important;height:auto!important;flex-direction:row!important;justify-content:flex-start!important;padding:12px!important;font-size:13px!important;color:#e9ecec!important}
  body.mobile-menu-open nav button.active{background:#173e32!important;color:#65d8a8!important}
+ body.vehicle-detail-open #bottomNav{display:none!important;visibility:hidden!important;pointer-events:none!important}
  .bottom-nav{position:fixed;z-index:5000;left:0;right:0;bottom:0;height:calc(72px + env(safe-area-inset-bottom));padding:5px 4px calc(5px + env(safe-area-inset-bottom));display:flex;align-items:stretch;justify-content:space-around;gap:2px;background:#242627;border-top:1px solid #3b3e40;box-shadow:0 -5px 22px #0005}
  .bottom-nav button{flex:1;min-width:0;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:4px;border:0;border-radius:8px;background:transparent;color:#aeb3b5;font-size:22px;cursor:pointer}
  .bottom-nav button small{font-size:10px;line-height:1.1;color:inherit}
