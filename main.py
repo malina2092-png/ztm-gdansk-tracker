@@ -900,8 +900,8 @@ body.stop-departures-open #myLocation {
 /* Puste znaczniki przystanków; tylko jeden busik pokazuje aktualną pozycję pojazdu. */
 .vehicle-detail-stops .course-stop-marker{position:absolute!important;top:50%!important;left:-25px!important;transform:translateY(-50%)!important;width:16px!important;height:16px!important;min-width:16px!important;min-height:16px!important;box-sizing:border-box!important;border:2px solid #00c477!important;border-radius:50%!important;background:#111!important;box-shadow:0 0 0 2px #111!important;padding:0!important;z-index:3!important}
 .vehicle-detail-stops .course-stop-marker:before,.vehicle-detail-stops .course-stop-marker:after{display:none!important}
-.vehicle-detail-stops .course-live-bus{position:absolute!important;left:2px!important;transform:translate(-50%,-50%)!important;width:22px!important;height:22px!important;display:grid!important;place-items:center!important;border-radius:50%!important;background:#009b68!important;border:2px solid #111!important;box-shadow:0 0 0 1px #009b68!important;z-index:4!important;pointer-events:none!important}
-.vehicle-detail-stops .course-live-bus svg{width:13px!important;height:13px!important;fill:#fff!important;display:block!important}
+.vehicle-detail-stops .course-live-bus{position:absolute!important;left:2px!important;transform:translate(-50%,-50%)!important;width:16px!important;height:16px!important;min-width:16px!important;min-height:16px!important;box-sizing:border-box!important;display:grid!important;place-items:center!important;border:2px solid #00c477!important;border-radius:50%!important;background:#111!important;box-shadow:0 0 0 2px #111!important;padding:0!important;margin:0!important;z-index:4!important;pointer-events:none!important}
+.vehicle-detail-stops .course-live-bus svg{width:9px!important;height:9px!important;fill:#fff!important;display:block!important}
 
 /* Trasa kończy się bez pustej przestrzeni; karta dopasowuje wysokość do zawartości. */
 .course-route-end{margin:2px 0 0 -17px;padding:12px 0 2px 17px;border-top:1px solid #303030;color:#00c477;font-size:11px;font-weight:800;letter-spacing:.7px;text-align:left}
@@ -1155,38 +1155,66 @@ function initBottomSheetDrag(selector){
  if(!card||card.dataset.dragReady==='1')return;
  card.dataset.dragReady='1';
  const isVehicle=card.classList.contains('vehicle-detail-card');
- const handle=isVehicle?card.querySelector('.vehicle-detail-grabber'):card;
- if(!handle)return;
- let active=false,startY=0,startHeight=0,pointerId=null;
+ let active=false,startY=0,startHeight=0,pointerId=null,touchId=null,startScroll=0;
  const minHeight=()=>window.innerHeight*.38;
  const maxHeight=()=>window.innerHeight*.94;
- const move=event=>{
-  if(!active||event.pointerId!==pointerId)return;
-  if(event.cancelable)event.preventDefault();
-  const next=Math.max(minHeight(),Math.min(maxHeight(),startHeight+startY-event.clientY));
-  card.style.setProperty('height',next+'px','important');
+ const setHeight=next=>{
+  const height=Math.max(minHeight(),Math.min(maxHeight(),next));
+  card.style.setProperty('height',height+'px','important');
   card.style.setProperty('max-height','94dvh','important');
   card.style.setProperty('min-height','38dvh','important');
-  if(isVehicle){
-   const actions=document.querySelector('.vehicle-detail-actions');
-   if(actions)actions.style.bottom=next+'px';
-  }
+  if(isVehicle){const actions=document.querySelector('.vehicle-detail-actions');if(actions)actions.style.bottom=height+'px';}
  };
- const finish=event=>{
-  if(!active|| (event&&event.pointerId!==undefined&&event.pointerId!==pointerId))return;
-  active=false;pointerId=null;card.classList.remove('sheet-dragging');
- };
+ const ignored=target=>!!target.closest('button,a,input,select,textarea,[contenteditable="true"],[data-no-sheet-drag]');
+ const finish=()=>{active=false;pointerId=null;touchId=null;card.classList.remove('sheet-dragging');};
+ if(isVehicle){
+  // Na telefonie gest można rozpocząć w dowolnym miejscu karty. Jeśli treść
+  // może się jeszcze przewijać, zachowujemy jej naturalne przewijanie.
+  card.addEventListener('touchstart',event=>{
+   if(event.touches.length!==1||ignored(event.target))return;
+   const touch=event.touches[0],content=document.getElementById('vehicleDetailContent');
+   active=true;touchId=touch.identifier;startY=touch.clientY;startHeight=card.getBoundingClientRect().height;startScroll=content?content.scrollTop:0;
+  },{passive:true});
+  card.addEventListener('touchmove',event=>{
+   if(!active||touchId===null)return;
+   const touch=Array.from(event.touches).find(item=>item.identifier===touchId);if(!touch)return;
+   const delta=startY-touch.clientY,content=document.getElementById('vehicleDetailContent');
+   const canExpand=delta>0&&card.getBoundingClientRect().height<maxHeight()-2;
+   const canCollapse=delta<0&&(!content||startScroll<=0);
+   if(!canExpand&&!canCollapse)return;
+   if(event.cancelable)event.preventDefault();
+   card.classList.add('sheet-dragging');
+   setHeight(startHeight+delta);
+  },{passive:false});
+  card.addEventListener('touchend',finish,{passive:true});
+  card.addEventListener('touchcancel',finish,{passive:true});
+  // Obsługa przeciągania myszą również działa z dowolnego miejsca karty.
+  card.addEventListener('pointerdown',event=>{
+   if(event.pointerType==='touch'||event.button!==0||ignored(event.target))return;
+   active=true;pointerId=event.pointerId;startY=event.clientY;startHeight=card.getBoundingClientRect().height;
+  });
+  window.addEventListener('pointermove',event=>{
+   if(!active||pointerId!==event.pointerId)return;
+   if(event.cancelable)event.preventDefault();card.classList.add('sheet-dragging');setHeight(startHeight+startY-event.clientY);
+  },{passive:false});
+  window.addEventListener('pointerup',finish);window.addEventListener('pointercancel',finish);
+  return;
+ }
+ const handle=card;
+ let stopActive=false,stopStartY=0,stopStartHeight=0;
  handle.addEventListener('pointerdown',event=>{
   if(event.pointerType==='mouse'&&event.button!==0)return;
-  if(active)return;
-  active=true;pointerId=event.pointerId;startY=event.clientY;startHeight=card.getBoundingClientRect().height;
-  card.classList.add('sheet-dragging');
-  if(event.cancelable)event.preventDefault();
+  if(stopActive)return;
+  stopActive=true;pointerId=event.pointerId;stopStartY=event.clientY;stopStartHeight=card.getBoundingClientRect().height;
+  card.classList.add('sheet-dragging');if(event.cancelable)event.preventDefault();
  });
- // Słuchamy na window, żeby przeciąganie nie urywało się po wyjściu palca poza kreskę.
- window.addEventListener('pointermove',move,{passive:false});
- window.addEventListener('pointerup',finish);
- window.addEventListener('pointercancel',finish);
+ const stopMove=event=>{
+  if(!stopActive||event.pointerId!==pointerId)return;
+  if(event.cancelable)event.preventDefault();
+  setHeight(stopStartHeight+stopStartY-event.clientY);
+ };
+ const stopFinish=event=>{if(!stopActive||(event&&event.pointerId!==undefined&&event.pointerId!==pointerId))return;stopActive=false;pointerId=null;card.classList.remove('sheet-dragging');};
+ window.addEventListener('pointermove',stopMove,{passive:false});window.addEventListener('pointerup',stopFinish);window.addEventListener('pointercancel',stopFinish);
 }function initStopCardResizing(){initBottomSheetDrag('.stop-departures-card');}
 function initVehicleCardResizing(){initBottomSheetDrag('.vehicle-detail-card');}
 initStopCardResizing();
@@ -1334,10 +1362,13 @@ async function loadVehicleRouteStops(routeId,tripId,vehicleCode,vehicle){
    const rows=box.querySelectorAll('.course-stop');
    const center=i=>rows[i]?rows[i].offsetTop+rows[i].offsetHeight/2:0;
    const y=center(lower)+(center(upper)-center(lower))*fraction;
+   const marker=rows[lower]?.querySelector('.course-stop-marker');
+   const boxRect=box.getBoundingClientRect(),markerRect=marker?.getBoundingClientRect();
+   const x=marker&&markerRect?markerRect.left-boxRect.left+markerRect.width/2:2;
    box.style.position='relative';
    const bus=document.createElement('span');bus.className='course-live-bus';bus.setAttribute('aria-label',fraction>0.08?'Pojazd pomiędzy przystankami':'Pojazd na przystanku');
    bus.innerHTML='<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 3h14a2 2 0 0 1 2 2v12a2 2 0 0 1-2 2v2h-2v-2H7v2H5v-2a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2zm0 2v7h14V5H5zm2 9a1.5 1.5 0 1 0 0 3 1.5 1.5 0 0 0 0-3zm10 0a1.5 1.5 0 1 0 0 3 1.5 1.5 0 0 0 0-3z"/></svg>';
-   bus.style.top=y+'px';box.appendChild(bus);
+   bus.style.left=x+'px';bus.style.top=y+'px';box.appendChild(bus);
   }
 
   if(currentIndex>0){
