@@ -886,7 +886,7 @@ body.stop-departures-open #myLocation {
 .vehicle-tab-panel{padding:10px 14px 14px!important}
 .vehicle-detail-section h3{color:#00a85a!important;font-size:14px!important;margin:8px 0 12px!important}
 .vehicle-detail-stops{border-left:4px solid #009b68!important;margin-left:24px!important;padding-left:17px!important}
-.vehicle-detail-stops .course-stop{position:relative!important;display:grid!important;grid-template-columns:minmax(0,1fr) auto!important;align-items:center!important;gap:8px!important;min-height:58px!important;padding:11px 0!important;border-bottom:1px solid #303030!important;overflow:visible!important}
+.vehicle-detail-stops .course-stop{position:relative!important;display:grid!important;grid-template-columns:minmax(0,1fr) auto!important;align-items:center!important;gap:8px!important;min-height:62px!important;padding:12px 0!important;border-bottom:1px solid #303030!important;overflow:visible!important}
 .course-stop-marker{position:absolute!important;left:-29px!important;width:20px!important;height:20px!important;min-height:20px!important;border:3px solid #009b68!important;border-radius:50%!important;background:#111!important}
 .course-stop-marker:before{display:none!important}.course-stop-marker:after{width:7px!important;height:7px!important;background:#00a56a!important;border:0!important;box-shadow:none!important}
 .course-stop-name b{font-size:clamp(12px,3.6vw,16px)!important;color:#eee!important}
@@ -897,7 +897,7 @@ body.stop-departures-open #myLocation {
 
 \n/* Przystanki na trasie: środek znacznika dokładnie na osi pionowej linii + mały busik. */\n.vehicle-detail-stops .course-stop-marker{position:absolute!important;left:-29px!important;top:50%!important;transform:translateY(-50%)!important;width:20px!important;height:20px!important;min-height:20px!important;display:grid!important;place-items:center!important;padding:0!important;border:2px solid #111!important;border-radius:50%!important;background:#009b68!important;z-index:2!important;box-shadow:0 0 0 1px #009b68!important}\n.vehicle-detail-stops .course-stop-marker:before{display:none!important}\n.vehicle-detail-stops .course-stop-marker:after{display:none!important}\n.vehicle-detail-stops .course-stop-marker svg{display:block!important;width:11px!important;height:11px!important;fill:#fff!important}\n
 /* Puste znaczniki przystanków; tylko jeden busik pokazuje aktualną pozycję pojazdu. */
-.vehicle-detail-stops .course-stop-marker{top:50%!important;left:-29px!important;transform:translateY(-50%)!important;width:12px!important;height:12px!important;min-height:12px!important;border:2px solid #00a56a!important;border-radius:50%!important;background:#111!important;box-shadow:none!important;padding:0!important}
+.vehicle-detail-stops .course-stop-marker{position:absolute!important;top:50%!important;left:-25px!important;transform:translateY(-50%)!important;width:16px!important;height:16px!important;min-width:16px!important;min-height:16px!important;box-sizing:border-box!important;border:2px solid #00c477!important;border-radius:50%!important;background:#111!important;box-shadow:0 0 0 2px #111!important;padding:0!important;z-index:3!important}
 .vehicle-detail-stops .course-stop-marker:before,.vehicle-detail-stops .course-stop-marker:after{display:none!important}
 .vehicle-detail-stops .course-live-bus{position:absolute!important;left:2px!important;transform:translate(-50%,-50%)!important;width:22px!important;height:22px!important;display:grid!important;place-items:center!important;border-radius:50%!important;background:#009b68!important;border:2px solid #111!important;box-shadow:0 0 0 1px #009b68!important;z-index:4!important;pointer-events:none!important}
 .vehicle-detail-stops .course-live-bus svg{width:13px!important;height:13px!important;fill:#fff!important;display:block!important}
@@ -1133,42 +1133,59 @@ function initBottomSheetDrag(selector){
  const card=document.querySelector(selector);
  if(!card||card.dataset.dragReady==='1')return;
  card.dataset.dragReady='1';
- let startY=0,startHeight=0,dragging=false,moved=false,pointerId=null;
- // Gestures started anywhere on the sheet resize it vertically; width is never changed.
- card.style.touchAction='none';
- card.style.height=card.style.height||'58dvh';
- card.style.maxHeight='94dvh';
- const move=event=>{
-  if(!dragging||(pointerId!==null&&event.pointerId!==undefined&&event.pointerId!==pointerId))return;
-  const delta=startY-event.clientY;
-  if(Math.abs(delta)>5)moved=true;
-  if(!moved)return;
-  if(event.cancelable)event.preventDefault();
-  const next=Math.max(window.innerHeight*.38,Math.min(window.innerHeight*.94,startHeight+delta));
-  card.style.height=next+'px';
-  if(card.classList.contains('vehicle-detail-card')){const actions=document.querySelector('.vehicle-detail-actions');if(actions)actions.style.bottom=next+'px';}
-  card.style.maxHeight='94dvh';
+ let startY=0,startHeight=0,dragging=false,pointerId=null,touchId=null;
+ const minHeight=()=>window.innerHeight*.38;
+ const maxHeight=()=>window.innerHeight*.94;
+ const applyHeight=clientY=>{
+  const delta=startY-clientY;
+  if(Math.abs(delta)<3)return;
+  const next=Math.max(minHeight(),Math.min(maxHeight(),startHeight+delta));
+  card.style.setProperty('height',next+'px','important');
+  card.style.setProperty('max-height','94dvh','important');
+  card.style.setProperty('min-height','38dvh','important');
+  if(card.classList.contains('vehicle-detail-card')){
+   const actions=document.querySelector('.vehicle-detail-actions');
+   if(actions)actions.style.bottom=next+'px';
+  }
  };
- const stop=event=>{
+ const finish=()=>{
   if(!dragging)return;
-  dragging=false;
-  try{if(pointerId!==null&&card.hasPointerCapture(pointerId))card.releasePointerCapture(pointerId);}catch(_){}
-  pointerId=null;
+  dragging=false;pointerId=null;touchId=null;
   card.classList.remove('sheet-dragging');
  };
  card.addEventListener('pointerdown',event=>{
   if(event.pointerType==='mouse'&&event.button!==0)return;
-  if(event.target.closest('[data-no-sheet-drag]'))return;
-  dragging=true;moved=false;pointerId=event.pointerId;
-  startY=event.clientY;startHeight=card.getBoundingClientRect().height;
+  if(event.target.closest('button,input,select,textarea,[data-no-sheet-drag]'))return;
+  dragging=true;pointerId=event.pointerId;startY=event.clientY;startHeight=card.getBoundingClientRect().height;
   card.classList.add('sheet-dragging');
   try{card.setPointerCapture(pointerId);}catch(_){}
  });
- card.addEventListener('pointermove',move,{passive:false});
- card.addEventListener('pointerup',stop);
- card.addEventListener('pointercancel',stop);
-}
-function initStopCardResizing(){initBottomSheetDrag('.stop-departures-card');}
+ card.addEventListener('pointermove',event=>{
+  if(!dragging||pointerId!==event.pointerId)return;
+  if(event.cancelable)event.preventDefault();
+  applyHeight(event.clientY);
+ },{passive:false});
+ card.addEventListener('pointerup',finish);
+ card.addEventListener('pointercancel',finish);
+ card.addEventListener('lostpointercapture',finish);
+ // Fallback for iOS Safari: touch events keep the sheet draggable even if pointer capture is interrupted.
+ card.addEventListener('touchstart',event=>{
+  if(event.target.closest('button,input,select,textarea,[data-no-sheet-drag]'))return;
+  if(!event.touches.length)return;
+  const touch=event.touches[0];dragging=true;touchId=touch.identifier;
+  startY=touch.clientY;startHeight=card.getBoundingClientRect().height;
+  card.classList.add('sheet-dragging');
+ },{passive:true});
+ card.addEventListener('touchmove',event=>{
+  if(!dragging||touchId===null)return;
+  const touch=Array.from(event.touches).find(item=>item.identifier===touchId);
+  if(!touch)return;
+  if(event.cancelable)event.preventDefault();
+  applyHeight(touch.clientY);
+ },{passive:false});
+ card.addEventListener('touchend',finish,{passive:true});
+ card.addEventListener('touchcancel',finish,{passive:true});
+}function initStopCardResizing(){initBottomSheetDrag('.stop-departures-card');}
 function initVehicleCardResizing(){initBottomSheetDrag('.vehicle-detail-card');}
 initStopCardResizing();
 initVehicleCardResizing();
