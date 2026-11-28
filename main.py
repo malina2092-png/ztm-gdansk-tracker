@@ -46,7 +46,8 @@ _STOP_TIMES_CACHE_MAX_ENTRIES = 1
 _STOP_TIME_FIELDS = {
     "routeId", "route_id", "tripId", "trip_id", "stopId", "stop_id",
     "stopSequence", "stop_sequence", "departureTime", "departure_time",
-    "arrivalTime", "arrival_time", "departure", "arrival", "time",
+    "arrivalTime", "arrival_time", "departure", "arrival", "time", "scheduledTime", "scheduled_time",
+    "theoreticalTime", "theoretical_time", "estimatedTime", "estimated_time",
     "busServiceName", "bus_service_name", "vehicleService",
     "vehicle_service", "order", "noteDescription", "noteSymbol",
 }
@@ -898,13 +899,13 @@ body.stop-departures-open #myLocation {
 /* Puste znaczniki przystanków; tylko jeden busik pokazuje aktualną pozycję pojazdu. */
 .vehicle-detail-stops .course-stop-marker{top:50%!important;left:-29px!important;transform:translateY(-50%)!important;width:12px!important;height:12px!important;min-height:12px!important;border:2px solid #00a56a!important;border-radius:50%!important;background:#111!important;box-shadow:none!important;padding:0!important}
 .vehicle-detail-stops .course-stop-marker:before,.vehicle-detail-stops .course-stop-marker:after{display:none!important}
-.vehicle-detail-stops .course-live-bus{position:absolute!important;left:5px!important;transform:translate(-50%,-50%)!important;width:22px!important;height:22px!important;display:grid!important;place-items:center!important;border-radius:50%!important;background:#009b68!important;border:2px solid #111!important;box-shadow:0 0 0 1px #009b68!important;z-index:4!important;pointer-events:none!important}
+.vehicle-detail-stops .course-live-bus{position:absolute!important;left:2px!important;transform:translate(-50%,-50%)!important;width:22px!important;height:22px!important;display:grid!important;place-items:center!important;border-radius:50%!important;background:#009b68!important;border:2px solid #111!important;box-shadow:0 0 0 1px #009b68!important;z-index:4!important;pointer-events:none!important}
 .vehicle-detail-stops .course-live-bus svg{width:13px!important;height:13px!important;fill:#fff!important;display:block!important}
 
 /* Trasa kończy się bez pustej przestrzeni; karta dopasowuje wysokość do zawartości. */
 .course-route-end{margin:2px 0 0 -17px;padding:12px 0 2px 17px;border-top:1px solid #303030;color:#00c477;font-size:11px;font-weight:800;letter-spacing:.7px;text-align:left}
-.vehicle-detail-card{height:auto!important;min-height:0!important;max-height:74dvh!important;overflow-y:auto!important;overflow-x:hidden!important;padding-bottom:calc(6px + env(safe-area-inset-bottom))!important}
-#vehicleDetailContent{flex:0 1 auto!important;min-height:0!important;overflow:visible!important}
+.vehicle-detail-card{height:74dvh;min-height:38dvh!important;max-height:94dvh!important;overflow:hidden!important;display:flex!important;flex-direction:column!important;padding-bottom:calc(6px + env(safe-area-inset-bottom))!important;touch-action:none!important}
+#vehicleDetailContent{flex:1 1 auto!important;min-height:0!important;overflow-y:auto!important;overflow-x:hidden!important;overscroll-behavior:contain!important;-webkit-overflow-scrolling:touch!important}
 @media(min-width:701px){.vehicle-detail-card{height:auto!important;max-height:74vh!important}}
 
 /* Równe, symetryczne zakładki karty pojazdu. */
@@ -1324,6 +1325,9 @@ async function loadVehicleRouteStops(routeId,tripId,vehicleCode,vehicle){
    window.setTimeout(()=>{
     if(String(selectedVehicleCode)!==String(vehicleCode))return;
     box.querySelectorAll('.course-stop.passed').forEach(row=>row.remove());
+    const liveBus=box.querySelector('.course-live-bus');
+    const firstVisible=box.querySelector('.course-stop:not(.passed)');
+    if(liveBus&&firstVisible){liveBus.style.top=(firstVisible.offsetTop+firstVisible.offsetHeight/2)+'px';}
    },700);
   }
  }catch(error){
@@ -2127,11 +2131,15 @@ async def get_vehicle_route(route_id: str, trip_id: str, lat: float = None, lon:
             estimated_time = None
             if time_value:
                 try:
-                    raw_time = str(time_value).replace("Z", "+00:00")
+                    raw_time = str(time_value).strip().replace("Z", "+00:00")
                     try:
                         parsed = datetime.fromisoformat(raw_time)
                     except ValueError:
-                        parsed = datetime.strptime(raw_time[:8], "%H:%M:%S")
+                        clock_value = raw_time[:8]
+                        try:
+                            parsed = datetime.strptime(clock_value, "%H:%M:%S")
+                        except ValueError:
+                            parsed = datetime.strptime(raw_time[:5], "%H:%M")
                     scheduled_time = parsed.strftime("%H:%M")
                     if delay is not None:
                         adjusted = datetime(2000, 1, 1, parsed.hour, parsed.minute, parsed.second) + timedelta(seconds=delay)
