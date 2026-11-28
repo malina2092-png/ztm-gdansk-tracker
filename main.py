@@ -906,6 +906,11 @@ body.stop-departures-open #myLocation {
 .vehicle-detail-card{height:auto!important;min-height:0!important;max-height:74dvh!important;overflow-y:auto!important;overflow-x:hidden!important;padding-bottom:calc(6px + env(safe-area-inset-bottom))!important}
 #vehicleDetailContent{flex:0 1 auto!important;min-height:0!important;overflow:visible!important}
 @media(min-width:701px){.vehicle-detail-card{height:auto!important;max-height:74vh!important}}
+
+/* Równe, symetryczne zakładki karty pojazdu. */
+.vehicle-detail-tabs{display:grid!important;grid-template-columns:repeat(3,minmax(0,1fr))!important;align-items:stretch!important;width:100%!important;gap:0!important}
+.vehicle-detail-tabs button{display:flex!important;align-items:center!important;justify-content:center!important;min-width:0!important;min-height:46px!important;height:46px!important;margin:0!important;padding:8px 4px 9px!important;text-align:center!important;white-space:normal!important;line-height:1.15!important;box-sizing:border-box!important;border-left:0!important;border-right:0!important}
+.vehicle-detail-tabs button.active{border-bottom-width:3px!important}
 </style>
 </head>
 <body class="menu-closed">
