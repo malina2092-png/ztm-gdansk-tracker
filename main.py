@@ -900,6 +900,12 @@ body.stop-departures-open #myLocation {
 .vehicle-detail-stops .course-stop-marker:before,.vehicle-detail-stops .course-stop-marker:after{display:none!important}
 .vehicle-detail-stops .course-live-bus{position:absolute!important;left:5px!important;transform:translate(-50%,-50%)!important;width:22px!important;height:22px!important;display:grid!important;place-items:center!important;border-radius:50%!important;background:#009b68!important;border:2px solid #111!important;box-shadow:0 0 0 1px #009b68!important;z-index:4!important;pointer-events:none!important}
 .vehicle-detail-stops .course-live-bus svg{width:13px!important;height:13px!important;fill:#fff!important;display:block!important}
+
+/* Trasa kończy się bez pustej przestrzeni; karta dopasowuje wysokość do zawartości. */
+.course-route-end{margin:2px 0 0 -17px;padding:12px 0 2px 17px;border-top:1px solid #303030;color:#00c477;font-size:11px;font-weight:800;letter-spacing:.7px;text-align:left}
+.vehicle-detail-card{height:auto!important;min-height:0!important;max-height:74dvh!important;overflow-y:auto!important;overflow-x:hidden!important;padding-bottom:calc(6px + env(safe-area-inset-bottom))!important}
+#vehicleDetailContent{flex:0 1 auto!important;min-height:0!important;overflow:visible!important}
+@media(min-width:701px){.vehicle-detail-card{height:auto!important;max-height:74vh!important}}
 </style>
 </head>
 <body class="menu-closed">
@@ -1294,7 +1300,7 @@ async function loadVehicleRouteStops(routeId,tripId,vehicleCode,vehicle){
    const passed=index<currentIndex?' passed':'';
    const stopLabel=(stop.name||'Przystanek')+(stop.code&&!String(stop.name||'').endsWith(String(stop.code))?' '+stop.code:'');
    return '<div class="course-stop'+passed+'" data-stop-index="'+index+'"><span class="course-stop-marker" aria-hidden="true"></span><span class="course-stop-name"><b>'+safe(stopLabel)+'</b></span>'+time+'</div>';
-  }).join('');
+  }).join('')+'<div class="course-route-end">KONIEC TRASY</div>';
   // Busik pokazuje bieżącą pozycję: na przystanku albo pomiędzy dwoma przystankami.
   const oldBus=box.querySelector('.course-live-bus');if(oldBus)oldBus.remove();
   if(stops.length){
