@@ -912,6 +912,15 @@ body.stop-departures-open #myLocation {
 .vehicle-detail-tabs{display:grid!important;grid-template-columns:repeat(3,minmax(0,1fr))!important;align-items:stretch!important;width:100%!important;gap:0!important}
 .vehicle-detail-tabs button{display:flex!important;align-items:center!important;justify-content:center!important;min-width:0!important;min-height:46px!important;height:46px!important;margin:0!important;padding:8px 4px 9px!important;text-align:center!important;white-space:normal!important;line-height:1.15!important;box-sizing:border-box!important;border-left:0!important;border-right:0!important}
 .vehicle-detail-tabs button.active{border-bottom-width:3px!important}
+
+/* Karta pojazdu: jedna kreska do rozsuwania, a cała zawartość (w tym przystanki) przewijalna. */
+.vehicle-detail-card{touch-action:pan-y!important}
+.vehicle-detail-grabber{display:block!important;position:relative!important;flex:0 0 4px!important;width:42px!important;height:4px!important;min-height:4px!important;margin:2px auto 10px!important;padding:0!important;border:0!important;border-radius:4px!important;background:#777!important;touch-action:none!important;cursor:ns-resize!important}
+#vehicleDetailContent{touch-action:pan-y!important;overflow-y:auto!important;overscroll-behavior-y:contain!important;-webkit-overflow-scrolling:touch!important}
+.vehicle-detail-stops{touch-action:pan-y!important}
+.vehicle-detail-stops .course-stop{position:relative!important}
+.vehicle-detail-stops .course-stop-marker{left:-27px!important;top:50%!important;transform:translateY(-50%)!important;width:16px!important;height:16px!important;min-height:16px!important;box-sizing:border-box!important;display:grid!important;place-items:center!important;border:2px solid #00c477!important;border-radius:50%!important;background:#111!important;padding:0!important}
+.vehicle-detail-stops .course-stop-marker:before,.vehicle-detail-stops .course-stop-marker:after{display:none!important}
 </style>
 </head>
 <body class="menu-closed">
@@ -1133,6 +1142,11 @@ function initBottomSheetDrag(selector){
  const card=document.querySelector(selector);
  if(!card||card.dataset.dragReady==='1')return;
  card.dataset.dragReady='1';
+ // Karta pojazdu zmienia wysokość wyłącznie po złapaniu pojedynczej kreski u góry.
+ // Treść i lista przystanków pozostają normalnie przewijalne.
+ const handle=card.classList.contains('vehicle-detail-card')
+  ?card.querySelector('.vehicle-detail-grabber'):card;
+ if(!handle)return;
  let startY=0,startHeight=0,dragging=false,pointerId=null,touchId=null;
  const minHeight=()=>window.innerHeight*.38;
  const maxHeight=()=>window.innerHeight*.94;
@@ -1153,38 +1167,35 @@ function initBottomSheetDrag(selector){
   dragging=false;pointerId=null;touchId=null;
   card.classList.remove('sheet-dragging');
  };
- card.addEventListener('pointerdown',event=>{
+ handle.addEventListener('pointerdown',event=>{
   if(event.pointerType==='mouse'&&event.button!==0)return;
-  if(event.target.closest('button,input,select,textarea,[data-no-sheet-drag]'))return;
   dragging=true;pointerId=event.pointerId;startY=event.clientY;startHeight=card.getBoundingClientRect().height;
   card.classList.add('sheet-dragging');
-  try{card.setPointerCapture(pointerId);}catch(_){}
+  try{handle.setPointerCapture(pointerId);}catch(_){}
  });
- card.addEventListener('pointermove',event=>{
+ handle.addEventListener('pointermove',event=>{
   if(!dragging||pointerId!==event.pointerId)return;
   if(event.cancelable)event.preventDefault();
   applyHeight(event.clientY);
  },{passive:false});
- card.addEventListener('pointerup',finish);
- card.addEventListener('pointercancel',finish);
- card.addEventListener('lostpointercapture',finish);
- // Fallback for iOS Safari: touch events keep the sheet draggable even if pointer capture is interrupted.
- card.addEventListener('touchstart',event=>{
-  if(event.target.closest('button,input,select,textarea,[data-no-sheet-drag]'))return;
+ handle.addEventListener('pointerup',finish);
+ handle.addEventListener('pointercancel',finish);
+ handle.addEventListener('lostpointercapture',finish);
+ handle.addEventListener('touchstart',event=>{
   if(!event.touches.length)return;
   const touch=event.touches[0];dragging=true;touchId=touch.identifier;
   startY=touch.clientY;startHeight=card.getBoundingClientRect().height;
   card.classList.add('sheet-dragging');
  },{passive:true});
- card.addEventListener('touchmove',event=>{
+ handle.addEventListener('touchmove',event=>{
   if(!dragging||touchId===null)return;
   const touch=Array.from(event.touches).find(item=>item.identifier===touchId);
   if(!touch)return;
   if(event.cancelable)event.preventDefault();
   applyHeight(touch.clientY);
  },{passive:false});
- card.addEventListener('touchend',finish,{passive:true});
- card.addEventListener('touchcancel',finish,{passive:true});
+ handle.addEventListener('touchend',finish,{passive:true});
+ handle.addEventListener('touchcancel',finish,{passive:true});
 }function initStopCardResizing(){initBottomSheetDrag('.stop-departures-card');}
 function initVehicleCardResizing(){initBottomSheetDrag('.vehicle-detail-card');}
 initStopCardResizing();
