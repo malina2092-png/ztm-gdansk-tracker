@@ -921,6 +921,17 @@ body.stop-departures-open #myLocation {
 .vehicle-detail-stops .course-stop{position:relative!important}
 .vehicle-detail-stops .course-stop-marker{left:-27px!important;top:50%!important;transform:translateY(-50%)!important;width:16px!important;height:16px!important;min-height:16px!important;box-sizing:border-box!important;display:grid!important;place-items:center!important;border:2px solid #00c477!important;border-radius:50%!important;background:#111!important;padding:0!important}
 .vehicle-detail-stops .course-stop-marker:before,.vehicle-detail-stops .course-stop-marker:after{display:none!important}
+
+/* Finalna obsługa karty: szeroka strefa chwytu, jedna widoczna kreska, przewijanie treści. */
+.vehicle-detail-card{display:flex!important;flex-direction:column!important;overflow:hidden!important;touch-action:pan-y!important}
+.vehicle-detail-grabber{position:relative!important;display:block!important;flex:0 0 44px!important;width:100%!important;height:44px!important;min-height:44px!important;margin:0!important;padding:0!important;border:0!important;border-radius:0!important;background:transparent!important;touch-action:none!important;user-select:none!important;-webkit-user-select:none!important;cursor:ns-resize!important}
+.vehicle-detail-grabber:before{content:""!important;position:absolute!important;left:50%!important;top:50%!important;transform:translate(-50%,-50%)!important;width:42px!important;height:4px!important;border-radius:4px!important;background:#777!important;display:block!important}
+.vehicle-detail-grabber:after{display:none!important}
+#vehicleDetailContent{display:block!important;flex:1 1 0%!important;height:0!important;min-height:0!important;max-height:none!important;overflow-y:auto!important;overflow-x:hidden!important;overscroll-behavior-y:contain!important;-webkit-overflow-scrolling:touch!important;touch-action:pan-y!important}
+.vehicle-detail-stops{overflow:visible!important;touch-action:pan-y!important}
+.vehicle-detail-stops .course-stop{position:relative!important}
+.vehicle-detail-stops .course-stop-marker{position:absolute!important;left:-27px!important;top:50%!important;transform:translateY(-50%)!important;width:16px!important;height:16px!important;min-width:16px!important;min-height:16px!important;box-sizing:border-box!important;border:2px solid #00c477!important;border-radius:50%!important;background:#111!important;padding:0!important;margin:0!important;z-index:3!important}
+.vehicle-detail-stops .course-stop-marker:before,.vehicle-detail-stops .course-stop-marker:after{content:none!important;display:none!important}
 </style>
 </head>
 <body class="menu-closed">
@@ -1142,60 +1153,39 @@ function initBottomSheetDrag(selector){
  const card=document.querySelector(selector);
  if(!card||card.dataset.dragReady==='1')return;
  card.dataset.dragReady='1';
- // Karta pojazdu zmienia wysokość wyłącznie po złapaniu pojedynczej kreski u góry.
- // Treść i lista przystanków pozostają normalnie przewijalne.
- const handle=card.classList.contains('vehicle-detail-card')
-  ?card.querySelector('.vehicle-detail-grabber'):card;
+ const isVehicle=card.classList.contains('vehicle-detail-card');
+ const handle=isVehicle?card.querySelector('.vehicle-detail-grabber'):card;
  if(!handle)return;
- let startY=0,startHeight=0,dragging=false,pointerId=null,touchId=null;
+ let active=false,startY=0,startHeight=0,pointerId=null;
  const minHeight=()=>window.innerHeight*.38;
  const maxHeight=()=>window.innerHeight*.94;
- const applyHeight=clientY=>{
-  const delta=startY-clientY;
-  if(Math.abs(delta)<3)return;
-  const next=Math.max(minHeight(),Math.min(maxHeight(),startHeight+delta));
+ const move=event=>{
+  if(!active||event.pointerId!==pointerId)return;
+  if(event.cancelable)event.preventDefault();
+  const next=Math.max(minHeight(),Math.min(maxHeight(),startHeight+startY-event.clientY));
   card.style.setProperty('height',next+'px','important');
   card.style.setProperty('max-height','94dvh','important');
   card.style.setProperty('min-height','38dvh','important');
-  if(card.classList.contains('vehicle-detail-card')){
+  if(isVehicle){
    const actions=document.querySelector('.vehicle-detail-actions');
    if(actions)actions.style.bottom=next+'px';
   }
  };
- const finish=()=>{
-  if(!dragging)return;
-  dragging=false;pointerId=null;touchId=null;
-  card.classList.remove('sheet-dragging');
+ const finish=event=>{
+  if(!active|| (event&&event.pointerId!==undefined&&event.pointerId!==pointerId))return;
+  active=false;pointerId=null;card.classList.remove('sheet-dragging');
  };
  handle.addEventListener('pointerdown',event=>{
   if(event.pointerType==='mouse'&&event.button!==0)return;
-  dragging=true;pointerId=event.pointerId;startY=event.clientY;startHeight=card.getBoundingClientRect().height;
+  if(active)return;
+  active=true;pointerId=event.pointerId;startY=event.clientY;startHeight=card.getBoundingClientRect().height;
   card.classList.add('sheet-dragging');
-  try{handle.setPointerCapture(pointerId);}catch(_){}
+  if(event.cancelable)event.preventDefault();
  });
- handle.addEventListener('pointermove',event=>{
-  if(!dragging||pointerId!==event.pointerId)return;
-  if(event.cancelable)event.preventDefault();
-  applyHeight(event.clientY);
- },{passive:false});
- handle.addEventListener('pointerup',finish);
- handle.addEventListener('pointercancel',finish);
- handle.addEventListener('lostpointercapture',finish);
- handle.addEventListener('touchstart',event=>{
-  if(!event.touches.length)return;
-  const touch=event.touches[0];dragging=true;touchId=touch.identifier;
-  startY=touch.clientY;startHeight=card.getBoundingClientRect().height;
-  card.classList.add('sheet-dragging');
- },{passive:true});
- handle.addEventListener('touchmove',event=>{
-  if(!dragging||touchId===null)return;
-  const touch=Array.from(event.touches).find(item=>item.identifier===touchId);
-  if(!touch)return;
-  if(event.cancelable)event.preventDefault();
-  applyHeight(touch.clientY);
- },{passive:false});
- handle.addEventListener('touchend',finish,{passive:true});
- handle.addEventListener('touchcancel',finish,{passive:true});
+ // Słuchamy na window, żeby przeciąganie nie urywało się po wyjściu palca poza kreskę.
+ window.addEventListener('pointermove',move,{passive:false});
+ window.addEventListener('pointerup',finish);
+ window.addEventListener('pointercancel',finish);
 }function initStopCardResizing(){initBottomSheetDrag('.stop-departures-card');}
 function initVehicleCardResizing(){initBottomSheetDrag('.vehicle-detail-card');}
 initStopCardResizing();
