@@ -894,7 +894,7 @@ body.stop-departures-open #myLocation {
 .vehicle-detail-field{background:#191919!important;border:1px solid #303030!important;border-radius:4px!important}
 @media(max-width:700px){.vehicle-detail-card{height:74dvh!important;max-height:94dvh!important;width:100vw!important;border-radius:0!important}.vehicle-detail-actions{bottom:74dvh!important}.vehicle-detail-head{padding-left:14px!important}}
 
-</style>
+\n/* Przystanki na trasie: środek znacznika dokładnie na osi pionowej linii + mały busik. */\n.vehicle-detail-stops .course-stop-marker{position:absolute!important;left:-29px!important;top:50%!important;transform:translateY(-50%)!important;width:20px!important;height:20px!important;min-height:20px!important;display:grid!important;place-items:center!important;padding:0!important;border:2px solid #111!important;border-radius:50%!important;background:#009b68!important;z-index:2!important;box-shadow:0 0 0 1px #009b68!important}\n.vehicle-detail-stops .course-stop-marker:before{display:none!important}\n.vehicle-detail-stops .course-stop-marker:after{display:none!important}\n.vehicle-detail-stops .course-stop-marker svg{display:block!important;width:11px!important;height:11px!important;fill:#fff!important}\n</style>
 </head>
 <body class="menu-closed">
 <button id="menuToggle" onclick="toggleMenu()" aria-label="Otwórz lub zamknij menu">☰</button>\n
@@ -1287,7 +1287,7 @@ async function loadVehicleRouteStops(routeId,tripId,vehicleCode,vehicle){
     :'<span class="course-stop-time">'+safe(stop.estimatedTime||stop.scheduledTime||'—')+'</span>';
    const passed=index<currentIndex?' passed':'';
    const stopLabel=(stop.name||'Przystanek')+(stop.code&&!String(stop.name||'').endsWith(String(stop.code))?' '+stop.code:'');
-   return '<div class="course-stop'+passed+'" data-stop-index="'+index+'"><span class="course-stop-marker" aria-hidden="true"></span><span class="course-stop-name"><b>'+safe(stopLabel)+'</b></span>'+time+'</div>';
+   return '<div class="course-stop'+passed+'" data-stop-index="'+index+'"><span class="course-stop-marker" aria-hidden="true"><svg viewBox="0 0 24 24" focusable="false"><path d="M5 3h14a2 2 0 0 1 2 2v12a2 2 0 0 1-2 2v2h-2v-2H7v2H5v-2a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2zm0 2v7h14V5H5zm2 9a1.5 1.5 0 1 0 0 3 1.5 1.5 0 0 0 0-3zm10 0a1.5 1.5 0 1 0 0 3 1.5 1.5 0 0 0 0-3z"/></svg></span><span class="course-stop-name"><b>'+safe(stopLabel)+'</b></span>'+time+'</div>';
   }).join('');
 
   if(currentIndex>0){
