@@ -1420,11 +1420,17 @@ async function loadVehicleRouteStops(routeId,tripId,vehicleCode,vehicle){
    const position=Math.max(0,Math.min(stops.length-1,Number(data.currentIndex)||0));
    const lower=Math.floor(position),upper=Math.min(stops.length-1,lower+1),fraction=position-lower;
    const rows=box.querySelectorAll('.course-stop');
-   const center=i=>rows[i]?rows[i].offsetTop+rows[i].offsetHeight/2:0;
-   const y=center(lower)+(center(upper)-center(lower))*fraction;
-   const marker=rows[lower]?.querySelector('.course-stop-marker');
-   const boxRect=box.getBoundingClientRect(),markerRect=marker?.getBoundingClientRect();
-   const x=marker&&markerRect?markerRect.left-boxRect.left+markerRect.width/2:2;
+   const boxRect=box.getBoundingClientRect();
+   // Pozycję busika licz bezpośrednio ze środków kropek, a nie z wysokości wierszy.
+   // Dzięki temu busik trafia dokładnie w oś pionowej linii i środek znacznika.
+   const markerAt=i=>rows[i]?.querySelector('.course-stop-marker');
+   const markerCenter=i=>{
+    const rect=markerAt(i)?.getBoundingClientRect();
+    return rect?{x:rect.left-boxRect.left+rect.width/2,y:rect.top-boxRect.top+box.scrollTop+rect.height/2}:null;
+   };
+   const a=markerCenter(lower),b=markerCenter(upper)||a;
+   const x=a?a.x:24;
+   const y=a&&b?a.y+(b.y-a.y)*fraction:0;
    box.style.position='relative';
    const bus=document.createElement('span');bus.className='course-live-bus';bus.setAttribute('aria-label',fraction>0.08?'Pojazd pomiędzy przystankami':'Pojazd na przystanku');
    bus.innerHTML='<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 3h14a2 2 0 0 1 2 2v12a2 2 0 0 1-2 2v2h-2v-2H7v2H5v-2a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2zm0 2v7h14V5H5zm2 9a1.5 1.5 0 1 0 0 3 1.5 1.5 0 0 0 0-3zm10 0a1.5 1.5 0 1 0 0 3 1.5 1.5 0 0 0 0-3z"/></svg>';
@@ -1437,7 +1443,14 @@ async function loadVehicleRouteStops(routeId,tripId,vehicleCode,vehicle){
     box.querySelectorAll('.course-stop.passed').forEach(row=>row.remove());
     const liveBus=box.querySelector('.course-live-bus');
     const firstVisible=box.querySelector('.course-stop:not(.passed)');
-    if(liveBus&&firstVisible){liveBus.style.top=(firstVisible.offsetTop+firstVisible.offsetHeight/2)+'px';}
+    if(liveBus&&firstVisible){
+     const dot=firstVisible.querySelector('.course-stop-marker');
+     if(dot){
+      const br=box.getBoundingClientRect(),dr=dot.getBoundingClientRect();
+      liveBus.style.left=(dr.left-br.left+dr.width/2)+'px';
+      liveBus.style.top=(dr.top-br.top+box.scrollTop+dr.height/2)+'px';
+     }
+    }
    },700);
   }
  }catch(error){
