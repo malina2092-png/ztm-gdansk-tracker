@@ -933,6 +933,54 @@ body.stop-departures-open #myLocation {
 .vehicle-detail-stops .course-stop{position:relative!important}
 .vehicle-detail-stops .course-stop-marker{position:absolute!important;left:-27px!important;top:50%!important;transform:translateY(-50%)!important;width:16px!important;height:16px!important;min-width:16px!important;min-height:16px!important;box-sizing:border-box!important;border:2px solid #00c477!important;border-radius:50%!important;background:#111!important;padding:0!important;margin:0!important;z-index:3!important}
 .vehicle-detail-stops .course-stop-marker:before,.vehicle-detail-stops .course-stop-marker:after{content:none!important;display:none!important}
+
+
+/* Widok mobilny dopasowany do referencji czynaczas: pełnoekranowa mapa i dolna nawigacja. */
+@media(max-width:850px){
+ html,body{height:100%;min-height:100%;overflow:hidden;background:#111!important;color:#eee!important}
+ body{padding:0!important}
+ header{position:fixed!important;z-index:4300!important;left:0!important;right:0!important;top:0!important;height:56px!important;min-height:56px!important;padding:0 16px!important;display:flex!important;align-items:center!important;justify-content:space-between!important;background:#242627!important;border-bottom:1px solid #383a3b!important;box-shadow:none!important}
+ header .brand{gap:0!important}
+ header .brand .logo,header .brand h1,header .brand .subtitle,header .live-pill{display:none!important}
+ header:before{content:'Trójmiasto';font-size:20px;font-weight:500;color:#d0d0d0}
+ header:after{content:'⌄';font-size:23px;color:#c8c8c8;margin-left:-8px;margin-right:auto}
+ main{position:fixed!important;inset:56px 0 calc(70px + env(safe-area-inset-bottom)) 0!important;margin:0!important;padding:0!important;width:100%!important;height:auto!important;overflow:hidden!important}
+ #mapa{position:absolute!important;inset:0!important;margin:0!important;padding:0!important;width:100%!important;height:100%!important;overflow:hidden!important;background:#111!important}
+ #mapa>.section-head{display:none!important}
+ #mapa .map-layout,#mapa .map-layout>.surface,#map{position:absolute!important;inset:0!important;width:100%!important;height:100%!important;min-height:0!important;margin:0!important;padding:0!important;border:0!important;border-radius:0!important;box-shadow:none!important}
+ #mapa .map-layout>.surface{background:transparent!important}
+ #mapVehicleSearchPanel{top:12px!important;left:14px!important;right:62px!important;width:auto!important;max-width:none!important}
+ #mapZoom{right:10px!important;bottom:calc(86px + env(safe-area-inset-bottom))!important}
+ #myLocation{right:10px!important;bottom:calc(142px + env(safe-area-inset-bottom))!important}
+ .bottom-nav{height:calc(70px + env(safe-area-inset-bottom))!important;padding:4px 3px calc(5px + env(safe-area-inset-bottom))!important;background:#242627!important;border-top:1px solid #3b3e40!important;box-shadow:none!important}
+ .bottom-nav button{font-size:23px!important;gap:3px!important;border-radius:0!important}
+ .bottom-nav button small{font-size:11px!important}
+ body.vehicle-detail-open #bottomNav,body.stop-departures-open #bottomNav{display:none!important;visibility:hidden!important;pointer-events:none!important}
+ body.vehicle-detail-open #mapZoom,body.vehicle-detail-open #myLocation,body.vehicle-detail-open #mapTools,
+ body.stop-departures-open #mapZoom,body.stop-departures-open #myLocation,body.stop-departures-open #mapTools{display:none!important;visibility:hidden!important;pointer-events:none!important}
+ body.vehicle-detail-open main,body.stop-departures-open main{bottom:0!important}
+}
+.stop-departures-card{background:#111!important;color:#eee!important;border:1px solid #393939!important;border-radius:18px 18px 0 0!important;padding:10px 16px calc(18px + env(safe-area-inset-bottom))!important}
+.stop-card-heading{min-height:54px!important;align-items:center!important;margin:0 0 8px!important;padding:2px 0 9px!important;border-bottom:1px solid #292929!important}
+.stop-card-heading small{font-size:11px!important;color:#079b3a!important}
+.stop-card-heading h3{font-size:20px!important;font-weight:600!important;color:#eee!important}
+.stop-card-close{width:44px!important;height:44px!important;background:#07951d!important;color:#fff!important;font-size:30px!important}
+.stop-card-tabs{display:flex!important;position:sticky!important;top:0!important;z-index:4!important;background:#111!important;border-bottom:1px solid #292929!important;margin:0 -16px 10px!important}
+.stop-card-tabs button{flex:1!important;padding:13px 8px 11px!important;border:0!important;border-bottom:3px solid transparent!important;background:transparent!important;color:#888!important;font-size:15px!important;font-weight:750!important}
+.stop-card-tabs button.active{color:#079b3a!important;border-bottom-color:#079b3a!important}
+.stop-card-panel{display:none!important}
+.stop-card-panel.active{display:block!important}
+.stop-schedule-intro{padding:16px 4px;color:#ddd}
+.stop-schedule-intro p{color:#aaa;font-size:13px}
+.stop-schedule-intro button{padding:10px 14px;border:1px solid #008d62;border-radius:5px;background:transparent;color:#eee;font-weight:700}
+.stop-departures-card .departure-row{background:#111!important;border:1px solid #444!important;border-radius:9px!important;padding:14px 10px!important;margin:9px 0!important;color:#eee!important}
+.stop-departures-card .departure-row>span:first-child{font-size:14px!important}
+.stop-departures-card .departure-row>span:last-child b{font-size:21px!important;color:#ddd!important}
+.stop-departures-card .departure-row>span:last-child small{font-size:13px!important;color:#aaa!important}
+.stop-departures-card .departure-fleet{background:#008d62!important;color:#fff!important;border-radius:6px!important}
+.vehicle-detail-card{border-radius:18px 18px 0 0!important;background:#111!important;border-color:#393939!important}
+.vehicle-detail-tabs button{font-size:14px!important}
+@media(max-width:520px){.stop-departures-card{height:68dvh!important;max-height:94dvh!important}.vehicle-detail-card{height:53dvh!important}}
 </style>
 </head>
 <body class="menu-closed">
@@ -962,7 +1010,6 @@ body.stop-departures-open #myLocation {
  <button type="button" onclick="showBottomSection('ulubione',this)"><span>★</span><small>Ulubione</small></button>
  <button type="button" onclick="showBottomSection('komunikaty',this)"><span>●</span><small>Komunikaty</small></button>
  <button type="button" class="active" onclick="showBottomSection('mapa',this)"><span>📍</span><small>Mapa</small></button>
- <button type="button" onclick="showBottomSection('odjazdy',this)"><span>🚏</span><small>Odjazdy</small></button>
  <button type="button" onclick="showBottomSection('rozklady',this)"><span>▤</span><small>Rozkłady</small></button>
  <button type="button" onclick="toggleMenu()"><span>☰</span><small>Menu</small></button>
 </div>
@@ -1136,17 +1183,27 @@ async function loadStops(){
 function parseStopTime(value){if(!value)return null;const raw=String(value).trim();let date=new Date(raw);if(!isNaN(date.getTime()))return date;const match=raw.match(/(?:T|^)(\d{1,2}):(\d{2})(?::(\d{2}))?/);if(match){date=new Date();date.setHours(Number(match[1]),Number(match[2]),Number(match[3]||0),0);if(date.getTime()<Date.now()-60000)date.setDate(date.getDate()+1);return date;}return null;}
 function stopDepartureMarkup(d){const rawTime=d.estimatedTime||d.estimated_time||d.estimatedDepartureTime||d.estimated_departure_time||d.expectedTime||d.plannedDepartureTime||d.planned_departure_time||d.departureTime||d.departure_time||d.arrivalTime||d.arrival_time||d.time||d.theoreticalTime||d.theoretical_time||d.theoreticalDepartureTime||d.theoretical_departure_time||d.scheduledTime||d.scheduled_time;const dt=parseStopTime(rawTime);const t=dt?dt.toLocaleTimeString('pl-PL',{hour:'2-digit',minute:'2-digit'}):(rawTime?String(rawTime).match(/\\d{1,2}:\\d{2}/)?.[0]||'—':'—');const wait=dt?Math.max(0,Math.round((dt.getTime()-Date.now())/60000)):null;const delay=d.delayInSeconds??d.delay_in_seconds;const mins=wait!==null?(wait===0?'teraz':'za '+wait+' min'):(delay==null?'':(delay>0?'+':'')+Math.round(delay/60)+' min');const line=d.routeShortName||d.route||d.routeId||d.route_id||'—';const direction=d.headsign||d.direction||d.destination||'kierunek nieznany';const fleet=d.vehicleCode??d.vehicleId??d.vehicleNumber??d.fleetNumber;const clickable=fleet!=null&&fleet!=='';return '<div class="departure-row'+(clickable?' departure-row-clickable':'')+'"'+(clickable?' role="button" tabindex="0" data-departure-vehicle="'+safe(fleet)+'" aria-label="Pokaż pojazd '+safe(fleet)+' na mapie"':'')+'><span><b>'+safe(line)+'</b> · '+safe(direction)+(clickable?'<span class="departure-fleet" aria-hidden="true">#'+safe(fleet)+'</span>':'<small class="small-note">pojazd niepodany w danych</small>')+'</span><span><b>'+safe(mins||'—')+'</b><br><small>'+safe(t)+'</small></span></div>';}
 async function loadStopDepartures(id,marker,name){try{const response=await fetch('/api/departures/'+encodeURIComponent(id),{cache:'no-store'});const data=await response.json();if(!response.ok)throw new Error(data.error||'API odjazdów');const rows=Array.isArray(data.departures)?data.departures:[];const html=rows.length?rows.slice(0,15).map(stopDepartureMarkup).join(''):'<div class="empty">Brak najbliższych odjazdów w aktualnym źródle ZTM.</div>';marker.setPopupContent('<div class="stop-popup"><b>'+safe(name||'Przystanek')+'</b><div class="small-note">Linia · kierunek · tabor · czas przyjazdu</div>'+html+'</div>');}catch(e){marker.setPopupContent('<div class="stop-popup"><b>'+safe(name||'Przystanek')+'</b><div class="small-note">Nie udało się pobrać odjazdów: '+safe(e.message)+'</div></div>');}}
+function selectStopCardTab(tab,button){
+ const box=document.getElementById('stopDeparturesContent');if(!box)return;
+ box.querySelectorAll('[data-stop-tab]').forEach(item=>item.classList.toggle('active',item===button));
+ box.querySelectorAll('[data-stop-panel]').forEach(panel=>panel.classList.toggle('active',panel.getAttribute('data-stop-panel')===tab));
+}
+window.selectStopCardTab=selectStopCardTab;
 async function showStopDepartures(id,name){
  const overlay=document.getElementById('stopDeparturesOverlay'),box=document.getElementById('stopDeparturesContent');
  if(!overlay||!box)return;
+ const stopName=name||'Przystanek';
  overlay.classList.add('open');overlay.setAttribute('aria-hidden','false');document.body.classList.add('stop-departures-open');
- box.innerHTML='<div class="stop-card-heading"><div><small>ODJAZDY NA ŻYWO</small><h3>'+safe(name||'Przystanek')+'</h3></div><button type="button" class="stop-card-close" onclick="closeStopDepartures()" aria-label="Zamknij">×</button></div><div class="empty">Pobieranie odjazdów…</div>';
+ const heading='<div class="stop-card-heading"><div><small>PRZYSTANEK ZTM</small><h3>'+safe(stopName)+'</h3></div><button type="button" class="stop-card-close" onclick="closeStopDepartures()" aria-label="Zamknij">×</button></div>';
+ const tabs='<div class="stop-card-tabs"><button type="button" class="active" data-stop-tab="departures" onclick="selectStopCardTab(\'departures\',this)">ODJAZDY</button><button type="button" data-stop-tab="schedule" onclick="selectStopCardTab(\'schedule\',this)">ROZKŁAD</button></div>';
+ box.innerHTML=heading+tabs+'<div class="stop-card-panel active" data-stop-panel="departures"><div class="empty">Pobieranie odjazdów…</div></div><div class="stop-card-panel" data-stop-panel="schedule"><div class="stop-schedule-intro"><b>Rozkład jazdy</b><p>Pełny rozkład ZTM jest dostępny w wyszukiwarce linii.</p><button type="button" onclick="closeStopDepartures();showSection(\'rozklady\')">Otwórz rozkłady jazdy</button></div></div>';
  try{
   const response=await fetch('/api/departures/'+encodeURIComponent(id),{cache:'no-store'});const data=await response.json();if(!response.ok)throw new Error(data.error||'API odjazdów');
   const rows=Array.isArray(data.departures)?data.departures:[];
   const html=rows.length?rows.slice(0,20).map(stopDepartureMarkup).join(''):'<div class="empty">Brak najbliższych odjazdów w aktualnym źródle ZTM.</div>';
-  box.innerHTML='<div class="stop-card-heading"><div><small>ODJAZDY NA ŻYWO</small><h3>'+safe(name||'Przystanek')+'</h3></div><button type="button" class="stop-card-close" onclick="closeStopDepartures()" aria-label="Zamknij">×</button></div><div class="small-note">Linia · kierunek · numer taborowy · czas przyjazdu</div>'+html;
- }catch(e){box.innerHTML='<div class="stop-card-heading"><div><small>ODJAZDY NA ŻYWO</small><h3>'+safe(name||'Przystanek')+'</h3></div><button type="button" class="stop-card-close" onclick="closeStopDepartures()">×</button></div><div class="empty">Nie udało się pobrać odjazdów: '+safe(e.message)+'</div>';}
+  const panel=box.querySelector('[data-stop-panel="departures"]');
+  if(panel)panel.innerHTML='<div class="small-note">Linia · kierunek · numer taborowy · czas przyjazdu</div>'+html;
+ }catch(e){const panel=box.querySelector('[data-stop-panel="departures"]');if(panel)panel.innerHTML='<div class="empty">Nie udało się pobrać odjazdów: '+safe(e.message)+'</div>';}
 }
 function closeStopDepartures(){const overlay=document.getElementById('stopDeparturesOverlay');if(overlay){overlay.classList.remove('open');overlay.setAttribute('aria-hidden','true');}document.body.classList.remove('stop-departures-open');}
 window.closeStopDepartures=closeStopDepartures;
