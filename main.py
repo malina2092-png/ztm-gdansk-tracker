@@ -952,7 +952,7 @@ body.stop-departures-open #myLocation {
  #mapa>.section-head{display:none!important}
  #mapa .map-layout,#mapa .map-layout>.surface,#map{position:absolute!important;inset:0!important;width:100%!important;height:100%!important;min-height:0!important;margin:0!important;padding:0!important;border:0!important;border-radius:0!important;box-shadow:none!important}
  #mapa .map-layout>.surface{background:transparent!important}
- #mapVehicleSearchPanel{top:12px!important;left:14px!important;right:62px!important;width:auto!important;max-width:none!important}
+ #mapVehicleSearchPanel{top:calc(env(safe-area-inset-top) + 5px)!important;left:12px!important;right:12px!important;width:auto!important;max-width:none!important;z-index:4400!important}
  #mapZoom{right:10px!important;bottom:calc(86px + env(safe-area-inset-bottom))!important}
  #myLocation{right:10px!important;bottom:calc(142px + env(safe-area-inset-bottom))!important}
  .bottom-nav{height:calc(70px + env(safe-area-inset-bottom))!important;padding:4px 3px calc(5px + env(safe-area-inset-bottom))!important;background:#242627!important;border-top:1px solid #3b3e40!important;box-shadow:none!important}
