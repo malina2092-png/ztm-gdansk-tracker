@@ -942,8 +942,11 @@ body.stop-departures-open #myLocation {
  header{position:fixed!important;z-index:4300!important;left:0!important;right:0!important;top:0!important;height:56px!important;min-height:56px!important;padding:0 16px!important;display:flex!important;align-items:center!important;justify-content:space-between!important;background:#242627!important;border-bottom:1px solid #383a3b!important;box-shadow:none!important}
  header .brand{gap:0!important}
  header .brand .logo,header .brand h1,header .brand .subtitle,header .live-pill{display:none!important}
- header:before{content:'Trójmiasto';font-size:20px;font-weight:500;color:#d0d0d0}
- header:after{content:'⌄';font-size:23px;color:#c8c8c8;margin-left:-8px;margin-right:auto}
+ header:before,header:after{display:none!important;content:none!important}
+ #mapVehicleSearchPanel{top:7px!important;left:12px!important;right:12px!important;width:auto!important;max-width:none!important;padding:4px 8px!important;background:#303334!important;border:1px solid #484b4c!important;border-radius:8px!important;box-shadow:none!important;z-index:4400!important}
+ .map-search-input-wrap{padding:0 6px!important;gap:8px!important;color:#d7dddd!important}
+ .map-search-input-wrap input{height:34px!important;background:transparent!important;color:#f2f4f4!important;font-size:14px!important}
+ .map-search-input-wrap input::placeholder{color:#aeb5b5!important}
  main{position:fixed!important;inset:56px 0 calc(70px + env(safe-area-inset-bottom)) 0!important;margin:0!important;padding:0!important;width:100%!important;height:auto!important;overflow:hidden!important}
  #mapa{position:absolute!important;inset:0!important;margin:0!important;padding:0!important;width:100%!important;height:100%!important;overflow:hidden!important;background:#111!important}
  #mapa>.section-head{display:none!important}
