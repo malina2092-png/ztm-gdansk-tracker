@@ -1164,16 +1164,16 @@ html body #mapVehicleSearchPanel{
   html body #mapVehicleSearchPanel{top:calc(env(safe-area-inset-top) + 8px)!important;left:64px!important;right:12px!important;width:auto!important;max-width:none!important;transform:none!important;z-index:6000!important}
 }
 
-/* Karta trasy: dokładnie jedna pionowa linia; kropki i busik na tej samej osi. */
+/* Jedna oś trasy: wszystkie znaczniki i poruszający się busik idealnie na środku linii. */
 .vehicle-detail-stops{
   position:relative!important;
-  padding:3px 5px 3px 24px!important;
+  padding:3px 5px 3px 25px!important;
   background:none!important;
 }
 .vehicle-detail-stops:before{
   content:""!important;
   position:absolute!important;
-  left:4px!important;
+  left:5px!important;
   top:12px!important;
   bottom:12px!important;
   width:2px!important;
@@ -1188,19 +1188,20 @@ html body #mapVehicleSearchPanel{
   position:relative!important;
   display:flex!important;
   align-items:center!important;
-  min-height:38px!important;
+  min-height:40px!important;
   padding:9px 3px!important;
 }
 .vehicle-detail-stops .course-stop-marker{
   position:absolute!important;
-  left:-24px!important;
+  left:-25px!important;
   top:50%!important;
   transform:translateY(-50%)!important;
-  display:block!important;
-  width:10px!important;
-  height:10px!important;
-  min-width:10px!important;
-  min-height:10px!important;
+  display:grid!important;
+  place-items:center!important;
+  width:12px!important;
+  height:12px!important;
+  min-width:12px!important;
+  min-height:12px!important;
   margin:0!important;
   padding:0!important;
   box-sizing:border-box!important;
@@ -1217,14 +1218,14 @@ html body #mapVehicleSearchPanel{
   transform:translate(-50%,-50%)!important;
   display:grid!important;
   place-items:center!important;
-  width:10px!important;
-  height:10px!important;
-  min-width:10px!important;
-  min-height:10px!important;
+  width:16px!important;
+  height:16px!important;
+  min-width:16px!important;
+  min-height:16px!important;
   margin:0!important;
   padding:0!important;
   box-sizing:border-box!important;
-  border:1px solid #00c477!important;
+  border:2px solid #00c477!important;
   border-radius:50%!important;
   background:#111!important;
   box-shadow:0 0 0 1px #111!important;
@@ -1234,15 +1235,15 @@ html body #mapVehicleSearchPanel{
 }
 .vehicle-detail-stops .course-live-bus svg{
   display:block!important;
-  width:6px!important;
-  height:6px!important;
+  width:9px!important;
+  height:9px!important;
   margin:0!important;
   fill:#fff!important;
 }
 .vehicle-detail-stops .course-stop-marker svg{display:none!important}
 .vehicle-detail-stops .course-route-end{
-  margin:2px 0 0 -24px!important;
-  padding:10px 0 2px 24px!important;
+  margin:2px 0 0 -25px!important;
+  padding:10px 0 2px 25px!important;
   border-top:0!important;
 }
 </style>
