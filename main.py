@@ -1918,7 +1918,7 @@ async function loadAnnouncements(force=false){
   status.textContent='Aktywne komunikaty: '+items.length+' · Aktualizacja: '+(data.generationDate||'brak danych')+' · Źródło: ZTM Gdańsk';
   box.innerHTML=items.length?items.map(item=>{
    const lines=Array.isArray(item.lineNumbers)?item.lineNumbers.join(', '):String(item.lineNumbers||'');
-   const body=item.summary||item.content||'';
+   const body=[item.summary,item.content].filter(Boolean).join('\\n\\n');
    const dates=[item.publishFrom?'Od: '+item.publishFrom:'',item.publishTo?'Do: '+item.publishTo:''].filter(Boolean).join(' · ');
    return '<article style="padding:14px 0;border-bottom:1px solid var(--line)"><h3 style="margin:0 0 7px">'+safe(item.title||'Komunikat ZTM')+'</h3>'+
     (lines?'<div class="small-note" style="margin-bottom:7px">Linie: '+safe(lines)+'</div>':'')+
