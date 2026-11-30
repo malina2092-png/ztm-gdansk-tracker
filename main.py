@@ -1189,8 +1189,8 @@ html body #mapVehicleSearchPanel{
   position:relative!important;
   display:flex!important;
   align-items:center!important;
-  min-height:40px!important;
-  padding:9px 3px!important;
+  min-height:54px!important;
+  padding:15px 3px!important;
 }
 .vehicle-detail-stops .course-stop-marker{
   position:absolute!important;
