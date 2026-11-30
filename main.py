@@ -1398,7 +1398,7 @@ html body #mapVehicleSearchPanel{
 <main>
 <section id="mapa" class="active">
  <div class="section-head"><div><h2>Mapa pojazdów</h2><div class="hint">Pozycje GPS aktualizowane automatycznie</div></div></div>
- <div id="mapTopBar"><strong>Transportie</strong><button id="openVehicleSearch" type="button" onclick="openVehicleSearch()" aria-label="Otwórz wyszukiwarkę pojazdów" title="Wyszukiwarka pojazdów">⌕</button></div>
+ <div id="mapTopBar"><strong>Transportie</strong></div>
  <div id="stopDeparturesOverlay" class="stop-departures-overlay" aria-hidden="true"><div class="stop-departures-backdrop" onclick="closeStopDepartures()"></div><article class="stop-departures-card" role="dialog" aria-modal="true" aria-label="Odjazdy z przystanku"><div class="stop-departures-grabber" aria-label="Przeciągnij, aby zmienić wysokość karty"></div><div id="stopDeparturesContent"></div></article></div>
   <div id="vehicleDetailOverlay" class="vehicle-detail-overlay" aria-hidden="true"><div class="vehicle-detail-backdrop" onclick="closeVehicleDetails()"></div><article class="vehicle-detail-card" role="dialog" aria-modal="true" aria-label="Szczegóły pojazdu"><button class="vehicle-detail-close" type="button" onclick="closeVehicleDetails()" aria-label="Zamknij kartę pojazdu">×</button><div class="vehicle-detail-grabber"></div><div id="vehicleDetailContent"></div></article></div>
  <div class="map-layout">
