@@ -1590,6 +1590,22 @@ function selectStopCardTab(tab,button){
  box.querySelectorAll('[data-stop-panel]').forEach(panel=>panel.classList.toggle('active',panel.getAttribute('data-stop-panel')===tab));
 }
 window.selectStopCardTab=selectStopCardTab;
+async function loadStopSchedule(stopId,stopName){
+ const box=document.getElementById('stopScheduleContent');
+ if(!box)return;
+ box.innerHTML='<div class="empty">Pobieranie wszystkich linii i godzin z rozkładu ZTM…</div>';
+ try{
+  const response=await fetch('/api/stop-schedule/'+encodeURIComponent(stopId),{cache:'no-store'});
+  const data=await response.json();
+  if(!response.ok)throw new Error(data.error||'Nie udało się pobrać rozkładu przystanku.');
+  const lines=Array.isArray(data.lines)?data.lines:[];
+  if(!lines.length){box.innerHTML='<div class="empty">Brak kursów w dzisiejszym rozkładzie dla tego słupka.</div>';return;}
+  box.innerHTML='<div class="small-note">Oficjalny rozkład ZTM · '+safe(data.date||'dzisiaj')+' · '+lines.length+' linii</div>'+
+   lines.map(line=>'<section style="padding:12px 0;border-bottom:1px solid var(--line)"><h4 style="margin:0 0 7px">Linia '+safe(line.routeShortName||'—')+'</h4>'+
+    (line.departures||[]).map(item=>'<div class="schedule-stop-row"><span><b>'+safe(item.direction||'Kierunek nieznany')+'</b>'+(item.service?' <small>· brygada '+safe(item.service)+'</small>':'')+'</span><b>'+safe(item.time||'—')+'</b></div>').join('')+
+   '</section>').join('');
+ }catch(error){box.innerHTML='<div class="empty">Nie udało się pobrać rozkładu przystanku: '+safe(error.message)+'</div>';}
+}
 async function showStopDepartures(id,name){
  const overlay=document.getElementById('stopDeparturesOverlay'),box=document.getElementById('stopDeparturesContent');
  if(!overlay||!box)return;
@@ -1601,7 +1617,8 @@ async function showStopDepartures(id,name){
  overlay.classList.add('open');overlay.setAttribute('aria-hidden','false');document.body.classList.add('stop-departures-open');
  const heading='<div class="stop-card-heading"><div><small>PRZYSTANEK ZTM</small><h3>'+safe(stopName)+(stopIsOnDemand?' <small class="stop-demand-heading">(n/z)</small>':'')+'</h3></div><button type="button" class="stop-card-close" onclick="closeStopDepartures()" aria-label="Zamknij">×</button></div>';
  const tabs='<div class="stop-card-tabs"><button type="button" class="active" data-stop-tab="departures" onclick="selectStopCardTab(&quot;departures&quot;,this)">ODJAZDY</button><button type="button" data-stop-tab="schedule" onclick="selectStopCardTab(&quot;schedule&quot;,this)">ROZKŁAD</button></div>';
- box.innerHTML=heading+tabs+'<div class="stop-card-panel active" data-stop-panel="departures"><div class="empty">Pobieranie odjazdów…</div></div><div class="stop-card-panel" data-stop-panel="schedule"><div class="stop-schedule-intro"><b>Rozkład jazdy</b><p>Pełny rozkład ZTM jest dostępny w wyszukiwarce linii.</p><button type="button" onclick="closeStopDepartures();showSection(&quot;rozklady&quot;)">Otwórz rozkłady jazdy</button></div></div>';
+ box.innerHTML=heading+tabs+'<div class="stop-card-panel active" data-stop-panel="departures"><div class="empty">Pobieranie odjazdów…</div></div><div class="stop-card-panel" data-stop-panel="schedule"><div id="stopScheduleContent"><div class="empty">Pobieranie pełnego rozkładu ZTM…</div></div></div>';
+ loadStopSchedule(id,stopName);
  try{
   const response=await fetch('/api/departures/'+encodeURIComponent(id),{cache:'no-store'});const data=await response.json();if(!response.ok)throw new Error(data.error||'API odjazdów');
   const rows=Array.isArray(data.departures)?data.departures:[];
@@ -3051,6 +3068,155 @@ async def get_announcements():
     except Exception as error:
         return JSONResponse(status_code=502, content={"announcements": [], "count": 0,
             "error": "Nie udało się pobrać komunikatów ZTM: " + str(error)[:200]})
+
+
+@app.get("/api/stop-schedule/{stop_id}")
+async def get_stop_schedule(stop_id: str):
+    """Return today's timetable for every ZTM line serving the selected stop pole."""
+    global _stops_in_trips_cache, _stops_in_trips_loaded_at, _stops_cache, _stops_loaded_at, _stop_schedule_cache
+    today = datetime.now(ZoneInfo("Europe/Warsaw")).strftime("%Y-%m-%d")
+    cache_key = today + ":" + str(stop_id)
+    cached = _stop_schedule_cache.get(cache_key)
+    if cached and time.time() - cached.get("loaded_at", 0) < 300:
+        return cached["data"]
+    try:
+        async with httpx.AsyncClient(timeout=httpx.Timeout(25.0, connect=10.0), follow_redirects=True) as client:
+            if not _stops_in_trips_cache or time.time() - _stops_in_trips_loaded_at > 86400:
+                response = await client.get(STOPS_IN_TRIPS_URL)
+                response.raise_for_status()
+                raw = response.json()
+                records = raw if isinstance(raw, list) else []
+                if isinstance(raw, dict):
+                    records = raw.get("stopsInTrip") or raw.get("results") or raw.get("data") or []
+                    if not records:
+                        dated = [(key, value.get("stopsInTrip")) for key, value in raw.items()
+                                 if isinstance(value, dict) and isinstance(value.get("stopsInTrip"), list)]
+                        if dated:
+                            records = sorted(dated, key=lambda item: item[0])[-1][1]
+                _stops_in_trips_cache = _trim_records_in_place(records, _STOPS_IN_TRIPS_FIELDS)
+                _stops_in_trips_loaded_at = time.time()
+            if not _stops_cache or time.time() - _stops_loaded_at > 86400:
+                response = await client.get(STOPS_URL)
+                response.raise_for_status()
+                raw = response.json()
+                records = raw if isinstance(raw, list) else []
+                if isinstance(raw, dict):
+                    records = raw.get("stops") or raw.get("results") or raw.get("data") or []
+                    if not records:
+                        dated = [(key, value.get("stops")) for key, value in raw.items()
+                                 if isinstance(value, dict) and isinstance(value.get("stops"), list)]
+                        if dated:
+                            records = sorted(dated, key=lambda item: item[0])[-1][1]
+                _stops_cache = _trim_records_in_place(records, _STOPS_FIELDS)
+                _stops_loaded_at = time.time()
+            route_response = await client.get(
+                "https://ckan.multimediagdansk.pl/dataset/c24aa637-3619-4dc2-a171-a23eec8f2172/resource/22313c56-5acf-41c7-a5fd-dc5dc72b3851/download/routes.json"
+            )
+            route_response.raise_for_status()
+            raw_routes = route_response.json()
+        route_rows = raw_routes if isinstance(raw_routes, list) else []
+        if isinstance(raw_routes, dict):
+            route_rows = raw_routes.get("routes") or raw_routes.get("results") or []
+            if not route_rows:
+                dated = [(key, value.get("routes")) for key, value in raw_routes.items()
+                         if isinstance(value, dict) and isinstance(value.get("routes"), list)]
+                if dated:
+                    route_rows = sorted(dated, key=lambda item: item[0])[-1][1]
+        route_names = {
+            str(item.get("routeId")): str(item.get("routeShortName") or item.get("routeLongName") or item.get("routeId"))
+            for item in route_rows if isinstance(item, dict) and item.get("routeId") is not None
+        }
+        stop_lookup = {}
+        stop_name = ""
+        for item in _stops_cache:
+            if not isinstance(item, dict):
+                continue
+            sid = str(item.get("stopId", item.get("stop_id", item.get("id", "")))).strip()
+            name = item.get("stopName") or item.get("stopDesc") or item.get("stop_name") or "Przystanek"
+            stop_lookup[sid] = str(name)
+            if sid == str(stop_id):
+                stop_name = str(name)
+        trip_stops = {}
+        route_ids = set()
+        for item in _stops_in_trips_cache:
+            if not isinstance(item, dict):
+                continue
+            sid = str(item.get("stopId", item.get("stop_id", ""))).strip()
+            if sid != str(stop_id) or item.get("passenger") is False:
+                continue
+            route_id = str(item.get("routeId", item.get("route_id", ""))).strip()
+            trip_id = str(item.get("tripId", item.get("trip_id", ""))).strip()
+            if not route_id or not trip_id:
+                continue
+            route_ids.add(route_id)
+            trip_stops.setdefault((route_id, trip_id), []).append(item)
+        if not route_ids:
+            return {"date": today, "stopId": stop_id, "stopName": stop_name, "lines": [], "count": 0}
+        all_rows = []
+        async with httpx.AsyncClient(timeout=httpx.Timeout(18.0, connect=8.0), follow_redirects=True) as client:
+            for route_id in sorted(route_ids, key=lambda value: (not value.isdigit(), value)):
+                response = await client.get(
+                    "https://ckan2.multimediagdansk.pl/stopTimes",
+                    params={"date": today, "routeId": route_id}
+                )
+                response.raise_for_status()
+                raw_schedule = response.json()
+                schedule_rows = raw_schedule if isinstance(raw_schedule, list) else []
+                if isinstance(raw_schedule, dict):
+                    schedule_rows = raw_schedule.get("stopTimes") or raw_schedule.get("stop_times") or raw_schedule.get("results") or []
+                    if not schedule_rows:
+                        for value in raw_schedule.values():
+                            if isinstance(value, dict):
+                                schedule_rows = value.get("stopTimes") or value.get("stop_times") or value.get("results") or []
+                                if schedule_rows:
+                                    break
+                for row in schedule_rows:
+                    if not isinstance(row, dict):
+                        continue
+                    if str(row.get("stopId", row.get("stop_id", ""))).strip() != str(stop_id):
+                        continue
+                    trip_id = str(row.get("tripId", row.get("trip_id", ""))).strip()
+                    departure = (row.get("departureTime") or row.get("departure_time") or
+                                 row.get("arrivalTime") or row.get("arrival_time") or "")
+                    if not departure:
+                        continue
+                    raw_time = str(departure)
+                    clock_match = __import__("re").search(r"(\d{1,2}:\d{2})", raw_time)
+                    clock = clock_match.group(1) if clock_match else (raw_time[-8:-3] if "T" in raw_time else raw_time[:5])
+                    ordered = sorted(
+                        trip_stops.get((route_id, trip_id), []),
+                        key=lambda item: int(item.get("stopSequence") or item.get("stop_sequence") or 0)
+                    )
+                    last = ordered[-1] if ordered else {}
+                    last_id = str(last.get("stopId", last.get("stop_id", "")))
+                    direction = stop_lookup.get(last_id, "")
+                    all_rows.append({
+                        "routeId": route_id,
+                        "routeShortName": route_names.get(route_id, route_id),
+                        "direction": direction or "Kierunek nieznany",
+                        "time": clock,
+                        "service": str(row.get("busServiceName") or row.get("vehicleService") or ""),
+                    })
+        grouped = {}
+        for item in all_rows:
+            grouped.setdefault(item["routeId"], []).append(item)
+        result_lines = []
+        for route_id, departures in grouped.items():
+            departures.sort(key=lambda item: item["time"])
+            result_lines.append({
+                "routeId": route_id,
+                "routeShortName": route_names.get(route_id, route_id),
+                "departures": departures[:80],
+            })
+        result_lines.sort(key=lambda item: (not str(item["routeShortName"]).isdigit(), str(item["routeShortName"])))
+        result = {"date": today, "stopId": stop_id, "stopName": stop_name,
+                  "lines": result_lines, "count": len(result_lines), "source": "ZTM stopTimes + stopsInTrip"}
+        _stop_schedule_cache.clear()
+        _stop_schedule_cache[cache_key] = {"loaded_at": time.time(), "data": result}
+        return result
+    except Exception as error:
+        return JSONResponse(status_code=502, content={"date": today, "stopId": stop_id,
+            "lines": [], "count": 0, "error": "Nie udało się pobrać rozkładu przystanku: " + str(error)[:200]})
 
 @app.get("/api/line-schedule/{route_id}")
 async def get_line_schedule(route_id: str):
