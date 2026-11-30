@@ -324,18 +324,36 @@ html,body{width:100%;max-width:100%;overflow-x:hidden;overscroll-behavior-x:none
 :root[data-theme="dark"] .map-search-input-wrap button{background:#30343b!important;color:#f1f2f4!important}
 :root[data-theme="dark"] #mapBrand{background:rgba(25,26,29,.95)!important;color:#f1f2f4!important;border-color:#383b42!important}
 
-/* Dodatkowy motyw świąteczny Transportie */
-:root[data-theme="christmas"]{color-scheme:light;--bg:#f2f7f0;--surface:rgba(255,255,255,.94);--ink:#183b2a;--muted:#687d70;--line:#dce9dd;--blue:#17834c;--blue-soft:#e4f3e8;--shadow:0 12px 34px rgba(24,66,42,.13)}
-:root[data-theme="christmas"] body{background:radial-gradient(circle at 12% 0%,#e0f0df 0,transparent 36%),var(--bg);color:var(--ink)}
-:root[data-theme="christmas"] nav,:root[data-theme="christmas"] .surface,:root[data-theme="christmas"] .theme-setting{border-color:#d6e8d8!important}
-:root[data-theme="christmas"] nav button.active{background:#e2f2e5;color:#167344;box-shadow:inset 3px 0 #16834b}
-:root[data-theme="christmas"] .primary{background:#16834b;color:#fff}
-:root[data-theme="christmas"] .secondary,:root[data-theme="christmas"] .theme-options button.selected{background:#e2f2e5;color:#167344;border-color:#16834b}
-:root[data-theme="christmas"] #menuToggle,:root[data-theme="christmas"] #myLocation{border-color:#d8e9da}
-:root[data-theme="christmas"] #mapVehicleSearchPanel{border-color:#d8e9da}
+/* Świąteczny motyw Transportie — zielona kolorystyka */
+:root[data-theme="christmas"]{color-scheme:light;--bg:#dcebdd;--surface:#c8dfca;--ink:#153d29;--muted:#52735d;--line:#a9c9ad;--blue:#176b3b;--blue-soft:#b5d5ba;--shadow:0 12px 34px rgba(18,65,37,.18)}
+:root[data-theme="christmas"] body{background:#dcebdd!important;color:#153d29!important}
+:root[data-theme="christmas"] main,:root[data-theme="christmas"] section:not(#mapa){background:#dcebdd;color:#153d29}
+:root[data-theme="christmas"] nav,:root[data-theme="christmas"] .surface,:root[data-theme="christmas"] .card,:root[data-theme="christmas"] .theme-setting,:root[data-theme="christmas"] .settings-grid{background:#c8dfca!important;color:#153d29!important;border-color:#a9c9ad!important}
+:root[data-theme="christmas"] nav button{color:#204b30}
+:root[data-theme="christmas"] nav button.active{background:#a9cfae!important;color:#104b2b!important;box-shadow:inset 3px 0 #176b3b}
+:root[data-theme="christmas"] .primary{background:#176b3b!important;color:#fff!important}
+:root[data-theme="christmas"] .secondary,:root[data-theme="christmas"] .theme-options button{background:#b5d5ba!important;color:#174b2d!important;border-color:#8fba98!important}
+:root[data-theme="christmas"] .theme-options button.selected{background:#174f31!important;color:#fff!important;border-color:#174f31!important}
+:root[data-theme="christmas"] .check{background:#b8d7bd!important;color:#153d29!important;border-color:#9fc4a5!important}
+:root[data-theme="christmas"] input,:root[data-theme="christmas"] select,:root[data-theme="christmas"] textarea{background:#e8f3e8!important;color:#153d29!important;border-color:#9fc4a5!important}
+:root[data-theme="christmas"] input::placeholder,:root[data-theme="christmas"] textarea::placeholder{color:#64816a!important}
+:root[data-theme="christmas"] table,:root[data-theme="christmas"] thead,:root[data-theme="christmas"] tbody,:root[data-theme="christmas"] tr,:root[data-theme="christmas"] td{background:#174a30!important;color:#f0fff2!important;border-color:#326b48!important}
+:root[data-theme="christmas"] th{background:#103b25!important;color:#e7f5e9!important}
+:root[data-theme="christmas"] tbody tr:hover,:root[data-theme="christmas"] tbody tr:hover td{background:#205b3b!important}
+:root[data-theme="christmas"] .tag,:root[data-theme="christmas"] .stat{background:#174a30!important;color:#effff1!important}
+:root[data-theme="christmas"] .departure-row,:root[data-theme="christmas"] .course-stop{border-color:#477b55!important}
+:root[data-theme="christmas"] .departure-fleet{background:#174a30!important;color:#effff1!important}
+:root[data-theme="christmas"] #menuToggle,:root[data-theme="christmas"] #myLocation,:root[data-theme="christmas"] #mapZoom button{background:#c8dfca!important;color:#174a30!important;border-color:#8fba98!important}
+:root[data-theme="christmas"] #mapVehicleSearchPanel{background:#c8dfca!important;border-color:#9fc4a5!important;color:#153d29!important}
+:root[data-theme="christmas"] .live-pill{background:#174a30!important;color:#eaffed!important}
+:root[data-theme="christmas"] .vehicle-label{background:#174a30!important;color:#effff1!important;border-color:#326b48!important}
+:root[data-theme="christmas"] .vehicle-detail-card{background:#174a30!important;color:#effff1!important;border-color:#326b48!important}
+:root[data-theme="christmas"] .vehicle-detail-field,:root[data-theme="christmas"] .vehicle-technical-list div{background:#205b3b!important;color:#effff1!important;border-color:#39754e!important}
+:root[data-theme="christmas"] .vehicle-detail-section h3,:root[data-theme="christmas"] .vehicle-detail-subtitle,:root[data-theme="christmas"] .vehicle-detail-type{color:#c6e8cd!important}
+:root[data-theme="christmas"] .vehicle-detail-close{background:#286342!important;color:#fff!important}
 :root[data-theme="christmas"] #holidayDecor{display:block}
 #holidayDecor{display:none;position:fixed;inset:0;z-index:1450;pointer-events:none}
-#holidayDecor .holiday-lights{position:absolute;top:0;left:0;width:100%;height:34px;background:radial-gradient(circle,#ffe38a 0 3px,transparent 4px) 0 10px/42px 28px repeat-x,radial-gradient(circle,#f16b63 0 3px,transparent 4px) 21px 16px/42px 28px repeat-x,linear-gradient(3deg,transparent 43%,#365f42 45% 48%,transparent 51%) 0 0/100% 30px no-repeat;filter:drop-shadow(0 1px 3px #183b2a55)}
+#holidayDecor .holiday-lights{position:absolute;top:0;left:0;width:100%;height:34px;background:linear-gradient(#365f42,#365f42) 0 11px/100% 2px no-repeat,radial-gradient(circle,#ffe38a 0 3px,transparent 4px) 0 11px/42px 28px repeat-x,radial-gradient(circle,#f16b63 0 3px,transparent 4px) 21px 11px/42px 28px repeat-x;filter:drop-shadow(0 1px 3px #183b2a55)}
 #holidayDecor .holiday-tree{position:absolute;left:10px;bottom:calc(10px + env(safe-area-inset-bottom));font-size:clamp(42px,8vw,64px);line-height:1;filter:drop-shadow(0 3px 5px #102d1b66)}
 
 :root[data-theme="dark"] #mapZoom,:root[data-theme="dark"] #mapZoom button{background:#202226!important;color:#f1f2f4!important;border-color:#41444b!important}
