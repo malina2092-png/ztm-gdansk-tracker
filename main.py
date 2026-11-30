@@ -954,7 +954,7 @@ body.stop-departures-open #myLocation {
  #mapa .map-layout>.surface{background:transparent!important}
  #mapVehicleSearchPanel{top:calc(env(safe-area-inset-top) + 5px)!important;left:12px!important;right:12px!important;width:auto!important;max-width:none!important;z-index:4400!important}
  #mapZoom{right:10px!important;bottom:calc(86px + env(safe-area-inset-bottom))!important}
- #myLocation{right:10px!important;bottom:calc(142px + env(safe-area-inset-bottom))!important}
+ #myLocation{right:10px!important;bottom:calc(190px + env(safe-area-inset-bottom))!important}
  .bottom-nav{height:calc(70px + env(safe-area-inset-bottom))!important;padding:4px 3px calc(5px + env(safe-area-inset-bottom))!important;background:#242627!important;border-top:1px solid #3b3e40!important;box-shadow:none!important}
  .bottom-nav button{font-size:23px!important;gap:3px!important;border-radius:0!important}
  .bottom-nav button small{font-size:11px!important}
