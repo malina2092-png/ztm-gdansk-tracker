@@ -1322,6 +1322,25 @@ html body #mapVehicleSearchPanel{
 :root[data-theme="christmas"] #mapTopBar{background:#123d2b!important;border-bottom-color:#285d40!important}
 :root[data-theme="christmas"] #mapTopBar strong,:root[data-theme="christmas"] #mapTopBar #openVehicleSearch{color:#effff2!important}
 
+/* Świąteczny napis Transportie zintegrowany z lampkami */
+:root[data-theme="christmas"] #mapTopBar{
+ position:fixed!important;top:0!important;left:50%!important;right:auto!important;
+ transform:translateX(-50%)!important;width:max-content!important;max-width:calc(100vw - 120px)!important;
+ min-height:40px!important;padding:4px 12px 5px!important;margin:0!important;
+ display:flex!important;align-items:center!important;justify-content:center!important;gap:8px!important;
+ background:transparent!important;border:0!important;box-shadow:none!important;z-index:1451!important;
+ pointer-events:none!important;
+}
+:root[data-theme="christmas"] #mapTopBar strong{
+ color:#fff3c4!important;font-size:clamp(16px,4.5vw,21px)!important;font-weight:900!important;
+ letter-spacing:1.2px!important;text-shadow:0 0 4px #ffe38a,0 0 10px #ffe38a,0 2px 5px #123d2b,1px 0 #174a30,-1px 0 #174a30!important;
+}
+:root[data-theme="christmas"] #mapTopBar #openVehicleSearch{
+ pointer-events:auto!important;color:#fff3c4!important;background:rgba(18,61,43,.48)!important;
+ border:1px solid rgba(255,227,138,.42)!important;border-radius:50%!important;
+}
+
+
 </style>
 </head>
 <body class="menu-closed">
