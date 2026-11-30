@@ -1341,6 +1341,14 @@ html body #mapVehicleSearchPanel{
   </aside>
  </div>
 </section>
+<section id="wyszukiwarka">
+  <div class="section-head"><div><h2>Wyszukiwarka pojazdów</h2><div class="hint">Szukaj po linii, brygadzie, numerze taborowym lub kierunku</div></div></div>
+  <div id="mapVehicleSearchPanel" class="surface">
+   <div class="map-search-input-wrap"><span aria-hidden="true">⌕</span><input id="mapVehicleSearch" type="search" placeholder="Szukaj pojazdu: linia, brygada, numer taborowy…" autocomplete="off" oninput="searchMapVehicles()" aria-label="Wyszukiwarka pojazdów"><button type="button" id="clearMapVehicleSearch" onclick="clearMapVehicleSearch()" aria-label="Wyczyść wyszukiwanie">×</button></div>
+   <div id="gpsConnectionStatus" class="gps-connection-status is-connecting" role="status" aria-live="polite"><i aria-hidden="true"></i><span>Łączenie GPS…</span></div>
+   <div id="mapVehicleSearchResults" style="display:none;max-height:min(55vh,520px);overflow-y:auto;margin-top:7px"></div>
+  </div>
+ </section>
 <section id="ulubione">
  <div class="section-head"><div><h2>Ulubione pojazdy</h2><div class="hint">Twoja prywatna lista zapisanych numerów taborowych</div></div></div>
  <div class="surface"><div class="toolbar"><input id="favoriteInput" placeholder="Wpisz numer taborowy"><button class="primary" onclick="addFavorite()">＋ Dodaj pojazd</button></div><div id="favoritesTable"></div><div class="small-note">Na tym etapie lista zapisuje się lokalnie w tej przeglądarce. Konto i synchronizację między urządzeniami dodamy w kolejnym etapie.</div></div>
