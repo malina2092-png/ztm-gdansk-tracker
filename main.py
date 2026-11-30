@@ -1364,6 +1364,15 @@ html body #mapVehicleSearchPanel{
 }
 
 
+/* Panel administracyjny: niezależne przewijanie całej zawartości na telefonie i komputerze */
+#administracja.active{height:100dvh;max-height:100dvh;overflow-y:auto;overflow-x:hidden;overscroll-behavior-y:contain;-webkit-overflow-scrolling:touch;padding-bottom:calc(32px + env(safe-area-inset-bottom))}
+#administracja .surface{min-height:0}
+#adminUsers{min-height:0}
+.admin-user-row{display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap;padding:12px 0;border-bottom:1px solid #edf1f6}
+.admin-user-actions{display:flex;gap:7px;align-items:center;flex-wrap:wrap}
+.admin-delete-button{background:#fff0f0!important;color:#b42318!important;border:1px solid #f3c5c2!important}
+.admin-delete-button:disabled{opacity:.55;cursor:wait}
+@media(max-width:850px){#administracja.active{padding-top:76px!important;padding-bottom:calc(90px + env(safe-area-inset-bottom))!important}}
 </style>
 </head>
 <body class="menu-closed">
@@ -1679,10 +1688,12 @@ async function loginUser(){const username=document.getElementById('authUsername'
 async function registerUser(){const username=document.getElementById('authUsername').value.trim().toLowerCase(),password=document.getElementById('authPassword').value;if(!validUsername(username)){showAuthMessage('Nazwa musi mieć 3–24 znaki: litery a–z, cyfry, kropka lub podkreślenie.');return;}if(password.length<8){showAuthMessage('Hasło musi mieć co najmniej 8 znaków.');return;}try{const data=await authRequest('/api/auth/signup',{username,password});if(data.access_token){localStorage.setItem('transportie-session',JSON.stringify(data));localStorage.setItem('transportie-username',username);await refreshAccount();await updateAdminAccess();}else{showAuthMessage('Supabase nie zwrócił sesji. W panelu Supabase trzeba wyłączyć potwierdzanie adresu e-mail (Confirm email), ponieważ konta Transportie nie używają e-maila.');}}catch(e){showAuthMessage(e.message);}}
 async function logoutUser(){const session=getSession();try{if(session?.access_token)await authRequest('/api/auth/logout',{},session.access_token);}catch(e){}localStorage.removeItem('transportie-session');localStorage.removeItem('transportie-username');await refreshAccount();updateAdminAccess();}
 async function updateAdminAccess(){const button=document.getElementById('adminNavButton');if(!button)return;const session=getSession();if(!session?.access_token){button.style.display='none';return;}try{const info=await authRequest('/api/admin/me',null,session.access_token);button.style.display=info.is_owner?'block':'none';if(info.is_owner)loadAdminUsers();}catch(e){button.style.display='none';}}
-async function loadAdminUsers(){const session=getSession(),status=document.getElementById('adminStatus'),box=document.getElementById('adminUsers');if(!session?.access_token){status.textContent='Zaloguj się na konto właściciela.';return;}status.textContent='Pobieranie użytkowników…';try{const data=await authRequest('/api/admin/users',null,session.access_token);status.textContent='Liczba kont: '+data.users.length;box.innerHTML=data.users.map(u=>{const username=safe(u.username||'bez nazwy'),role=u.role||'user';const options=['user','vip','moderator','admin'].map(r=>'<option value="'+r+'" '+(r===role?'selected':'')+'>'+({user:'Użytkownik',vip:'VIP',moderator:'Moderator',admin:'Administrator'}[r])+'</option>').join('');return '<div class="departure-row" style="align-items:center;flex-wrap:wrap"><span><b>'+username+'</b><br><small>'+safe(u.created_at||'')+'</small></span><span style="display:flex;gap:7px;align-items:center"><select data-admin-role="'+safe(u.id)+'" style="width:auto;min-width:135px">'+options+'</select><button class="secondary" data-save-role="'+safe(u.id)+'">Zapisz</button></span></div>';}).join('')||'<div class="empty">Brak kont.</div>';}catch(e){status.textContent=e.message;box.innerHTML='';}}
+async function loadAdminUsers(){const session=getSession(),status=document.getElementById('adminStatus'),box=document.getElementById('adminUsers');if(!session?.access_token){status.textContent='Zaloguj się na konto właściciela.';return;}status.textContent='Pobieranie użytkowników…';try{const data=await authRequest('/api/admin/users',null,session.access_token);status.textContent='Liczba kont: '+data.users.length;box.innerHTML=data.users.map(u=>{const username=safe(u.username||'bez nazwy'),role=u.role||'user';const options=['user','vip','moderator','admin'].map(r=>'<option value="'+r+'" '+(r===role?'selected':'')+'>'+({user:'Użytkownik',vip:'VIP',moderator:'Moderator',admin:'Administrator'}[r])+'</option>').join('');return '<div class="admin-user-row"><span><b>'+username+'</b><br><small>'+safe(u.created_at||'')+'</small></span><span class="admin-user-actions"><select data-admin-role="'+safe(u.id)+'" style="width:auto;min-width:135px">'+options+'</select><button class="secondary" data-save-role="'+safe(u.id)+'">Zapisz</button><button class="secondary admin-delete-button" data-delete-user="'+safe(u.id)+'" data-delete-username="'+username+'">Usuń konto</button></span></div>';}).join('')||'<div class="empty">Brak kont.</div>';}catch(e){status.textContent=e.message;box.innerHTML='';}}
 async function saveUserRole(userId){const session=getSession(),select=document.querySelector('[data-admin-role="'+CSS.escape(userId)+'"]');if(!session?.access_token||!select)return;const button=document.querySelector('[data-save-role="'+CSS.escape(userId)+'"]');if(button)button.disabled=true;try{await authRequest('/api/admin/users/'+encodeURIComponent(userId)+'/role',{role:select.value},session.access_token);document.getElementById('adminStatus').textContent='Ranga została zmieniona.';await loadAdminUsers();}catch(e){document.getElementById('adminStatus').textContent=e.message;if(button)button.disabled=false;}}
+async function deleteAdminUser(userId,username,button){const session=getSession();if(!session?.access_token)return;if(!window.confirm('Czy na pewno usunąć konto „'+username+'”? Tej operacji nie można cofnąć.'))return;if(button)button.disabled=true;try{const response=await fetch('/api/admin/users/'+encodeURIComponent(userId),{method:'DELETE',headers:{Authorization:'Bearer '+session.access_token},cache:'no-store'});const data=await response.json().catch(()=>({}));if(!response.ok)throw new Error(data.message||data.msg||'Nie udało się usunąć konta (HTTP '+response.status+').');document.getElementById('adminStatus').textContent='Konto „'+username+'” zostało usunięte.';await loadAdminUsers();}catch(e){document.getElementById('adminStatus').textContent=e.message;if(button)button.disabled=false;}}
 document.addEventListener('click',e=>{
  const role=e.target.closest('[data-save-role]');if(role)saveUserRole(role.getAttribute('data-save-role'));
+ const deleteButton=e.target.closest('[data-delete-user]');if(deleteButton)deleteAdminUser(deleteButton.getAttribute('data-delete-user'),deleteButton.getAttribute('data-delete-username')||'to konto',deleteButton);
  const stop=e.target.closest('[data-stop-select]');if(stop)showStopDepartures(stop.getAttribute('data-stop-select'),stop.getAttribute('data-stop-name'));
  const route=e.target.closest('[data-schedule-route]');if(route)selectScheduleLine(route.getAttribute('data-schedule-route'));
  const fleet=e.target.closest('[data-departure-vehicle]');if(fleet){const code=fleet.getAttribute('data-departure-vehicle');const vehicle=vehicles.find(v=>String(v.vehicleCode)===String(code));if(vehicle)openVehicleDetails(vehicle);}
@@ -2334,6 +2345,35 @@ async def admin_users(authorization: str = Header(default="")):
         return {"users": result}
     except Exception:
         return JSONResponse(status_code=502, content={"message": "Nie udało się pobrać listy kont z Supabase."})
+
+
+@app.delete("/api/admin/users/{user_id}")
+async def admin_delete_user(user_id: str, authorization: str = Header(default="")):
+    try:
+        owner = await require_owner(authorization)
+    except PermissionError as error:
+        return JSONResponse(status_code=403, content={"message": str(error)})
+    except Exception as error:
+        return JSONResponse(status_code=503, content={"message": str(error)})
+
+    # Właściciel nie może usunąć własnego konta z poziomu panelu.
+    if str(owner.get("id", "")) == str(user_id):
+        return JSONResponse(status_code=400, content={"message": "Nie można usunąć konta właściciela."})
+
+    headers = {
+        "apikey": SUPABASE_SERVICE_ROLE_KEY,
+        "Authorization": "Bearer " + SUPABASE_SERVICE_ROLE_KEY,
+    }
+    try:
+        async with httpx.AsyncClient(timeout=20) as client:
+            response = await client.delete(
+                SUPABASE_URL + "/auth/v1/admin/users/" + user_id,
+                headers=headers,
+            )
+            response.raise_for_status()
+        return {"ok": True}
+    except Exception:
+        return JSONResponse(status_code=502, content={"message": "Nie udało się usunąć konta z Supabase."})
 
 
 @app.post("/api/admin/users/{user_id}/role")
