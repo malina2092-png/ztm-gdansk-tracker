@@ -1679,11 +1679,11 @@ function initBottomSheetDrag(selector){
 function initVehicleCardResizing(){initBottomSheetDrag('.vehicle-detail-card');}
 initStopCardResizing();
 initVehicleCardResizing();
-async function authRequest(path,body,token){const headers={'Content-Type':'application/json'};if(token)headers.Authorization='Bearer '+token;const response=await fetch(path,{method:body?'POST':'GET',headers,body:body?JSON.stringify(body):undefined});const data=await response.json().catch(()=>({}));if(!response.ok)throw new Error(data.msg||data.message||data.error_description||data.error||'Błąd połączenia z kontem');return data;}
+async function authRequest(path,body,token){const headers={'Content-Type':'application/json'};if(token)headers.Authorization='Bearer '+token;let response;try{response=await fetch(path,{method:body?'POST':'GET',headers,body:body?JSON.stringify(body):undefined,cache:'no-store'});}catch(e){throw new Error('Nie udało się połączyć z serwerem kont Transportie. Sprawdź internet i spróbuj ponownie.');}const data=await response.json().catch(()=>({}));if(!response.ok)throw new Error(data.msg||data.message||data.error_description||data.error||('Serwer kont zwrócił błąd HTTP '+response.status+'.'));return data;}
 function getSession(){try{return JSON.parse(localStorage.getItem('transportie-session')||'null');}catch(e){return null;}}
 function showAuthMessage(msg){document.getElementById('authStatus').textContent=msg;}
 function validUsername(username){return /^[a-zA-Z0-9._]{3,24}$/.test(username);}
-async function refreshAccount(){const session=getSession();const forms=document.getElementById('authForms'),panel=document.getElementById('accountPanel');if(session&&session.access_token){forms.style.display='none';panel.style.display='block';document.getElementById('accountUsername').textContent=localStorage.getItem('transportie-username')||'Zalogowane konto';showAuthMessage('Konto aktywne');}else{forms.style.display='block';panel.style.display='none';try{const cfg=await authRequest('/api/auth/config');showAuthMessage(cfg.enabled?'Zaloguj się lub utwórz konto, używając nazwy użytkownika.':'Logowanie wymaga konfiguracji Supabase w Render.');}catch(e){showAuthMessage(e.message);}}await updateAdminAccess();}
+async function refreshAccount(){const session=getSession();const forms=document.getElementById('authForms'),panel=document.getElementById('accountPanel');if(session&&session.access_token){forms.style.display='none';panel.style.display='block';document.getElementById('accountUsername').textContent=localStorage.getItem('transportie-username')||'Zalogowane konto';showAuthMessage('Konto aktywne');}else{forms.style.display='block';panel.style.display='none';try{const cfg=await authRequest('/api/auth/config');if(!cfg.enabled)showAuthMessage(cfg.message||'Logowanie wymaga konfiguracji Supabase w Render.');else if(cfg.auth_service_reachable===false)showAuthMessage(cfg.message||'Usługa kont Supabase jest obecnie niedostępna.');else showAuthMessage('Zaloguj się lub utwórz konto, używając nazwy użytkownika.');}catch(e){showAuthMessage(e.message);}}await updateAdminAccess();}
 async function loginUser(){const username=document.getElementById('authUsername').value.trim().toLowerCase(),password=document.getElementById('authPassword').value;if(!validUsername(username)||!password){showAuthMessage('Wpisz poprawną nazwę użytkownika i hasło.');return;}try{const data=await authRequest('/api/auth/login',{username,password});localStorage.setItem('transportie-session',JSON.stringify(data));localStorage.setItem('transportie-username',username);document.getElementById('authPassword').value='';await refreshAccount();await updateAdminAccess();}catch(e){showAuthMessage(e.message);}}
 async function registerUser(){const username=document.getElementById('authUsername').value.trim().toLowerCase(),password=document.getElementById('authPassword').value;if(!validUsername(username)){showAuthMessage('Nazwa musi mieć 3–24 znaki: litery a–z, cyfry, kropka lub podkreślenie.');return;}if(password.length<8){showAuthMessage('Hasło musi mieć co najmniej 8 znaków.');return;}try{const data=await authRequest('/api/auth/signup',{username,password});if(data.access_token){localStorage.setItem('transportie-session',JSON.stringify(data));localStorage.setItem('transportie-username',username);await refreshAccount();await updateAdminAccess();}else{showAuthMessage('Supabase nie zwrócił sesji. W panelu Supabase trzeba wyłączyć potwierdzanie adresu e-mail (Confirm email), ponieważ konta Transportie nie używają e-maila.');}}catch(e){showAuthMessage(e.message);}}
 async function logoutUser(){const session=getSession();try{if(session?.access_token)await authRequest('/api/auth/logout',{},session.access_token);}catch(e){}localStorage.removeItem('transportie-session');localStorage.removeItem('transportie-username');await refreshAccount();updateAdminAccess();}
@@ -2151,14 +2151,31 @@ async def live():
         )
 
 @app.get("/api/auth/config")
-def auth_config():
+async def auth_config():
     # Safe diagnostics only: never return secret values.
-    return {
-        "enabled": bool(SUPABASE_URL and SUPABASE_KEY),
+    configured = bool(SUPABASE_URL and SUPABASE_KEY)
+    result = {
+        "enabled": configured,
         "has_service_role": bool(SUPABASE_SERVICE_ROLE_KEY),
         "owner_configured": bool(OWNER_USERNAME),
         "supabase_key_parts": len(_supabase_parts),
+        "auth_service_reachable": False,
     }
+    if not configured:
+        result["message"] = "Logowanie nie jest skonfigurowane w Render."
+        return result
+    try:
+        async with httpx.AsyncClient(timeout=8) as client:
+            response = await client.get(
+                SUPABASE_URL + "/auth/v1/settings",
+                headers={"apikey": SUPABASE_KEY},
+            )
+        result["auth_service_reachable"] = response.status_code == 200
+        if response.status_code != 200:
+            result["message"] = "Supabase odpowiada, ale odrzuca klucz API lub konfigurację projektu (HTTP " + str(response.status_code) + ")."
+    except httpx.HTTPError:
+        result["message"] = "Render nie może połączyć się z usługą Supabase. Sprawdź adres projektu i dostępność Supabase."
+    return result
 
 
 @app.post("/api/auth/signup")
@@ -2219,16 +2236,22 @@ async def auth_login(payload: dict):
     if not __import__("re").fullmatch(r"[a-zA-Z0-9._]{3,24}", username) or not password:
         return JSONResponse(status_code=400, content={"message": "Podaj poprawną nazwę użytkownika i hasło."})
     internal_email = username + "@users.transportie.invalid"
-    async with httpx.AsyncClient(timeout=15) as client:
-        response = await client.post(
-            SUPABASE_URL + "/auth/v1/token?grant_type=password",
-            headers={"apikey": SUPABASE_KEY, "Content-Type": "application/json"},
-            json={"email": internal_email, "password": password},
+    try:
+        async with httpx.AsyncClient(timeout=15) as client:
+            response = await client.post(
+                SUPABASE_URL + "/auth/v1/token?grant_type=password",
+                headers={"apikey": SUPABASE_KEY, "Content-Type": "application/json"},
+                json={"email": internal_email, "password": password},
+            )
+    except httpx.HTTPError:
+        return JSONResponse(
+            status_code=502,
+            content={"message": "Serwer Transportie nie może połączyć się z Supabase. Spróbuj ponownie później."},
         )
     try:
         data = response.json()
     except Exception:
-        data = {"message": "Nie udało się odczytać odpowiedzi usługi kont."}
+        data = {"message": "Usługa kont zwróciła nieczytelną odpowiedź (HTTP " + str(response.status_code) + ")."}
     return JSONResponse(status_code=response.status_code, content=data)
 
 
