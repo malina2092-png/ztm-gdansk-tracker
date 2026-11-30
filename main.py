@@ -1035,6 +1035,79 @@ header .subtitle,
 @media(min-width:851px){
  #mapVehicleSearchPanel{left:66px!important;right:66px!important;width:auto!important;max-width:490px!important}
 }
+
+/* Ostateczny pasek mapy: ukryj nagłówek także w mobilnym układzie z wcześniejszych reguł. */
+body > header,
+body header,
+#mapBrand{
+ display:none!important;
+ visibility:hidden!important;
+ opacity:0!important;
+ pointer-events:none!important;
+ height:0!important;
+ min-height:0!important;
+ max-height:0!important;
+ margin:0!important;
+ padding:0!important;
+ border:0!important;
+}
+#mapVehicleSearchPanel{
+ position:fixed!important;
+ z-index:6000!important;
+ top:12px!important;
+ left:50%!important;
+ right:auto!important;
+ transform:translateX(-50%)!important;
+ width:min(490px,calc(100vw - 112px))!important;
+ max-width:490px!important;
+ min-height:48px!important;
+ padding:7px 10px!important;
+ border:1px solid #4b5553!important;
+ border-radius:12px!important;
+ background:rgba(25,28,29,.97)!important;
+ box-shadow:0 5px 22px rgba(0,0,0,.42)!important;
+}
+.map-search-input-wrap{min-height:32px!important;gap:10px!important;padding:0 8px!important;color:#d9e3df!important}
+.map-search-input-wrap>span{font-size:23px!important;line-height:1!important}
+.map-search-input-wrap input{
+ min-height:34px!important;
+ padding:7px 0!important;
+ color:#f4f7f5!important;
+ font-size:15px!important;
+ font-weight:550!important;
+}
+.map-search-input-wrap input::placeholder{color:#aab5b0!important;opacity:1!important}
+.map-search-input-wrap button{width:30px!important;height:30px!important;flex:0 0 30px!important}
+@media(max-width:850px){
+ #mapVehicleSearchPanel{
+  top:12px!important;left:64px!important;right:12px!important;
+  transform:none!important;width:auto!important;max-width:none!important;
+  min-height:48px!important;padding:7px 8px!important;
+ }
+ .map-search-input-wrap input{font-size:14px!important}
+}
+/* Busik jest jednym, okrągłym znacznikiem wyśrodkowanym na osi trasy. */
+.vehicle-detail-stops .course-live-bus{
+ position:absolute!important;
+ display:grid!important;
+ place-items:center!important;
+ box-sizing:border-box!important;
+ width:22px!important;height:22px!important;
+ min-width:22px!important;min-height:22px!important;
+ padding:0!important;margin:0!important;
+ border:2px solid #111!important;
+ border-radius:50%!important;
+ background:#00a968!important;
+ box-shadow:0 0 0 2px #00c477,0 2px 6px #0009!important;
+ transform:translate(-50%,-50%)!important;
+ z-index:8!important;
+ pointer-events:none!important;
+}
+.vehicle-detail-stops .course-live-bus svg{
+ display:block!important;width:12px!important;height:12px!important;
+ margin:0!important;fill:#fff!important;
+}
+
 </style>
 </head>
 <body class="menu-closed">
