@@ -353,7 +353,7 @@ html,body{width:100%;max-width:100%;overflow-x:hidden;overscroll-behavior-x:none
 :root[data-theme="christmas"] .vehicle-detail-close{background:#286342!important;color:#fff!important}
 :root[data-theme="christmas"] #holidayDecor{display:block}
 #holidayDecor{display:none;position:fixed;inset:0;z-index:1450;pointer-events:none}
-#holidayDecor .holiday-lights{position:absolute;top:0;left:0;width:100%;height:34px;background:linear-gradient(#365f42,#365f42) 0 11px/100% 2px no-repeat,radial-gradient(circle,#ffe38a 0 3px,transparent 4px) 0 11px/42px 28px repeat-x,radial-gradient(circle,#f16b63 0 3px,transparent 4px) 21px 11px/42px 28px repeat-x;filter:drop-shadow(0 1px 3px #183b2a55)}
+#holidayDecor .holiday-lights{position:absolute;top:0;left:0;width:100%;height:40px;background:linear-gradient(#365f42,#365f42) 0 14px/100% 3px no-repeat,radial-gradient(circle,#ffe38a 0 5px,transparent 6px) 0 14px/44px 34px repeat-x,radial-gradient(circle,#f16b63 0 5px,transparent 6px) 22px 14px/44px 34px repeat-x;filter:drop-shadow(0 1px 4px #183b2a88)}
 #holidayDecor .holiday-tree{position:absolute;left:10px;bottom:calc(10px + env(safe-area-inset-bottom));font-size:clamp(42px,8vw,64px);line-height:1;filter:drop-shadow(0 3px 5px #102d1b66)}
 
 :root[data-theme="dark"] #mapZoom,:root[data-theme="dark"] #mapZoom button{background:#202226!important;color:#f1f2f4!important;border-color:#41444b!important}
@@ -1294,6 +1294,19 @@ html body #mapVehicleSearchPanel{
 #wyszukiwarka .gps-connection-status.is-disconnected{color:#c53b3b}
 @media(max-width:850px){#mapa #openVehicleSearch{top:12px;left:66px}#wyszukiwarka #mapVehicleSearchPanel{max-width:none;padding:12px}}
 
+
+/* Dopasowanie świątecznego menu i lupy do zielonego motywu. */
+:root[data-theme="christmas"] nav,
+:root[data-theme="christmas"] body.mobile-menu-open nav{background:#123d2b!important;border:1px solid #285d40!important;color:#f1fff3!important;box-shadow:0 12px 36px rgba(0,25,12,.55)!important}
+:root[data-theme="christmas"] nav .nav-brand{color:#f1fff3!important;border-color:#39704e!important}
+:root[data-theme="christmas"] nav .nav-brand small{color:#b4d7bd!important}
+:root[data-theme="christmas"] nav button,:root[data-theme="christmas"] nav a{color:#e8f6eb!important}
+:root[data-theme="christmas"] nav button.active{background:#245b3c!important;color:#fff!important;box-shadow:inset 4px 0 #f0c85c!important}
+:root[data-theme="christmas"] nav .nav-instagram{border-color:#39704e!important;color:#f1c1df!important}
+:root[data-theme="christmas"] #mapa #openVehicleSearch{top:auto!important;left:14px!important;right:auto!important;bottom:calc(92px + env(safe-area-inset-bottom))!important;width:48px!important;height:48px!important;border:1px solid #4d9567!important;border-radius:12px!important;background:#174f32!important;color:#ff514d!important;font-size:32px!important;font-weight:900!important;box-shadow:0 4px 18px #001b0dcc!important}
+:root[data-theme="christmas"] #mapa #openVehicleSearch:active{transform:scale(.95)}
+@media(min-width:851px){:root[data-theme="christmas"] #mapa #openVehicleSearch{bottom:18px!important}}
+
 </style>
 </head>
 <body class="menu-closed">
@@ -1331,7 +1344,7 @@ html body #mapVehicleSearchPanel{
 <main>
 <section id="mapa" class="active">
  <div class="section-head"><div><h2>Mapa pojazdów</h2><div class="hint">Pozycje GPS aktualizowane automatycznie</div></div></div>
- <button id="openVehicleSearch" type="button" onclick="openVehicleSearch()" aria-label="Otwórz wyszukiwarkę pojazdów" title="Wyszukiwarka pojazdów">⌕</button>>
+ <button id="openVehicleSearch" type="button" onclick="openVehicleSearch()" aria-label="Otwórz wyszukiwarkę pojazdów" title="Wyszukiwarka pojazdów">⌕</button>
  <div id="stopDeparturesOverlay" class="stop-departures-overlay" aria-hidden="true"><div class="stop-departures-backdrop" onclick="closeStopDepartures()"></div><article class="stop-departures-card" role="dialog" aria-modal="true" aria-label="Odjazdy z przystanku"><div class="stop-departures-grabber" aria-label="Przeciągnij, aby zmienić wysokość karty"></div><div id="stopDeparturesContent"></div></article></div>
   <div id="vehicleDetailOverlay" class="vehicle-detail-overlay" aria-hidden="true"><div class="vehicle-detail-backdrop" onclick="closeVehicleDetails()"></div><article class="vehicle-detail-card" role="dialog" aria-modal="true" aria-label="Szczegóły pojazdu"><button class="vehicle-detail-close" type="button" onclick="closeVehicleDetails()" aria-label="Zamknij kartę pojazdu">×</button><div class="vehicle-detail-grabber"></div><div id="vehicleDetailContent"></div></article></div>
  <div class="map-layout">
