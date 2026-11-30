@@ -1134,6 +1134,27 @@ body header,
  background:#343a3a!important;
 }
 
+
+/* Usuń całkowicie ciemny pas nad wyszukiwarką — również jego tło i obszar. */
+html body > header,
+html body header,
+html body > header::before,
+html body > header::after{
+ display:none!important;
+ visibility:hidden!important;
+ background:transparent!important;
+ border:0!important;
+ box-shadow:none!important;
+ height:0!important;
+ min-height:0!important;
+ max-height:0!important;
+ padding:0!important;
+ margin:0!important;
+}
+html body #mapVehicleSearchPanel{
+ top:12px!important;
+}
+
 </style>
 </head>
 <body class="menu-closed">
