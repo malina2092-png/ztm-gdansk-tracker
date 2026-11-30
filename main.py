@@ -1003,6 +1003,38 @@ header,#mapBrand{display:none!important}
  .map-search-input-wrap input{font-size:13px!important;padding:8px 0!important}
 }
 
+
+/* Wymuszone usunięcie całego starego paska nagłówka nad mapą. */
+body > header,
+body header,
+header .brand,
+header .live-pill,
+header .subtitle,
+#mapBrand {
+  display:none!important;
+  visibility:hidden!important;
+  opacity:0!important;
+  pointer-events:none!important;
+  height:0!important;
+  min-height:0!important;
+  max-height:0!important;
+  margin:0!important;
+  padding:0!important;
+  border:0!important;
+}
+#mapVehicleSearchPanel{
+  position:fixed!important;
+  top:12px!important;
+  left:64px!important;
+  right:12px!important;
+  width:auto!important;
+  max-width:none!important;
+  transform:none!important;
+  z-index:3000!important;
+}
+@media(min-width:851px){
+ #mapVehicleSearchPanel{left:66px!important;right:66px!important;width:auto!important;max-width:490px!important}
+}
 </style>
 </head>
 <body class="menu-closed">
