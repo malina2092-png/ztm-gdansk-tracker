@@ -1307,6 +1307,21 @@ html body #mapVehicleSearchPanel{
 :root[data-theme="christmas"] #mapa #openVehicleSearch:active{transform:scale(.95)}
 @media(min-width:851px){:root[data-theme="christmas"] #mapa #openVehicleSearch{bottom:18px!important}}
 
+
+/* Górny pasek mapy w stylu aplikacji transportowej. */
+@media(max-width:850px){
+ #mapTopBar{position:fixed!important;z-index:4305!important;top:env(safe-area-inset-top,0px)!important;left:0!important;right:0!important;height:56px!important;display:flex!important;align-items:center!important;justify-content:space-between!important;padding:0 18px 0 20px!important;background:#242627!important;border-bottom:1px solid #383a3b!important;box-shadow:0 2px 8px #0003!important}
+ #mapTopBar strong{font-size:20px!important;line-height:1!important;font-weight:750!important;letter-spacing:.1px!important;color:#f4f6f5!important}
+ #mapTopBar #openVehicleSearch{position:static!important;inset:auto!important;transform:none!important;width:44px!important;height:44px!important;display:grid!important;place-items:center!important;border:0!important;border-radius:50%!important;background:transparent!important;color:#f4f6f5!important;font-size:34px!important;font-weight:500!important;box-shadow:none!important;padding:0!important}
+ #mapTopBar #openVehicleSearch:active{background:#ffffff18!important}
+ main{top:calc(env(safe-area-inset-top,0px) + 56px)!important}
+ #mapa{top:0!important}
+}
+:root[data-theme="light"] #mapTopBar{background:#f7f8f7!important;border-bottom-color:#dfe4e0!important}
+:root[data-theme="light"] #mapTopBar strong,:root[data-theme="light"] #mapTopBar #openVehicleSearch{color:#202722!important}
+:root[data-theme="christmas"] #mapTopBar{background:#123d2b!important;border-bottom-color:#285d40!important}
+:root[data-theme="christmas"] #mapTopBar strong,:root[data-theme="christmas"] #mapTopBar #openVehicleSearch{color:#effff2!important}
+
 </style>
 </head>
 <body class="menu-closed">
@@ -1344,7 +1359,7 @@ html body #mapVehicleSearchPanel{
 <main>
 <section id="mapa" class="active">
  <div class="section-head"><div><h2>Mapa pojazdów</h2><div class="hint">Pozycje GPS aktualizowane automatycznie</div></div></div>
- <button id="openVehicleSearch" type="button" onclick="openVehicleSearch()" aria-label="Otwórz wyszukiwarkę pojazdów" title="Wyszukiwarka pojazdów">⌕</button>
+ <div id="mapTopBar"><strong>Transportie</strong><button id="openVehicleSearch" type="button" onclick="openVehicleSearch()" aria-label="Otwórz wyszukiwarkę pojazdów" title="Wyszukiwarka pojazdów">⌕</button></div>
  <div id="stopDeparturesOverlay" class="stop-departures-overlay" aria-hidden="true"><div class="stop-departures-backdrop" onclick="closeStopDepartures()"></div><article class="stop-departures-card" role="dialog" aria-modal="true" aria-label="Odjazdy z przystanku"><div class="stop-departures-grabber" aria-label="Przeciągnij, aby zmienić wysokość karty"></div><div id="stopDeparturesContent"></div></article></div>
   <div id="vehicleDetailOverlay" class="vehicle-detail-overlay" aria-hidden="true"><div class="vehicle-detail-backdrop" onclick="closeVehicleDetails()"></div><article class="vehicle-detail-card" role="dialog" aria-modal="true" aria-label="Szczegóły pojazdu"><button class="vehicle-detail-close" type="button" onclick="closeVehicleDetails()" aria-label="Zamknij kartę pojazdu">×</button><div class="vehicle-detail-grabber"></div><div id="vehicleDetailContent"></div></article></div>
  <div class="map-layout">
