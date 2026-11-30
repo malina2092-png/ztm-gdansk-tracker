@@ -1193,7 +1193,7 @@ html body #mapVehicleSearchPanel{
 }
 .vehicle-detail-stops .course-stop-marker{
   position:absolute!important;
-  left:-25px!important;
+  left:-27px!important;
   top:50%!important;
   transform:translateY(-50%)!important;
   display:grid!important;
