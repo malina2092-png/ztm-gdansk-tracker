@@ -59,6 +59,9 @@ _STOPS_FIELDS = {
     "stopId", "stop_id", "id", "stopLat", "stop_lat", "lat", "latitude",
     "stopLon", "stop_lon", "lon", "longitude", "stopName", "stopDesc",
     "stop_name", "name", "subName", "stopCode", "stop_code",
+    "onDemand", "isOnDemand", "requestStop", "request_stop",
+    "stopOnRequest", "stop_on_request", "stopType", "stop_type",
+    "noteSymbol", "noteDescription",
 }
 
 
@@ -1548,7 +1551,20 @@ async function loadStops(){
    const name=stop.stopName||stop.stopDesc||stop.stop_name||stop.name||'Przystanek';
    const platform=String(stop.subName||stop.sub_name||stop.stopCode||stop.stop_code||stop.platform||'').trim();
    if(!id||!Number.isFinite(lat)||!Number.isFinite(lon)||lat<53.8||lat>54.8||lon<18||lon>19.2||stopMarkers[id])return;
-   const iconHtml='<span class="stop-icon" aria-label="Przystanek"></span>';
+   const onDemandValues = [
+    stop.onDemand, stop.isOnDemand, stop.requestStop, stop.request_stop,
+    stop.stopOnRequest, stop.stop_on_request, stop.stopType, stop.stop_type,
+    stop.noteSymbol, stop.noteDescription, stop.stopName, stop.stopDesc,
+    stop.stop_name, stop.name
+   ].filter(value => value !== undefined && value !== null).map(value => String(value).trim());
+   const isOnDemand = onDemandValues.some(value =>
+    /^(1|true|yes)$/i.test(value) ||
+    /(?:\\bn\\s*\\/\\s*z\\b|\\bn\\s*ż\\b|\\bna\\s+żądanie\\b|on[\\s-]?demand)/i.test(value)
+   );
+   const demandLabel = isOnDemand
+    ? '<span class="stop-on-demand-label" style="position:absolute;left:13px;top:-3px;display:inline-block;padding:1px 3px;border-radius:3px;background:#111;color:#fff;border:1px solid #8a9690;font:700 8px/1.1 Arial,sans-serif;white-space:nowrap;box-shadow:0 1px 3px #0008">n/ż</span>'
+    : '';
+   const iconHtml='<span class="stop-icon" aria-label="Przystanek"></span>'+demandLabel;
    const marker=L.marker([lat,lon],{
     pane:'stopsPane',zIndexOffset:10000,keyboard:true,interactive:true,bubblingMouseEvents:false,riseOnHover:true,
     icon:L.divIcon({className:'stop-marker',html:iconHtml,iconSize:[12,12],iconAnchor:[6,6]})
