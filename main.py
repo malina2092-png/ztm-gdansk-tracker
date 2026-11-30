@@ -1198,10 +1198,10 @@ html body #mapVehicleSearchPanel{
   transform:translateY(-50%)!important;
   display:grid!important;
   place-items:center!important;
-  width:12px!important;
-  height:12px!important;
-  min-width:12px!important;
-  min-height:12px!important;
+  width:16px!important;
+  height:16px!important;
+  min-width:16px!important;
+  min-height:16px!important;
   margin:0!important;
   padding:0!important;
   box-sizing:border-box!important;
