@@ -1280,7 +1280,21 @@ html body #mapVehicleSearchPanel{
   padding:10px 0 2px 25px!important;
   border-top:0!important;
 }
-\n/* Wyszukiwarka przesunięta do lewej; status połączenia z feedem GPS ZTM. */\n@media(max-width:850px){#mapVehicleSearchPanel{left:12px!important;right:12px!important;width:auto!important;max-width:none!important;transform:none!important}}\n.gps-connection-status{display:flex;align-items:center;gap:7px;margin:2px 7px 3px;padding:5px 8px;border-top:1px solid #454b4c;color:#c5cbcd;font-size:11px;font-weight:700;line-height:1.2}\n.gps-connection-status i{display:block;flex:none;width:8px;height:8px;border-radius:50%;background:#e5a323;box-shadow:0 0 0 3px #e5a32322}\n.gps-connection-status.is-connected{color:#7ee0aa}.gps-connection-status.is-connected i{background:#20c875;box-shadow:0 0 0 3px #20c87525}\n.gps-connection-status.is-disconnected{color:#ff9292}.gps-connection-status.is-disconnected i{background:#ef5350;box-shadow:0 0 0 3px #ef535025}\n</style>
+\n/* Wyszukiwarka przesunięta do lewej; status połączenia z feedem GPS ZTM. */\n@media(max-width:850px){#mapVehicleSearchPanel{left:12px!important;right:12px!important;width:auto!important;max-width:none!important;transform:none!important}}\n.gps-connection-status{display:flex;align-items:center;gap:7px;margin:2px 7px 3px;padding:5px 8px;border-top:1px solid #454b4c;color:#c5cbcd;font-size:11px;font-weight:700;line-height:1.2}\n.gps-connection-status i{display:block;flex:none;width:8px;height:8px;border-radius:50%;background:#e5a323;box-shadow:0 0 0 3px #e5a32322}\n.gps-connection-status.is-connected{color:#7ee0aa}.gps-connection-status.is-connected i{background:#20c875;box-shadow:0 0 0 3px #20c87525}\n.gps-connection-status.is-disconnected{color:#ff9292}.gps-connection-status.is-disconnected i{background:#ef5350;box-shadow:0 0 0 3px #ef535025}\n
+/* Osobna sekcja wyszukiwarki i skrót lupą na mapie. */
+#mapa #openVehicleSearch{position:fixed;z-index:1600;top:12px;left:66px;width:44px;height:44px;display:grid;place-items:center;border:1px solid #45494a;border-radius:10px;background:#202526;color:#f2f5f4;font-size:27px;line-height:1;box-shadow:0 4px 16px #0007;cursor:pointer}
+#mapa #openVehicleSearch:active{transform:scale(.96)}
+#wyszukiwarka #mapVehicleSearchPanel{position:relative;inset:auto;left:auto;top:auto;transform:none;width:100%;max-width:760px;margin:0;padding:14px;background:var(--surface);border:1px solid var(--line);border-radius:14px;box-shadow:var(--shadow);backdrop-filter:none}
+#wyszukiwarka .map-search-input-wrap{min-height:44px;gap:10px;padding:0 8px;color:var(--ink)}
+#wyszukiwarka .map-search-input-wrap input{color:var(--ink);font-size:16px}
+#wyszukiwarka #mapVehicleSearchResults{max-height:60vh!important;color:var(--ink)}
+#wyszukiwarka #mapVehicleSearchResults button{color:var(--ink)!important}
+#wyszukiwarka .gps-connection-status{border-top:1px solid var(--line);color:var(--muted)}
+#wyszukiwarka .gps-connection-status.is-connected{color:#16834b}
+#wyszukiwarka .gps-connection-status.is-disconnected{color:#c53b3b}
+@media(max-width:850px){#mapa #openVehicleSearch{top:12px;left:66px}#wyszukiwarka #mapVehicleSearchPanel{max-width:none;padding:12px}}
+
+</style>
 </head>
 <body class="menu-closed">
 <div id="holidayDecor" aria-hidden="true"><div class="holiday-lights"></div><div class="holiday-tree">🎄</div></div>
@@ -1298,6 +1312,7 @@ html body #mapVehicleSearchPanel{
  <button onclick="showSection('ulubione',this)">⭐ Ulubione</button>
  <button onclick="showSection('wyjechalo',this)">🚌 Co wyjechało</button>
  <button onclick="showSection('linia',this)">🔎 Pojazdy na linii</button>
+ <button onclick="showSection('wyszukiwarka',this)">🔍 Wyszukiwarka pojazdów</button>
  <button onclick="showSection('odjazdy',this)">🚏 Odjazdy z przystanku</button>
  <button onclick="showSection('rozklady',this)">▤ Rozkłady jazdy</button>
  <button onclick="showSection('ustawienia',this)">⚙️ Ustawienia</button>
@@ -1316,11 +1331,7 @@ html body #mapVehicleSearchPanel{
 <main>
 <section id="mapa" class="active">
  <div class="section-head"><div><h2>Mapa pojazdów</h2><div class="hint">Pozycje GPS aktualizowane automatycznie</div></div></div>
- <div id="mapVehicleSearchPanel">
-  <div class="map-search-input-wrap"><span aria-hidden="true">⌕</span><input id="mapVehicleSearch" type="search" placeholder="Szukaj pojazdu: linia, brygada, numer taborowy…" autocomplete="off" oninput="searchMapVehicles()" aria-label="Wyszukiwarka pojazdów na mapie"><button type="button" id="clearMapVehicleSearch" onclick="clearMapVehicleSearch()" aria-label="Wyczyść wyszukiwanie">×</button></div>
-  <div id="gpsConnectionStatus" class="gps-connection-status is-connecting" role="status" aria-live="polite"><i aria-hidden="true"></i><span>Łączenie GPS…</span></div>
-  <div id="mapVehicleSearchResults" style="display:none;max-height: min(48vh,360px);overflow-y:auto;margin-top:7px"></div>
- </div>
+ <button id="openVehicleSearch" type="button" onclick="openVehicleSearch()" aria-label="Otwórz wyszukiwarkę pojazdów" title="Wyszukiwarka pojazdów">⌕</button>>
  <div id="stopDeparturesOverlay" class="stop-departures-overlay" aria-hidden="true"><div class="stop-departures-backdrop" onclick="closeStopDepartures()"></div><article class="stop-departures-card" role="dialog" aria-modal="true" aria-label="Odjazdy z przystanku"><div class="stop-departures-grabber" aria-label="Przeciągnij, aby zmienić wysokość karty"></div><div id="stopDeparturesContent"></div></article></div>
   <div id="vehicleDetailOverlay" class="vehicle-detail-overlay" aria-hidden="true"><div class="vehicle-detail-backdrop" onclick="closeVehicleDetails()"></div><article class="vehicle-detail-card" role="dialog" aria-modal="true" aria-label="Szczegóły pojazdu"><button class="vehicle-detail-close" type="button" onclick="closeVehicleDetails()" aria-label="Zamknij kartę pojazdu">×</button><div class="vehicle-detail-grabber"></div><div id="vehicleDetailContent"></div></article></div>
  <div class="map-layout">
@@ -1816,6 +1827,14 @@ async function selectScheduleLine(routeId){
 }
 
 const mapSearchInput=document.getElementById("mapVehicleSearch");if(mapSearchInput){mapSearchInput.addEventListener("focus",()=>document.body.classList.add("map-search-active"));mapSearchInput.addEventListener("blur",()=>{if(!mapSearchInput.value.trim())document.body.classList.remove("map-search-active");});}
+
+function openVehicleSearch(){
+ const navButton=[...document.querySelectorAll('nav button')].find(b=>(b.getAttribute('onclick')||'').includes("'wyszukiwarka'"));
+ if(typeof showSection==='function') showSection('wyszukiwarka',navButton||null);
+ setTimeout(()=>{const input=document.getElementById('mapVehicleSearch');if(input)input.focus();},180);
+}
+window.openVehicleSearch=openVehicleSearch;
+
 function clearMapVehicleSearch(){const input=document.getElementById('mapVehicleSearch');if(input){input.value='';input.blur();}document.body.classList.remove('map-search-active');searchMapVehicles();}window.clearMapVehicleSearch=clearMapVehicleSearch;
 function searchMapVehicles(){const input=document.getElementById('mapVehicleSearch'),box=document.getElementById('mapVehicleSearchResults');if(!input||!box)return;const q=input.value.trim().toLowerCase();if(!q){box.style.display='none';box.innerHTML='';return;}const matches=vehicles.filter(v=>(String(v.vehicleCode||'')+' '+String(v.routeShortName||'')+' '+String(brigadeFor(v))+' '+String(v.destination||v.finalStop||'')).toLowerCase().includes(q)).slice(0,15);box.style.display='block';box.innerHTML=matches.length?matches.map(v=>'<button type="button" data-map-vehicle="'+safe(v.vehicleCode)+'" style="display:block;width:100%;text-align:left;padding:10px;border:0;border-top:1px solid #e6eaf0;background:transparent;color:inherit"><b>🚌 #'+safe(v.vehicleCode)+'</b> · linia '+safe(v.routeShortName)+' · brygada '+safe(brigadeFor(v))+'<br><small>'+safe(v.destination||v.finalStop||'Kierunek niedostępny')+' · opóźnienie: '+safe(formatDelaySeconds(v.delayInSeconds!=null?v.delayInSeconds:v.delay))+'</small></button>').join(''):'<div class="empty">Nie znaleziono aktywnych pojazdów.</div>';}
 function safe(value){return String(value==null?'—':value).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));}
