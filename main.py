@@ -2399,14 +2399,37 @@ async def get_stops(refresh: bool = False):
             if sid in used:
                 continue
             used.add(sid)
-            normalized.append({
+            # Zachowaj metadane przystanku — wcześniejsza normalizacja
+            # usuwała pola opisujące przystanki na żądanie.
+            demand_fields = (
+                "onDemand", "isOnDemand", "requestStop", "request_stop",
+                "stopOnRequest", "stop_on_request", "stopType", "stop_type",
+                "noteSymbol", "noteDescription",
+            )
+            demand_values = [
+                item.get(field) for field in demand_fields
+                if item.get(field) is not None
+            ]
+            demand_text = " ".join(str(value).strip().lower() for value in demand_values)
+            is_on_demand = any(
+                value is True or str(value).strip().lower() in ("1", "true", "yes", "tak")
+                for value in demand_values
+            ) or any(marker in demand_text for marker in (
+                "n/ż", "n/z", "na żądanie", "na zadanie", "on demand", "on-demand"
+            ))
+            normalized_stop = {
                 "stopId": sid,
                 "stopName": str(item.get("stopName") or item.get("stopDesc") or item.get("stop_name") or item.get("name") or "Przystanek"),
                 "stopCode": str(item.get("stopCode") or item.get("stop_code") or ""),
                 "subName": str(item.get("subName") or item.get("sub_name") or ""),
                 "lat": lat,
-                "lon": lon
-            })
+                "lon": lon,
+                "isOnDemand": is_on_demand,
+            }
+            for field in demand_fields:
+                if item.get(field) is not None:
+                    normalized_stop[field] = item.get(field)
+            normalized.append(normalized_stop)
 
         if not normalized:
             return JSONResponse(status_code=502, content={
