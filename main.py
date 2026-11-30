@@ -1155,6 +1155,14 @@ html body #mapVehicleSearchPanel{
  top:12px!important;
 }
 
+
+/* FIX: po ukryciu nagłówka mapa nie może zostawiać pustego, czarnego pasa 56 px. */
+@media(max-width:850px){
+  html body > header{display:none!important;visibility:hidden!important;height:0!important;min-height:0!important;max-height:0!important;padding:0!important;margin:0!important;border:0!important;background:transparent!important}
+  html body main{position:fixed!important;inset:0 0 calc(70px + env(safe-area-inset-bottom)) 0!important;top:0!important;height:auto!important;margin:0!important;padding:0!important}
+  html body #mapa{top:0!important;inset:0!important}
+  html body #mapVehicleSearchPanel{top:calc(env(safe-area-inset-top) + 8px)!important;left:64px!important;right:12px!important;width:auto!important;max-width:none!important;transform:none!important;z-index:6000!important}
+}
 </style>
 </head>
 <body class="menu-closed">
