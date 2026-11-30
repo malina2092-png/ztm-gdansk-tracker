@@ -1108,6 +1108,32 @@ body header,
  margin:0!important;fill:#fff!important;
 }
 
+
+/* Wymuszone białe napisy i ikony w wyszukiwarce mapy. */
+#mapVehicleSearchPanel,
+#mapVehicleSearchPanel *,
+#mapVehicleSearchPanel .map-search-input-wrap,
+#mapVehicleSearchPanel .map-search-input-wrap>span,
+#mapVehicleSearchPanel button{
+ color:#fff!important;
+}
+#mapVehicleSearchPanel input,
+#mapVehicleSearchPanel input[type="search"]{
+ color:#fff!important;
+ -webkit-text-fill-color:#fff!important;
+ caret-color:#fff!important;
+}
+#mapVehicleSearchPanel input::placeholder,
+#mapVehicleSearchPanel input::-webkit-input-placeholder{
+ color:#fff!important;
+ -webkit-text-fill-color:#fff!important;
+ opacity:1!important;
+}
+#mapVehicleSearchPanel #clearMapVehicleSearch{
+ color:#fff!important;
+ background:#343a3a!important;
+}
+
 </style>
 </head>
 <body class="menu-closed">
