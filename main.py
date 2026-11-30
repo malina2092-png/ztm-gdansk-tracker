@@ -1322,12 +1322,20 @@ html body #mapVehicleSearchPanel{
 :root[data-theme="christmas"] #mapTopBar{background:#123d2b!important;border-bottom-color:#285d40!important}
 :root[data-theme="christmas"] #mapTopBar strong,:root[data-theme="christmas"] #mapTopBar #openVehicleSearch{color:#effff2!important}
 
-/* Świąteczny pasek: napis dokładnie na wysokości lampek */
+/* Świąteczny pasek: lampki są widoczne na pasku, a nazwa leży NA NICH */
 :root[data-theme="christmas"] #mapTopBar{
  position:fixed!important;top:env(safe-area-inset-top,0px)!important;left:0!important;right:0!important;
  transform:none!important;width:100%!important;height:40px!important;min-height:40px!important;
  padding:0 12px!important;margin:0!important;display:flex!important;align-items:center!important;
- justify-content:center!important;gap:8px!important;background:#123d2b!important;
+ justify-content:center!important;gap:8px!important;
+ background-color:#123d2b!important;
+ background-image:
+  linear-gradient(#365f42,#365f42),
+  radial-gradient(circle,#ffe38a 0 5px,transparent 6px),
+  radial-gradient(circle,#f16b63 0 5px,transparent 6px);
+ background-repeat:no-repeat,repeat-x,repeat-x!important;
+ background-position:0 14px,0 14px,22px 14px!important;
+ background-size:100% 3px,44px 34px,44px 34px!important;
  border:0!important;border-bottom:1px solid #285d40!important;
  box-shadow:0 3px 12px rgba(0,20,10,.28)!important;z-index:1451!important;
  pointer-events:none!important;
@@ -1336,11 +1344,14 @@ html body #mapVehicleSearchPanel{
  position:absolute!important;left:50%!important;top:50%!important;transform:translate(-50%,-50%)!important;
  white-space:nowrap!important;color:#fff3c4!important;font-size:clamp(16px,4.5vw,21px)!important;
  font-weight:900!important;letter-spacing:1.2px!important;
- text-shadow:0 0 4px #ffe38a,0 0 10px #ffe38a,0 2px 5px #123d2b,1px 0 #174a30,-1px 0 #174a30!important;
+ padding:4px 13px!important;border-radius:8px!important;
+ background:rgba(10,48,31,.82)!important;border:1px solid rgba(255,227,138,.38)!important;
+ box-shadow:0 1px 7px rgba(0,0,0,.32)!important;
+ text-shadow:0 0 4px #ffe38a,0 0 9px rgba(255,227,138,.75)!important;
 }
 :root[data-theme="christmas"] #mapTopBar #openVehicleSearch{
  position:absolute!important;right:10px!important;top:50%!important;transform:translateY(-50%)!important;
- pointer-events:auto!important;color:#fff3c4!important;background:rgba(18,61,43,.48)!important;
+ pointer-events:auto!important;color:#fff3c4!important;background:rgba(10,48,31,.82)!important;
  border:1px solid rgba(255,227,138,.42)!important;border-radius:50%!important;
 }
 
