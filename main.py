@@ -1164,19 +1164,20 @@ html body #mapVehicleSearchPanel{
   html body #mapVehicleSearchPanel{top:calc(env(safe-area-inset-top) + 8px)!important;left:64px!important;right:12px!important;width:auto!important;max-width:none!important;transform:none!important;z-index:6000!important}
 }
 
-/* Jedna oś trasy: wszystkie znaczniki i poruszający się busik idealnie na środku linii. */
+/* Jedna gruba oś trasy: kropki i busik są wyśrodkowane na tej samej linii. */
 .vehicle-detail-stops{
   position:relative!important;
+  border-left:0!important;
   padding:3px 5px 3px 25px!important;
   background:none!important;
 }
 .vehicle-detail-stops:before{
   content:""!important;
   position:absolute!important;
-  left:5px!important;
+  left:4px!important;
   top:12px!important;
   bottom:12px!important;
-  width:2px!important;
+  width:4px!important;
   height:auto!important;
   border:0!important;
   border-radius:2px!important;
