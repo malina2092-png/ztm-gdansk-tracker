@@ -1903,6 +1903,36 @@ let selectedVehicleCode=null;
 let vehicleRoutePolyline=null;
 function refreshTooltips(){vehicles.forEach(v=>{const id=String(v.vehicleCode||'');if(markers[id]){const icon=vehicleIcon(v),html=icon.options&&icon.options.html||'';if(markers[id]._transportieIconHtml!==html){markers[id].setIcon(icon);markers[id]._transportieIconHtml=html;}}});const zoom=map?map.getZoom():12,bounds=map?map.getBounds():null;Object.values(stopMarkers).forEach(marker=>{if(zoom>=14&&bounds&&bounds.contains(marker.getLatLng())){marker.openTooltip&&marker.openTooltip();}else{marker.closeTooltip&&marker.closeTooltip();}});}
 // Zgodność ze starszymi elementami HTML, które mogą jeszcze wywoływać searchStops().
+function normalizeSearchText(value){
+ return String(value==null?'':value).normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLowerCase().trim();
+}
+async function loadAnnouncements(force=false){
+ const status=document.getElementById('announcementsStatus'),box=document.getElementById('announcementsList');
+ if(!status||!box)return;
+ status.textContent='Pobieranie oficjalnych komunikatów ZTM…';
+ try{
+  const response=await fetch('/api/announcements',{cache:force?'no-store':'default'});
+  const data=await response.json();
+  if(!response.ok)throw new Error(data.error||'Błąd pobierania komunikatów.');
+  const items=Array.isArray(data.announcements)?data.announcements:[];
+  status.textContent='Aktywne komunikaty: '+items.length+' · Aktualizacja: '+(data.generationDate||'brak danych')+' · Źródło: ZTM Gdańsk';
+  box.innerHTML=items.length?items.map(item=>{
+   const lines=Array.isArray(item.lineNumbers)?item.lineNumbers.join(', '):String(item.lineNumbers||'');
+   const body=item.summary||item.content||'';
+   const dates=[item.publishFrom?'Od: '+item.publishFrom:'',item.publishTo?'Do: '+item.publishTo:''].filter(Boolean).join(' · ');
+   return '<article style="padding:14px 0;border-bottom:1px solid var(--line)"><h3 style="margin:0 0 7px">'+safe(item.title||'Komunikat ZTM')+'</h3>'+
+    (lines?'<div class="small-note" style="margin-bottom:7px">Linie: '+safe(lines)+'</div>':'')+
+    (body?'<p style="white-space:pre-line;margin:0 0 7px;line-height:1.5">'+safe(body)+'</p>':'')+
+    (dates?'<small class="small-note">'+safe(dates)+'</small>':'')+
+    (item.url?'<div style="margin-top:7px"><a href="'+safe(item.url)+'" target="_blank" rel="noopener noreferrer">Więcej informacji</a></div>':'')+
+   '</article>';
+  }).join(''):'<div class="empty">Brak aktywnych komunikatów ZTM.</div>';
+ }catch(error){
+  status.textContent='Nie udało się pobrać komunikatów ZTM.';
+  box.innerHTML='<div class="empty">'+safe(error.message)+'</div>';
+ }
+}
+window.loadAnnouncements=loadAnnouncements;
 function searchStops(){
  const input=document.getElementById('stopSearch');
  const box=document.getElementById('stopSearchResults');
