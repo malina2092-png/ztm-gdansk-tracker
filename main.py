@@ -1322,6 +1322,11 @@ html body #mapVehicleSearchPanel{
 :root[data-theme="christmas"] #mapTopBar{background:#123d2b!important;border-bottom-color:#285d40!important}
 :root[data-theme="christmas"] #mapTopBar strong,:root[data-theme="christmas"] #mapTopBar #openVehicleSearch{color:#effff2!important}
 
+
+/* Usunięcie lampek ze świątecznego paska; pozostaje zielony pasek z napisem Transportie. */
+:root[data-theme="christmas"] #mapTopBar{background-image:none!important;}
+:root[data-theme="christmas"] #holidayDecor .holiday-lights{display:none!important;}
+
 /* Świąteczny pasek: lampki są widoczne na pasku, a nazwa leży NA NICH */
 :root[data-theme="christmas"] #mapTopBar{
  position:fixed!important;top:env(safe-area-inset-top,0px)!important;left:0!important;right:0!important;
