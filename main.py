@@ -323,6 +323,21 @@ html,body{width:100%;max-width:100%;overflow-x:hidden;overscroll-behavior-x:none
 :root[data-theme="dark"] .map-search-input-wrap,:root[data-theme="dark"] .map-search-input-wrap input{color:#f1f2f4!important}
 :root[data-theme="dark"] .map-search-input-wrap button{background:#30343b!important;color:#f1f2f4!important}
 :root[data-theme="dark"] #mapBrand{background:rgba(25,26,29,.95)!important;color:#f1f2f4!important;border-color:#383b42!important}
+
+/* Dodatkowy motyw świąteczny Transportie */
+:root[data-theme="christmas"]{color-scheme:light;--bg:#f2f7f0;--surface:rgba(255,255,255,.94);--ink:#183b2a;--muted:#687d70;--line:#dce9dd;--blue:#17834c;--blue-soft:#e4f3e8;--shadow:0 12px 34px rgba(24,66,42,.13)}
+:root[data-theme="christmas"] body{background:radial-gradient(circle at 12% 0%,#e0f0df 0,transparent 36%),var(--bg);color:var(--ink)}
+:root[data-theme="christmas"] nav,:root[data-theme="christmas"] .surface,:root[data-theme="christmas"] .theme-setting{border-color:#d6e8d8!important}
+:root[data-theme="christmas"] nav button.active{background:#e2f2e5;color:#167344;box-shadow:inset 3px 0 #16834b}
+:root[data-theme="christmas"] .primary{background:#16834b;color:#fff}
+:root[data-theme="christmas"] .secondary,:root[data-theme="christmas"] .theme-options button.selected{background:#e2f2e5;color:#167344;border-color:#16834b}
+:root[data-theme="christmas"] #menuToggle,:root[data-theme="christmas"] #myLocation{border-color:#d8e9da}
+:root[data-theme="christmas"] #mapVehicleSearchPanel{border-color:#d8e9da}
+:root[data-theme="christmas"] #holidayDecor{display:block}
+#holidayDecor{display:none;position:fixed;inset:0;z-index:1450;pointer-events:none}
+#holidayDecor .holiday-lights{position:absolute;top:0;left:0;width:100%;height:34px;background:radial-gradient(circle,#ffe38a 0 3px,transparent 4px) 0 10px/42px 28px repeat-x,radial-gradient(circle,#f16b63 0 3px,transparent 4px) 21px 16px/42px 28px repeat-x,linear-gradient(3deg,transparent 43%,#365f42 45% 48%,transparent 51%) 0 0/100% 30px no-repeat;filter:drop-shadow(0 1px 3px #183b2a55)}
+#holidayDecor .holiday-tree{position:absolute;left:10px;bottom:calc(10px + env(safe-area-inset-bottom));font-size:clamp(42px,8vw,64px);line-height:1;filter:drop-shadow(0 3px 5px #102d1b66)}
+
 :root[data-theme="dark"] #mapZoom,:root[data-theme="dark"] #mapZoom button{background:#202226!important;color:#f1f2f4!important;border-color:#41444b!important}
 :root[data-theme="dark"] #myLocation{background:#fff!important;color:#1677e8!important}
 :root[data-theme="dark"] .leaflet-popup-content-wrapper,:root[data-theme="dark"] .leaflet-popup-tip{background:#202226!important;color:#f1f2f4!important}
@@ -1250,6 +1265,7 @@ html body #mapVehicleSearchPanel{
 \n/* Wyszukiwarka przesunięta do lewej; status połączenia z feedem GPS ZTM. */\n@media(max-width:850px){#mapVehicleSearchPanel{left:12px!important;right:12px!important;width:auto!important;max-width:none!important;transform:none!important}}\n.gps-connection-status{display:flex;align-items:center;gap:7px;margin:2px 7px 3px;padding:5px 8px;border-top:1px solid #454b4c;color:#c5cbcd;font-size:11px;font-weight:700;line-height:1.2}\n.gps-connection-status i{display:block;flex:none;width:8px;height:8px;border-radius:50%;background:#e5a323;box-shadow:0 0 0 3px #e5a32322}\n.gps-connection-status.is-connected{color:#7ee0aa}.gps-connection-status.is-connected i{background:#20c875;box-shadow:0 0 0 3px #20c87525}\n.gps-connection-status.is-disconnected{color:#ff9292}.gps-connection-status.is-disconnected i{background:#ef5350;box-shadow:0 0 0 3px #ef535025}\n</style>
 </head>
 <body class="menu-closed">
+<div id="holidayDecor" aria-hidden="true"><div class="holiday-lights"></div><div class="holiday-tree">🎄</div></div>
 <button id="menuToggle" onclick="toggleMenu()" aria-label="Otwórz lub zamknij menu">☰</button>\n
 
 <div id="mapZoom" aria-label="Przybliżenie mapy"><button type="button" onclick="zoomMap(1)" aria-label="Przybliż">+</button><button type="button" onclick="zoomMap(-1)" aria-label="Oddal">−</button></div>
@@ -1336,7 +1352,7 @@ html body #mapVehicleSearchPanel{
   <label class="check"><input type="checkbox" id="showLine" checked onchange="saveLabelSettings()"> Numer linii</label>
   <label class="check"><input type="checkbox" id="showBrigade" onchange="saveLabelSettings()"> Numer brygady</label>
   <label class="check"><input type="checkbox" id="showFleet" checked onchange="saveLabelSettings()"> Numer taborowy</label>
- </div><p class="small-note">Widoczne będą wyłącznie dane potwierdzone w źródłach ZTM.</p><div class="theme-setting"><h3>Wygląd aplikacji</h3><p class="small-note">Wybierz motyw Transportie.</p><div class="theme-options"><button type="button" id="themeLight" onclick="setTheme('light')" aria-pressed="false">☀️ Jasny</button><button type="button" id="themeDark" onclick="setTheme('dark')" aria-pressed="false">🌙 Ciemny</button><button type="button" id="themeSystem" onclick="setTheme('system')" aria-pressed="false">⚙️ Systemowy</button></div></div><div class="small-note" id="mapLabelSummary">Etykiety: —</div><div class="small-note" id="dataStatus">Połączenie z danymi: oczekiwanie…</div><div class="small-note" id="lastUpdateSettings">Ostatnia aktualizacja: —</div><div class="small-note" id="vehicleCountSettings">Widoczne pojazdy: —</div></div>
+ </div><p class="small-note">Widoczne będą wyłącznie dane potwierdzone w źródłach ZTM.</p><div class="theme-setting"><h3>Wygląd aplikacji</h3><p class="small-note">Wybierz motyw Transportie.</p><div class="theme-options"><button type="button" id="themeLight" onclick="setTheme('light')" aria-pressed="false">☀️ Jasny</button><button type="button" id="themeDark" onclick="setTheme('dark')" aria-pressed="false">🌙 Ciemny</button><button type="button" id="themeSystem" onclick="setTheme('system')" aria-pressed="false">⚙️ Systemowy</button><button type="button" id="themeChristmas" onclick="setTheme('christmas')" aria-pressed="false">🎄 Świąteczny</button></div></div><div class="small-note" id="mapLabelSummary">Etykiety: —</div><div class="small-note" id="dataStatus">Połączenie z danymi: oczekiwanie…</div><div class="small-note" id="lastUpdateSettings">Ostatnia aktualizacja: —</div><div class="small-note" id="vehicleCountSettings">Widoczne pojazdy: —</div></div>
 </section>
 <section id="baza">
  <div class="section-head"><div><h2>Baza pojazdów ZTM</h2><div class="hint">Katalog pojazdów na podstawie danych źródłowych ZTM Gdańsk</div></div></div>
@@ -1394,8 +1410,8 @@ document.getElementById('showLine').checked=labelSettings.line;
 document.getElementById('showBrigade').checked=labelSettings.brigade;
 document.getElementById('showFleet').checked=labelSettings.fleet;
 function getThemePreference(){try{return localStorage.getItem('transportie-theme')||'system';}catch(e){return 'system';}}
-function applyTheme(){const pref=getThemePreference(),dark=pref==='dark'||(pref==='system'&&window.matchMedia&&window.matchMedia('(prefers-color-scheme: dark)').matches);document.documentElement.dataset.theme=dark?'dark':'light';['light','dark','system'].forEach(name=>{const el=document.getElementById('theme'+name.charAt(0).toUpperCase()+name.slice(1));if(el){el.setAttribute('aria-pressed',String(pref===name));el.classList.toggle('selected',pref===name);}});}
-function setTheme(theme){if(!['light','dark','system'].includes(theme))return;try{localStorage.setItem('transportie-theme',theme);}catch(e){}applyTheme();}
+function applyTheme(){const pref=getThemePreference(),christmas=pref==='christmas',dark=pref==='dark'||(pref==='system'&&window.matchMedia&&window.matchMedia('(prefers-color-scheme: dark)').matches);document.documentElement.dataset.theme=christmas?'christmas':(dark?'dark':'light');['light','dark','system','christmas'].forEach(name=>{const el=document.getElementById('theme'+name.charAt(0).toUpperCase()+name.slice(1));if(el){el.setAttribute('aria-pressed',String(pref===name));el.classList.toggle('selected',pref===name);}});}
+function setTheme(theme){if(!['light','dark','system','christmas'].includes(theme))return;try{localStorage.setItem('transportie-theme',theme);}catch(e){}applyTheme();}
 if(window.matchMedia){const themeMedia=window.matchMedia('(prefers-color-scheme: dark)');if(themeMedia.addEventListener)themeMedia.addEventListener('change',()=>{if(getThemePreference()==='system')applyTheme();});}
 applyTheme();
 let fleetDatabaseRows=[];
