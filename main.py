@@ -1863,7 +1863,7 @@ async function loadVehicleDuty(routeId,service){
   const data=await response.json();if(!response.ok)throw new Error(data.error||'Nie udało się pobrać rozkładu brygady.');
   const courses=Array.isArray(data.courses)?data.courses:[];
   if(!courses.length){box.innerHTML='<div class="vehicle-detail-empty">Brak kursów tej brygady w dzisiejszym rozkładzie ZTM.</div>';return;}
-  box.innerHTML='<div class="vehicle-duty-source">Rozkład ZTM · '+safe(data.date||'dzisiaj')+' · '+safe(data.count||courses.length)+' kursów</div>'+courses.map(course=>'<article class="vehicle-duty-course"><div class="vehicle-duty-course-head"><span>Kurs '+safe(course.order||'—')+'</span><small>'+safe(course.startTime||'—')+' – '+safe(course.endTime||'—')+'</small></div>'+(course.stops||[]).map(stop=>'<div class="vehicle-duty-stop"><span>'+safe(stop.name||'Przystanek')+(stop.code?' <small>'+safe(stop.code)+'</small>':'')+'</span><time>'+safe(stop.time||'—')+'</time></div>').join('')+'</article>').join('');
+  box.innerHTML='<div class="vehicle-duty-source">Rozkład ZTM · '+safe(data.date||'dzisiaj')+' · '+safe(data.count||courses.length)+' kursów</div>'+courses.map(course=>'<article class="vehicle-duty-course"><div class="vehicle-duty-course-head"><span>Kurs '+safe(course.order||'—')+'</span><small>'+safe(course.startTime||'—')+' – '+safe(course.endTime||'—')+'</small></div>'+(course.stops||[]).map(stop=>'<div class="vehicle-duty-stop"><span>'+safe(stop.name||'Przystanek')+(stop.isOnDemand?' <small class="course-stop-demand">(n/z)</small>':'')+(stop.code?' <small>'+safe(stop.code)+'</small>':'')+'</span><time>'+safe(stop.time||'—')+'</time></div>').join('')+'</article>').join('');
  }catch(error){box.innerHTML='<div class="vehicle-detail-empty">'+safe(error.message||'Błąd pobierania danych ZTM.')+'</div>';}
 }
 function selectVehicleTab(tab,button){const root=document.getElementById('vehicleDetailContent');if(!root)return;root.querySelectorAll('[data-vehicle-tab]').forEach(x=>x.classList.toggle('active',x===button));root.querySelectorAll('[data-vehicle-panel]').forEach(x=>x.classList.toggle('active',x.getAttribute('data-vehicle-panel')===tab));}
@@ -2850,10 +2850,24 @@ async def get_vehicle_duty(route_id: str, vehicle_service: str):
             sid = item.get("stopId", item.get("stop_id", item.get("id")))
             if sid is None:
                 continue
+            demand_fields = (
+                "onDemand", "isOnDemand", "requestStop", "request_stop",
+                "stopOnRequest", "stop_on_request", "stopType", "stop_type",
+                "noteSymbol", "noteDescription",
+            )
+            demand_values = [item.get(field) for field in demand_fields if item.get(field) is not None]
+            demand_text = " ".join(str(value).strip().lower() for value in demand_values)
+            is_on_demand = any(
+                value is True or str(value).strip().lower() in ("1", "true", "yes", "tak")
+                for value in demand_values
+            ) or any(marker in demand_text for marker in (
+                "n/ż", "n/z", "na żądanie", "na zadanie", "on demand", "on-demand"
+            ))
             stop_lookup[norm(sid)] = {
                 "name": item.get("stopName") or item.get("stopDesc") or
                         item.get("stop_name") or item.get("name") or "Przystanek",
                 "code": item.get("subName") or item.get("stopCode") or "",
+                "isOnDemand": is_on_demand,
             }
         grouped = {}
         for row in duty_rows:
@@ -2881,6 +2895,7 @@ async def get_vehicle_duty(route_id: str, vehicle_service: str):
                     "code": info.get("code") or "",
                     "sequence": item.get("stopSequence") or item.get("stop_sequence"),
                     "time": clock,
+                    "isOnDemand": info.get("isOnDemand", False),
                 })
             if passenger_stops:
                 courses.append({
