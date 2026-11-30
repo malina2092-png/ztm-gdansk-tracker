@@ -2165,8 +2165,9 @@ async def auth_config():
         result["auth_service_reachable"] = response.status_code == 200
         if response.status_code != 200:
             result["message"] = "Supabase odpowiada, ale odrzuca klucz API lub konfigurację projektu (HTTP " + str(response.status_code) + ")."
-    except httpx.HTTPError:
-        result["message"] = "Render nie może połączyć się z usługą Supabase. Sprawdź adres projektu i dostępność Supabase."
+    except httpx.RequestError as error:
+        # Keep diagnostics useful without exposing project URLs or API keys.
+        result["message"] = "Render nie może połączyć się z Supabase (" + type(error).__name__ + ")."
     return result
 
 
@@ -2235,10 +2236,17 @@ async def auth_login(payload: dict):
                 headers={"apikey": SUPABASE_KEY, "Content-Type": "application/json"},
                 json={"email": internal_email, "password": password},
             )
-    except httpx.HTTPError:
+    except httpx.TimeoutException as error:
+        print("[AUTH] Supabase login timeout: " + type(error).__name__)
+        return JSONResponse(
+            status_code=504,
+            content={"message": "Supabase nie odpowiedział na czas. Spróbuj ponownie za chwilę."},
+        )
+    except httpx.RequestError as error:
+        print("[AUTH] Supabase login connection error: " + type(error).__name__)
         return JSONResponse(
             status_code=502,
-            content={"message": "Serwer Transportie nie może połączyć się z Supabase. Spróbuj ponownie później."},
+            content={"message": "Render nie może nawiązać połączenia z Supabase (" + type(error).__name__ + ")."},
         )
     try:
         data = response.json()
