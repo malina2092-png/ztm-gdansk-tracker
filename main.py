@@ -1174,10 +1174,10 @@ html body #mapVehicleSearchPanel{
 .vehicle-detail-stops:before{
   content:""!important;
   position:absolute!important;
-  left:3.5px!important;
+  left:3px!important;
   top:12px!important;
   bottom:12px!important;
-  width:5px!important;
+  width:6px!important;
   height:auto!important;
   border:0!important;
   border-radius:3px!important;
@@ -1189,20 +1189,20 @@ html body #mapVehicleSearchPanel{
   position:relative!important;
   display:flex!important;
   align-items:center!important;
-  min-height:54px!important;
-  padding:15px 3px!important;
+  min-height:66px!important;
+  padding:20px 3px!important;
 }
 .vehicle-detail-stops .course-stop-marker{
   position:absolute!important;
-  left:-29px!important;
+  left:-30px!important;
   top:50%!important;
   transform:translateY(-50%)!important;
   display:grid!important;
   place-items:center!important;
-  width:20px!important;
-  height:20px!important;
-  min-width:20px!important;
-  min-height:20px!important;
+  width:22px!important;
+  height:22px!important;
+  min-width:22px!important;
+  min-height:22px!important;
   margin:0!important;
   padding:0!important;
   box-sizing:border-box!important;
@@ -1236,8 +1236,8 @@ html body #mapVehicleSearchPanel{
 }
 .vehicle-detail-stops .course-live-bus svg{
   display:block!important;
-  width:11px!important;
-  height:11px!important;
+  width:12px!important;
+  height:12px!important;
   margin:0!important;
   fill:#fff!important;
 }
