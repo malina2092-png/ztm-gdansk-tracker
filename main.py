@@ -2032,6 +2032,7 @@ async function updateVehicles(){
   }
   if(map)Object.keys(markers).forEach(id=>{if(!active.has(id)){map.removeLayer(markers[id]);delete markers[id];}});
   if(document.getElementById('wyjechalo').classList.contains('active'))renderActiveTable();
+  if(document.getElementById('lineSearch')?.value.trim())filterLine();
   if(document.getElementById('mapVehicleSearch')?.value.trim())searchMapVehicles();
   if(document.getElementById('ulubione').classList.contains('active'))renderFavorites();
  }catch(error){
@@ -3168,18 +3169,21 @@ async def get_stop_schedule(stop_id: str):
                 stop_name = str(name)
         trip_stops = {}
         route_ids = set()
+        selected_trip_keys = set()
         for item in _stops_in_trips_cache:
             if not isinstance(item, dict):
                 continue
             sid = str(item.get("stopId", item.get("stop_id", ""))).strip()
-            if sid != str(stop_id) or item.get("passenger") is False:
-                continue
             route_id = str(item.get("routeId", item.get("route_id", ""))).strip()
             trip_id = str(item.get("tripId", item.get("trip_id", ""))).strip()
             if not route_id or not trip_id:
                 continue
-            route_ids.add(route_id)
-            trip_stops.setdefault((route_id, trip_id), []).append(item)
+            trip_key = (route_id, trip_id)
+            trip_stops.setdefault(trip_key, []).append(item)
+            if sid == str(stop_id) and item.get("passenger") is not False:
+                route_ids.add(route_id)
+                selected_trip_keys.add(trip_key)
+        trip_stops = {key: value for key, value in trip_stops.items() if key in selected_trip_keys}
         if not route_ids:
             return {"date": today, "stopId": stop_id, "stopName": stop_name, "lines": [], "count": 0}
         all_rows = []
