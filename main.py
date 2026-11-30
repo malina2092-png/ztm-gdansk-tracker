@@ -15,6 +15,7 @@ STOPS_URL = "https://ckan.multimediagdansk.pl/dataset/c24aa637-3619-4dc2-a171-a2
 STOPS_GDANSK_URL = "https://ckan.multimediagdansk.pl/dataset/c24aa637-3619-4dc2-a171-a23eec8f2172/resource/d3e96eb6-25ad-4d6c-8651-b1eb39155945/download/stopsingdansk.json"
 STOPS_IN_TRIPS_URL = "https://ckan.multimediagdansk.pl/dataset/c24aa637-3619-4dc2-a171-a23eec8f2172/resource/3115d29d-b763-4af5-93f6-763b835967d6/download/stopsintrips.json"
 DEPARTURES_URL = "https://ckan2.multimediagdansk.pl/departures"
+ANNOUNCEMENTS_URL = "https://files.cloudgdansk.pl/d/otwarte-dane/ztm/bsk.json?v=2"
 SUPABASE_URL = os.getenv("SUPABASE_URL", "").rstrip("/")
 # On Render plans with a low environment-variable limit, the existing
 # SUPABASE_KEY may contain: publishable_key|service_role_key|owner_username
@@ -39,6 +40,7 @@ _stops_in_trips_loaded_at = 0
 _stop_times_cache = {}
 _vehicle_db = {}
 _vehicle_db_loaded_at = 0
+_stop_schedule_cache = {}
 
 # Keep exactly one timetable in RAM on the 512 MB Render instance.
 # The public API returns wide records; only these fields are used by the app.
@@ -1434,7 +1436,7 @@ html body #mapVehicleSearchPanel{
 </section>
 <section id="komunikaty">
  <div class="section-head"><div><h2>Komunikaty</h2><div class="hint">Informacje dotyczące funkcjonowania komunikacji miejskiej</div></div></div>
- <div class="surface"><div class="empty">Źródło komunikatów ZTM nie jest jeszcze podłączone.</div></div>
+ <div class="surface"><div class="toolbar"><div id="announcementsStatus" class="small-note">Komunikaty ZTM — ładowanie…</div><button type="button" class="secondary" onclick="loadAnnouncements(true)">Odśwież</button></div><div id="announcementsList"><div class="empty">Pobieranie oficjalnych komunikatów ZTM…</div></div></div>
 </section>
 <section id="wyjechalo">
  <div class="section-head"><div><h2>Co wyjechało?</h2><div class="hint">Pojazdy aktualnie raportujące pozycję GPS</div></div></div>
@@ -1532,7 +1534,7 @@ if(window.matchMedia){const themeMedia=window.matchMedia('(prefers-color-scheme:
 applyTheme();
 let fleetDatabaseRows=[];
 async function loadFleetDatabase(force){const status=document.getElementById('fleetDatabaseStatus'),box=document.getElementById('fleetDatabaseTable');if(!status||!box)return;status.textContent='Pobieranie oficjalnej bazy pojazdów ZTM…';if(force)box.innerHTML='';try{const response=await fetch('/api/fleet',{cache:force?'no-store':'default'});const data=await response.json();if(!response.ok||data.error)throw new Error(data.error||'Błąd pobierania bazy');fleetDatabaseRows=Array.isArray(data.vehicles)?data.vehicles:[];status.textContent='Pojazdy w bazie: '+fleetDatabaseRows.length+' · Źródło: '+(data.source||'ZTM Gdańsk')+' · Aktualizacja: '+(data.lastUpdate||'brak informacji');renderFleetDatabase();}catch(error){status.textContent='Nie udało się pobrać bazy pojazdów: '+error.message;box.innerHTML='<div class="empty">Dane źródłowe są chwilowo niedostępne. Spróbuj ponownie później.</div>';}}
-function renderFleetDatabase(){const box=document.getElementById('fleetDatabaseTable');if(!box)return;const q=(document.getElementById('fleetDatabaseSearch')?.value||'').trim().toLowerCase();const rows=fleetDatabaseRows.filter(v=>Object.values(v).some(x=>x!=null&&String(x).toLowerCase().includes(q)));if(!rows.length){box.innerHTML='<div class="empty">Brak pojazdów pasujących do wyszukiwania.</div>';return;}const val=(v,keys)=>{for(const k of keys){if(v[k]!=null&&String(v[k]).trim()!=='')return String(v[k]);}return '—';};box.innerHTML='<div class="table-wrap"><table><thead><tr><th>Nr taborowy</th><th>Marka / model</th><th>Przewoźnik</th><th>Typ</th><th>Rok</th></tr></thead><tbody>'+rows.map(v=>'<tr><td><b>#'+safe(val(v,['vehicleCode','fleetNumber','fleet','number']))+'</b></td><td>'+safe([val(v,['brand','make','manufacturer']) ,val(v,['model','vehicleModel'])].filter(x=>x!=='—').join(' ')||'—')+'</td><td>'+safe(val(v,['carrier','carrirer','operator']))+'</td><td>'+safe(val(v,['vehicleType','type','category']))+'</td><td>'+safe(val(v,['productionYear','year','manufactureYear']))+'</td></tr>').join('')+'</tbody></table></div>';}function showSection(id,button){document.querySelectorAll('main section').forEach(s=>s.classList.remove('active'));document.querySelectorAll('nav button').forEach(b=>b.classList.remove('active'));document.getElementById(id).classList.add('active');if(button)button.classList.add('active');if(window.innerWidth<=850){document.body.classList.add('menu-closed');document.body.classList.remove('mobile-menu-open');document.querySelectorAll('#bottomNav button').forEach(b=>b.classList.toggle('active',b.getAttribute('onclick')&&b.getAttribute('onclick').includes("'"+id+"'")));}if(id==='mapa'&&map)setTimeout(()=>map.invalidateSize(),180);if(id==='ulubione')renderFavorites();if(id==='wyjechalo')renderActiveTable();if(id==='baza')loadFleetDatabase(false);if(id==='konto')refreshAccount();if(id==='rozklady'){loadScheduleRoutes();}if(id==='odjazdy'){if(!allStops.length)loadStops();}}
+function renderFleetDatabase(){const box=document.getElementById('fleetDatabaseTable');if(!box)return;const q=(document.getElementById('fleetDatabaseSearch')?.value||'').trim().toLowerCase();const rows=fleetDatabaseRows.filter(v=>Object.values(v).some(x=>x!=null&&String(x).toLowerCase().includes(q)));if(!rows.length){box.innerHTML='<div class="empty">Brak pojazdów pasujących do wyszukiwania.</div>';return;}const val=(v,keys)=>{for(const k of keys){if(v[k]!=null&&String(v[k]).trim()!=='')return String(v[k]);}return '—';};box.innerHTML='<div class="table-wrap"><table><thead><tr><th>Nr taborowy</th><th>Marka / model</th><th>Przewoźnik</th><th>Typ</th><th>Rok</th></tr></thead><tbody>'+rows.map(v=>'<tr><td><b>#'+safe(val(v,['vehicleCode','fleetNumber','fleet','number']))+'</b></td><td>'+safe([val(v,['brand','make','manufacturer']) ,val(v,['model','vehicleModel'])].filter(x=>x!=='—').join(' ')||'—')+'</td><td>'+safe(val(v,['carrier','carrirer','operator']))+'</td><td>'+safe(val(v,['vehicleType','type','category']))+'</td><td>'+safe(val(v,['productionYear','year','manufactureYear']))+'</td></tr>').join('')+'</tbody></table></div>';}function showSection(id,button){document.querySelectorAll('main section').forEach(s=>s.classList.remove('active'));document.querySelectorAll('nav button').forEach(b=>b.classList.remove('active'));document.getElementById(id).classList.add('active');if(button)button.classList.add('active');if(window.innerWidth<=850){document.body.classList.add('menu-closed');document.body.classList.remove('mobile-menu-open');document.querySelectorAll('#bottomNav button').forEach(b=>b.classList.toggle('active',b.getAttribute('onclick')&&b.getAttribute('onclick').includes("'"+id+"'")));}if(id==='mapa'&&map)setTimeout(()=>map.invalidateSize(),180);if(id==='ulubione')renderFavorites();if(id==='wyjechalo')renderActiveTable();if(id==='komunikaty')loadAnnouncements();if(id==='baza')loadFleetDatabase(false);if(id==='konto')refreshAccount();if(id==='rozklady'){loadScheduleRoutes();}if(id==='odjazdy'){if(!allStops.length)loadStops();}}
  window.showSection=showSection;
 function toggleMenu(){if(window.innerWidth<=850){document.body.classList.toggle('mobile-menu-open');}else{document.body.classList.toggle('menu-closed');}if(map)setTimeout(()=>map.invalidateSize(),260);}
 function showBottomSection(id,button){showSection(id,button);document.querySelectorAll('#bottomNav button').forEach(b=>b.classList.toggle('active',b===button));}
@@ -2986,6 +2988,69 @@ async def get_routes():
     except Exception as error:
         return JSONResponse(status_code=502, content={"routes": [], "error": str(error)})
 
+
+
+@app.get("/api/announcements")
+async def get_announcements():
+    """Return currently published ZTM service announcements from the official BSK feed."""
+    try:
+        async with httpx.AsyncClient(timeout=httpx.Timeout(20.0, connect=8.0), follow_redirects=True) as client:
+            response = await client.get(ANNOUNCEMENTS_URL, headers={"Accept": "application/json", "User-Agent": "Transportie-ZTM/1.0"})
+            response.raise_for_status()
+            raw = response.json()
+        metadata = raw.get("metadata", {}) if isinstance(raw, dict) else {}
+        rows = raw.get("results", []) if isinstance(raw, dict) else []
+        if isinstance(rows, dict):
+            rows = rows.get("results") or rows.get("announcements") or rows.get("komunikaty") or []
+        if not isinstance(rows, list):
+            rows = []
+        now = datetime.now(ZoneInfo("Europe/Warsaw"))
+        announcements = []
+        for item in rows:
+            if not isinstance(item, dict):
+                continue
+            start = item.get("publishFrom") or item.get("data_rozpoczecia")
+            end = item.get("publishTo") or item.get("data_zakonczenia")
+            def parse_publish(value):
+                if not value:
+                    return None
+                try:
+                    parsed = datetime.fromisoformat(str(value).replace("Z", "+00:00"))
+                    if parsed.tzinfo is None:
+                        parsed = parsed.replace(tzinfo=ZoneInfo("Europe/Warsaw"))
+                    return parsed.astimezone(ZoneInfo("Europe/Warsaw"))
+                except (TypeError, ValueError):
+                    return None
+            start_dt, end_dt = parse_publish(start), parse_publish(end)
+            if start_dt and now < start_dt:
+                continue
+            if end_dt and now > end_dt:
+                continue
+            def plain_text(value):
+                value = __import__("re").sub(r"(?is)<(script|style)[^>]*>.*?</\1>", " ", str(value or ""))
+                value = __import__("re").sub(r"(?i)<br\s*/?>|</p>|</li>|</div>", "\n", value)
+                value = __import__("re").sub(r"<[^>]+>", " ", value)
+                value = __import__("html").unescape(value)
+                return __import__("re").sub(r"[ \t]+", " ", value).strip()
+            line_numbers = item.get("lineNumbers") or item.get("line_numbers") or []
+            if isinstance(line_numbers, str):
+                line_numbers = [part.strip() for part in line_numbers.split(",") if part.strip()]
+            announcements.append({
+                "title": plain_text(item.get("title") or item.get("tytul") or "Komunikat ZTM"),
+                "summary": plain_text(item.get("summary") or ""),
+                "content": plain_text(item.get("content") or item.get("tresc") or ""),
+                "lineNumbers": line_numbers if isinstance(line_numbers, list) else [],
+                "url": str(item.get("url") or "").strip(),
+                "publishFrom": str(start or ""),
+                "publishTo": str(end or ""),
+            })
+        announcements.sort(key=lambda item: item.get("publishFrom") or "", reverse=True)
+        return {"generationDate": metadata.get("generationDate") or raw.get("data_wygenerowania") or "",
+                "count": len(announcements), "announcements": announcements,
+                "source": "ZTM Gdańsk — bsk.json?v=2"}
+    except Exception as error:
+        return JSONResponse(status_code=502, content={"announcements": [], "count": 0,
+            "error": "Nie udało się pobrać komunikatów ZTM: " + str(error)[:200]})
 
 @app.get("/api/line-schedule/{route_id}")
 async def get_line_schedule(route_id: str):
