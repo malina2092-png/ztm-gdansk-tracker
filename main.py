@@ -1334,7 +1334,7 @@ html body #mapVehicleSearchPanel{
   radial-gradient(circle,#ffe38a 0 5px,transparent 6px),
   radial-gradient(circle,#f16b63 0 5px,transparent 6px);
  background-repeat:no-repeat,repeat-x,repeat-x!important;
- background-position:0 14px,0 14px,22px 14px!important;
+ background-position:0 10px,0 14px,22px 14px!important;
  background-size:100% 3px,44px 34px,44px 34px!important;
  border:0!important;border-bottom:1px solid #285d40!important;
  box-shadow:0 3px 12px rgba(0,20,10,.28)!important;z-index:1451!important;
@@ -1345,7 +1345,7 @@ html body #mapVehicleSearchPanel{
  white-space:nowrap!important;color:#fff3c4!important;font-size:clamp(16px,4.5vw,21px)!important;
  font-weight:900!important;letter-spacing:1.2px!important;
  padding:4px 13px!important;border-radius:8px!important;
- background:rgba(10,48,31,.82)!important;border:1px solid rgba(255,227,138,.38)!important;
+ background:#123d2b!important;border:1px solid rgba(255,227,138,.38)!important;
  box-shadow:0 1px 7px rgba(0,0,0,.32)!important;
  text-shadow:0 0 4px #ffe38a,0 0 9px rgba(255,227,138,.75)!important;
 }
