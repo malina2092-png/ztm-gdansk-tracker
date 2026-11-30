@@ -984,6 +984,25 @@ body.stop-departures-open #myLocation {
 .vehicle-detail-card{border-radius:18px 18px 0 0!important;background:#111!important;border-color:#393939!important}
 .vehicle-detail-tabs button{font-size:14px!important}
 @media(max-width:520px){.stop-departures-card{height:68dvh!important;max-height:94dvh!important}.vehicle-detail-card{height:53dvh!important}}
+
+/* Finalny układ mapy: bez górnego paska, wyszukiwarka na jego miejscu. */
+header,#mapBrand{display:none!important}
+#mapVehicleSearchPanel{
+ position:fixed!important;z-index:3000!important;top:12px!important;
+ left:50%!important;right:auto!important;transform:translateX(-50%)!important;
+ width:min(490px,calc(100vw - 112px))!important;max-width:490px!important;
+ padding:7px!important;border-radius:12px!important;
+}
+@media(max-width:850px){
+ #mapVehicleSearchPanel{
+  top:12px!important;left:64px!important;right:12px!important;
+  transform:none!important;width:auto!important;max-width:none!important;
+  padding:6px!important;border-radius:11px!important;
+ }
+ .map-search-input-wrap{gap:7px!important;padding:0 8px!important}
+ .map-search-input-wrap input{font-size:13px!important;padding:8px 0!important}
+}
+
 </style>
 </head>
 <body class="menu-closed">
