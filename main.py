@@ -1163,6 +1163,65 @@ html body #mapVehicleSearchPanel{
   html body #mapa{top:0!important;inset:0!important}
   html body #mapVehicleSearchPanel{top:calc(env(safe-area-inset-top) + 8px)!important;left:64px!important;right:12px!important;width:auto!important;max-width:none!important;transform:none!important;z-index:6000!important}
 }
+
+/* Uporządkowana, pionowa oś trasy oraz wyśrodkowany znacznik pojazdu. */
+.vehicle-detail-stops{
+  position:relative!important;
+  padding-left:28px!important;
+}
+.vehicle-detail-stops:before{
+  content:"";
+  position:absolute;
+  left:8px;
+  top:12px;
+  bottom:12px;
+  width:2px;
+  background:#00c477;
+  border-radius:2px;
+  pointer-events:none;
+}
+.vehicle-detail-stops .course-stop{
+  position:relative!important;
+  display:flex!important;
+  align-items:center!important;
+  min-height:38px;
+}
+.vehicle-detail-stops .course-stop-marker{
+  position:absolute!important;
+  left:-27px!important;
+  top:50%!important;
+  transform:translateY(-50%)!important;
+  display:grid!important;
+  place-items:center!important;
+  width:16px!important;
+  height:16px!important;
+  min-width:16px!important;
+  min-height:16px!important;
+  margin:0!important;
+  padding:0!important;
+  box-sizing:border-box!important;
+}
+.vehicle-detail-stops .course-live-bus{
+  display:grid!important;
+  place-items:center!important;
+  line-height:0!important;
+}
+.vehicle-detail-stops .course-live-bus svg{
+  display:block!important;
+  width:9px!important;
+  height:9px!important;
+  margin:0!important;
+}
+.vehicle-detail-stops .course-stop-marker svg{
+  display:block!important;
+  width:9px!important;
+  height:9px!important;
+  margin:0!important;
+}
+.vehicle-detail-stops .course-route-end{
+  margin-left:-28px!important;
+  padding-left:28px!important;
+}
 </style>
 </head>
 <body class="menu-closed">
