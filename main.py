@@ -1551,20 +1551,7 @@ async function loadStops(){
    const name=stop.stopName||stop.stopDesc||stop.stop_name||stop.name||'Przystanek';
    const platform=String(stop.subName||stop.sub_name||stop.stopCode||stop.stop_code||stop.platform||'').trim();
    if(!id||!Number.isFinite(lat)||!Number.isFinite(lon)||lat<53.8||lat>54.8||lon<18||lon>19.2||stopMarkers[id])return;
-   const onDemandValues = [
-    stop.onDemand, stop.isOnDemand, stop.requestStop, stop.request_stop,
-    stop.stopOnRequest, stop.stop_on_request, stop.stopType, stop.stop_type,
-    stop.noteSymbol, stop.noteDescription, stop.stopName, stop.stopDesc,
-    stop.stop_name, stop.name
-   ].filter(value => value !== undefined && value !== null).map(value => String(value).trim());
-   const isOnDemand = onDemandValues.some(value =>
-    /^(1|true|yes)$/i.test(value) ||
-    /(?:\\bn\\s*\\/\\s*z\\b|\\bn\\s*ż\\b|\\bna\\s+żądanie\\b|on[\\s-]?demand)/i.test(value)
-   );
-   const demandLabel = isOnDemand
-    ? '<span class="stop-on-demand-label" style="position:absolute;left:13px;top:-3px;display:inline-block;padding:1px 3px;border-radius:3px;background:#111;color:#fff;border:1px solid #8a9690;font:700 8px/1.1 Arial,sans-serif;white-space:nowrap;box-shadow:0 1px 3px #0008">n/ż</span>'
-    : '';
-   const iconHtml='<span class="stop-icon" aria-label="Przystanek"></span>'+demandLabel;
+   const iconHtml='<span class="stop-icon" aria-label="Przystanek"></span>';
    const marker=L.marker([lat,lon],{
     pane:'stopsPane',zIndexOffset:10000,keyboard:true,interactive:true,bubblingMouseEvents:false,riseOnHover:true,
     icon:L.divIcon({className:'stop-marker',html:iconHtml,iconSize:[12,12],iconAnchor:[6,6]})
@@ -1596,8 +1583,12 @@ async function showStopDepartures(id,name){
  const overlay=document.getElementById('stopDeparturesOverlay'),box=document.getElementById('stopDeparturesContent');
  if(!overlay||!box)return;
  const stopName=name||'Przystanek';
+ const selectedStop=(Array.isArray(allStops)?allStops:[]).find(stop=>String(stop.stopId??stop.stop_id??stop.id)===String(id));
+ const stopDemandValues=selectedStop?[selectedStop.onDemand,selectedStop.isOnDemand,selectedStop.requestStop,selectedStop.request_stop,selectedStop.stopOnRequest,selectedStop.stop_on_request,selectedStop.stopType,selectedStop.stop_type,selectedStop.noteSymbol,selectedStop.noteDescription]:[];
+ const stopDemandText=stopDemandValues.filter(value=>value!==undefined&&value!==null).map(value=>String(value).trim().toLowerCase()).join(' ');
+ const stopIsOnDemand=stopDemandValues.some(value=>value===true||/^(1|true|yes|tak)$/i.test(String(value).trim()))||/(n\\s*\\/\\s*[zż]|na\\s+żądanie|na\\s+zadanie|on[\\s-]?demand)/i.test(stopDemandText);
  overlay.classList.add('open');overlay.setAttribute('aria-hidden','false');document.body.classList.add('stop-departures-open');
- const heading='<div class="stop-card-heading"><div><small>PRZYSTANEK ZTM</small><h3>'+safe(stopName)+'</h3></div><button type="button" class="stop-card-close" onclick="closeStopDepartures()" aria-label="Zamknij">×</button></div>';
+ const heading='<div class="stop-card-heading"><div><small>PRZYSTANEK ZTM</small><h3>'+safe(stopName)+(stopIsOnDemand?' <small class="stop-demand-heading">(n/z)</small>':'')+'</h3></div><button type="button" class="stop-card-close" onclick="closeStopDepartures()" aria-label="Zamknij">×</button></div>';
  const tabs='<div class="stop-card-tabs"><button type="button" class="active" data-stop-tab="departures" onclick="selectStopCardTab(&quot;departures&quot;,this)">ODJAZDY</button><button type="button" data-stop-tab="schedule" onclick="selectStopCardTab(&quot;schedule&quot;,this)">ROZKŁAD</button></div>';
  box.innerHTML=heading+tabs+'<div class="stop-card-panel active" data-stop-panel="departures"><div class="empty">Pobieranie odjazdów…</div></div><div class="stop-card-panel" data-stop-panel="schedule"><div class="stop-schedule-intro"><b>Rozkład jazdy</b><p>Pełny rozkład ZTM jest dostępny w wyszukiwarce linii.</p><button type="button" onclick="closeStopDepartures();showSection(&quot;rozklady&quot;)">Otwórz rozkłady jazdy</button></div></div>';
  try{
@@ -1812,7 +1803,8 @@ async function loadVehicleRouteStops(routeId,tripId,vehicleCode,vehicle){
     :'<span class="course-stop-time">'+safe(stop.estimatedTime||stop.scheduledTime||'—')+'</span>';
    const passed=index<currentIndex?' passed':'';
    const stopLabel=(stop.name||'Przystanek')+(stop.code&&!String(stop.name||'').endsWith(String(stop.code))?' '+stop.code:'');
-   return '<div class="course-stop'+passed+'" data-stop-index="'+index+'"><span class="course-stop-marker" aria-hidden="true"></span><span class="course-stop-name"><b>'+safe(stopLabel)+'</b></span>'+time+'</div>';
+   const demandTag=stop.isOnDemand?' <small class="course-stop-demand">(n/z)</small>':'';
+   return '<div class="course-stop'+passed+'" data-stop-index="'+index+'"><span class="course-stop-marker" aria-hidden="true"></span><span class="course-stop-name"><b>'+safe(stopLabel)+'</b>'+demandTag+'</span>'+time+'</div>';
   }).join('')+'<div class="course-route-end">KONIEC TRASY</div>';
   // Busik pokazuje bieżącą pozycję: na przystanku albo pomiędzy dwoma przystankami.
   const oldBus=box.querySelector('.course-live-bus');if(oldBus)oldBus.remove();
@@ -2522,12 +2514,26 @@ async def get_vehicle_route(route_id: str, trip_id: str, lat: float = None, lon:
                 stop_lon = float(stop.get("stopLon", stop.get("stop_lon", stop.get("lon", stop.get("longitude")))))
             except (TypeError, ValueError):
                 stop_lat, stop_lon = None, None
+            demand_fields = (
+                "onDemand", "isOnDemand", "requestStop", "request_stop",
+                "stopOnRequest", "stop_on_request", "stopType", "stop_type",
+                "noteSymbol", "noteDescription",
+            )
+            demand_values = [stop.get(field) for field in demand_fields if stop.get(field) is not None]
+            demand_text = " ".join(str(value).strip().lower() for value in demand_values)
+            is_on_demand = any(
+                value is True or str(value).strip().lower() in ("1", "true", "yes", "tak")
+                for value in demand_values
+            ) or any(marker in demand_text for marker in (
+                "n/ż", "n/z", "na żądanie", "na zadanie", "on demand", "on-demand"
+            ))
             stop_lookup[str(sid)] = {
                 "stopId": str(sid),
                 "name": stop.get("stopName") or stop.get("stopDesc") or stop.get("stop_name") or stop.get("name") or "Przystanek",
                 "code": stop.get("subName") or stop.get("stopCode") or "",
                 "lat": stop_lat,
                 "lon": stop_lon,
+                "isOnDemand": is_on_demand,
             }
 
         matches = [
@@ -2734,6 +2740,7 @@ async def get_vehicle_route(route_id: str, trip_id: str, lat: float = None, lon:
                 "sequence": row.get("stopSequence"),
                 "lat": stop["lat"],
                 "lon": stop["lon"],
+                "isOnDemand": stop.get("isOnDemand", False),
                 "scheduledTime": scheduled_time,
                 "estimatedTime": estimated_time,
             })
