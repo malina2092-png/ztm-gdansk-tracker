@@ -1247,7 +1247,7 @@ html body #mapVehicleSearchPanel{
   padding:10px 0 2px 25px!important;
   border-top:0!important;
 }
-</style>
+\n/* Wyszukiwarka przesunięta do lewej; status połączenia z feedem GPS ZTM. */\n@media(max-width:850px){#mapVehicleSearchPanel{left:12px!important;right:12px!important;width:auto!important;max-width:none!important;transform:none!important}}\n.gps-connection-status{display:flex;align-items:center;gap:7px;margin:2px 7px 3px;padding:5px 8px;border-top:1px solid #454b4c;color:#c5cbcd;font-size:11px;font-weight:700;line-height:1.2}\n.gps-connection-status i{display:block;flex:none;width:8px;height:8px;border-radius:50%;background:#e5a323;box-shadow:0 0 0 3px #e5a32322}\n.gps-connection-status.is-connected{color:#7ee0aa}.gps-connection-status.is-connected i{background:#20c875;box-shadow:0 0 0 3px #20c87525}\n.gps-connection-status.is-disconnected{color:#ff9292}.gps-connection-status.is-disconnected i{background:#ef5350;box-shadow:0 0 0 3px #ef535025}\n</style>
 </head>
 <body class="menu-closed">
 <button id="menuToggle" onclick="toggleMenu()" aria-label="Otwórz lub zamknij menu">☰</button>\n
@@ -1284,6 +1284,7 @@ html body #mapVehicleSearchPanel{
  <div class="section-head"><div><h2>Mapa pojazdów</h2><div class="hint">Pozycje GPS aktualizowane automatycznie</div></div></div>
  <div id="mapVehicleSearchPanel">
   <div class="map-search-input-wrap"><span aria-hidden="true">⌕</span><input id="mapVehicleSearch" type="search" placeholder="Szukaj pojazdu: linia, brygada, numer taborowy…" autocomplete="off" oninput="searchMapVehicles()" aria-label="Wyszukiwarka pojazdów na mapie"><button type="button" id="clearMapVehicleSearch" onclick="clearMapVehicleSearch()" aria-label="Wyczyść wyszukiwanie">×</button></div>
+  <div id="gpsConnectionStatus" class="gps-connection-status is-connecting" role="status" aria-live="polite"><i aria-hidden="true"></i><span>Łączenie GPS…</span></div>
   <div id="mapVehicleSearchResults" style="display:none;max-height: min(48vh,360px);overflow-y:auto;margin-top:7px"></div>
  </div>
  <div id="stopDeparturesOverlay" class="stop-departures-overlay" aria-hidden="true"><div class="stop-departures-backdrop" onclick="closeStopDepartures()"></div><article class="stop-departures-card" role="dialog" aria-modal="true" aria-label="Odjazdy z przystanku"><div class="stop-departures-grabber" aria-label="Przeciągnij, aby zmienić wysokość karty"></div><div id="stopDeparturesContent"></div></article></div>
@@ -1798,14 +1799,17 @@ function renderFavorites(){const list=getFavorites();const rows=list.map(code=>{
 function filterLine(){const q=document.getElementById('lineSearch').value.trim().toLowerCase();const rows=vehicles.filter(v=>String(v.routeShortName||'').toLowerCase()===q).slice().sort((a,b)=>String(a.vehicleCode||'').localeCompare(String(b.vehicleCode||''),undefined,{numeric:true}));document.getElementById('lineResults').innerHTML=table(rows,q?'Nie znaleziono pojazdów na tej linii.':'Wpisz numer linii.');}
 window.addFavorite=addFavorite;window.toggleFavorite=toggleFavorite;window.filterLine=filterLine;window.renderActiveTable=renderActiveTable;window.saveLabelSettings=saveLabelSettings;
 document.addEventListener('click',function(event){const courseLink=event.target.closest('[data-course-vehicle]');if(courseLink){const code=courseLink.getAttribute('data-course-vehicle');const vehicle=vehicles.find(item=>String(item.vehicleCode||'')===String(code));if(vehicle&&map&&Number.isFinite(Number(vehicle.lat))&&Number.isFinite(Number(vehicle.lon))){closeStopDepartures();showSection('mapa',document.querySelector('nav button'));map.setView([Number(vehicle.lat),Number(vehicle.lon)],17);if(markers[String(code)])openVehicleDetails(vehicle);}else{courseLink.title='Ten pojazd nie raportuje teraz pozycji GPS.';}return;}const fleetLink=event.target.closest('[data-departure-vehicle]');if(fleetLink){const code=fleetLink.getAttribute('data-departure-vehicle');const vehicle=vehicles.find(item=>String(item.vehicleCode||'')===String(code));if(vehicle&&map&&Number.isFinite(Number(vehicle.lat))&&Number.isFinite(Number(vehicle.lon))){closeStopDepartures();showSection('mapa',document.querySelector('nav button'));map.setView([Number(vehicle.lat),Number(vehicle.lon)],17);const vehicleMarker=markers[String(code)];if(vehicleMarker)openVehicleDetails(vehicle);}else{fleetLink.title='Ten pojazd nie raportuje teraz pozycji GPS.';}return;}const button=event.target.closest('[data-favorite]');if(button)toggleFavorite(button.getAttribute('data-favorite'));const stopButton=event.target.closest('[data-stop-departures]');if(stopButton)showStopDepartures(stopButton.getAttribute('data-stop-departures'),stopButton.getAttribute('data-stop-name'));const stopChoice=event.target.closest('[data-stop-select]');if(stopChoice)showStopDepartures(stopChoice.getAttribute('data-stop-select'),stopChoice.getAttribute('data-stop-name'));const scheduleChoice=event.target.closest('[data-schedule-route]');if(scheduleChoice)selectScheduleLine(scheduleChoice.getAttribute('data-schedule-route'));const vehicleChoice=event.target.closest('[data-map-vehicle]');if(vehicleChoice){const id=vehicleChoice.getAttribute('data-map-vehicle'),v=vehicles.find(item=>String(item.vehicleCode||'')===id);if(v&&map&&Number.isFinite(Number(v.lat))&&Number.isFinite(Number(v.lon))){map.setView([Number(v.lat),Number(v.lon)],16);if(markers[id])openVehicleDetails(v);}const box=document.getElementById('mapVehicleSearchResults'),input=document.getElementById('mapVehicleSearch');if(box)box.style.display='none';if(input)input.value=v?(String(v.vehicleCode||'')+' · linia '+String(v.routeShortName||'')):id;}});
+function setGpsConnectionStatus(state){const badge=document.getElementById("gpsConnectionStatus");if(!badge)return;badge.classList.remove("is-connecting","is-connected","is-disconnected");badge.classList.add(state==="connected"?"is-connected":state==="disconnected"?"is-disconnected":"is-connecting");const label=badge.querySelector("span");if(label)label.textContent=state==="connected"?"GPS połączony":state==="disconnected"?"GPS rozłączony":"Łączenie GPS…";}
 async function updateVehicles(){
  if(vehiclesUpdateInFlight||document.hidden)return;
  vehiclesUpdateInFlight=true;
  try{
+  setGpsConnectionStatus("connecting");
   const response=await fetch('/api/live',{cache:'no-store'});
   const data=await response.json();
   if(!response.ok||data.error)throw new Error(data.error||('Błąd API GPS ('+response.status+')'));
   vehicles=Array.isArray(data.vehicles)?data.vehicles:[];
+  setGpsConnectionStatus("connected");
   document.getElementById('connection').textContent='GPS aktywny';
   document.getElementById('vehicleCountSettings').textContent='Widoczne pojazdy: '+vehicles.length;
   document.getElementById('lastUpdateSettings').textContent='Ostatnia aktualizacja: '+(data.lastUpdate||'brak danych');
@@ -1835,6 +1839,7 @@ async function updateVehicles(){
   if(document.getElementById('mapVehicleSearch')?.value.trim())searchMapVehicles();
   if(document.getElementById('ulubione').classList.contains('active'))renderFavorites();
  }catch(error){
+  setGpsConnectionStatus("disconnected");
   document.getElementById('connection').textContent='Brak połączenia GPS';
   document.getElementById('vehicleCountSettings').textContent='Widoczne pojazdy: —';
   document.getElementById('lastUpdateSettings').textContent='Ostatnia aktualizacja: —';
