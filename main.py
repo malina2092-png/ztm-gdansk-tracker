@@ -1,6 +1,9 @@
 from fastapi import FastAPI, Header
 from fastapi.responses import HTMLResponse, JSONResponse
 import httpx
+import io
+import csv
+import zipfile
 import time
 import os
 import math
@@ -41,6 +44,8 @@ _stop_times_cache = {}
 _vehicle_db = {}
 _vehicle_db_loaded_at = 0
 _stop_schedule_cache = {}
+_gtfs_feed_bytes = None
+_gtfs_feed_loaded_at = 0
 
 # Keep exactly one timetable in RAM on the 512 MB Render instance.
 # The public API returns wide records; only these fields are used by the app.
@@ -3125,9 +3130,11 @@ async def get_announcements():
 
 @app.get("/api/stop-schedule/{stop_id}")
 async def get_stop_schedule(stop_id: str):
-    """Return all available timetable departures for one ZTM stop pole."""
-    global _stops_in_trips_cache, _stops_in_trips_loaded_at, _stops_cache, _stops_loaded_at, _stop_schedule_cache
-    today = datetime.now(ZoneInfo("Europe/Warsaw")).strftime("%Y-%m-%d")
+    """Build the stop timetable directly from the official daily GTFS feed."""
+    global _stop_schedule_cache, _gtfs_feed_bytes, _gtfs_feed_loaded_at
+    today_dt = datetime.now(ZoneInfo("Europe/Warsaw"))
+    today = today_dt.strftime("%Y-%m-%d")
+    today_gtfs = today_dt.strftime("%Y%m%d")
     cache_key = today + ":" + str(stop_id)
 
     def norm_id(value):
@@ -3136,172 +3143,141 @@ async def get_stop_schedule(stop_id: str):
         value = str(value).strip()
         return value[:-2] if value.endswith(".0") else value
 
-    def collection(payload, key):
-        """Unwrap both direct and date-keyed ZTM JSON collections."""
-        if isinstance(payload, list):
-            return payload
-        if not isinstance(payload, dict):
+    def read_csv(zf, filename):
+        try:
+            with zf.open(filename) as raw:
+                wrapper = io.TextIOWrapper(raw, encoding="utf-8-sig", newline="")
+                return list(csv.DictReader(wrapper))
+        except KeyError:
             return []
-        direct = payload.get(key)
-        if isinstance(direct, list):
-            return direct
-        # ZTM often wraps resources as {"YYYY-MM-DD": {"<collection>": [...]}}.
-        dated = []
-        for date_key, value in payload.items():
-            if isinstance(value, dict) and isinstance(value.get(key), list):
-                dated.append((str(date_key), value[key]))
-        if dated:
-            return sorted(dated, key=lambda item: item[0])[-1][1]
-        # Some API responses wrap the collection one level deeper.
-        for value in payload.values():
-            if isinstance(value, dict) and isinstance(value.get(key), list):
-                return value[key]
-        return []
 
     cached = _stop_schedule_cache.get(cache_key)
     if cached and time.time() - cached.get("loaded_at", 0) < 300:
         return cached["data"]
 
     try:
-        async with httpx.AsyncClient(timeout=httpx.Timeout(30.0, connect=10.0), follow_redirects=True) as client:
-            if not _stops_in_trips_cache or time.time() - _stops_in_trips_loaded_at > 86400:
-                response = await client.get(STOPS_IN_TRIPS_URL)
-                response.raise_for_status()
-                _stops_in_trips_cache = _trim_records_in_place(
-                    collection(response.json(), "stopsInTrip"), _STOPS_IN_TRIPS_FIELDS
+        # GTFS zawiera pełną listę linii, kursów i przystanków na kolejne dni.
+        # Nie wyznaczamy już linii z stopsInTrip, bo ten zbiór potrafi pomijać
+        # część wariantów i przez to usuwać całe linie z listy przystanku.
+        if not _gtfs_feed_bytes or time.time() - _gtfs_feed_loaded_at > 21600:
+            async with httpx.AsyncClient(timeout=httpx.Timeout(45.0, connect=12.0),
+                                         follow_redirects=True) as client:
+                feed_response = await client.get(
+                    "https://ckan.multimediagdansk.pl/dataset/c24aa637-3619-4dc2-a171-a23eec8f2172/resource/30e783e4-2bec-4a7d-bb22-ee3e3b26ca96/download/gtfsgoogle.zip"
                 )
-                _stops_in_trips_loaded_at = time.time()
+                feed_response.raise_for_status()
+                if not feed_response.content.startswith(b"PK"):
+                    raise ValueError("ZTM nie zwrócił prawidłowego pliku GTFS.")
+                _gtfs_feed_bytes = feed_response.content
+                _gtfs_feed_loaded_at = time.time()
 
-            if not _stops_cache or time.time() - _stops_loaded_at > 86400:
-                response = await client.get(STOPS_URL)
-                response.raise_for_status()
-                _stops_cache = _trim_records_in_place(
-                    collection(response.json(), "stops"), _STOPS_FIELDS
-                )
-                _stops_loaded_at = time.time()
+        with zipfile.ZipFile(io.BytesIO(_gtfs_feed_bytes)) as zf:
+            required = {"stop_times.txt", "trips.txt", "routes.txt"}
+            if not required.issubset(set(zf.namelist())):
+                raise ValueError("W pliku GTFS brakuje wymaganych tabel.")
 
-            route_response = await client.get(
-                "https://ckan.multimediagdansk.pl/dataset/c24aa637-3619-4dc2-a171-a23eec8f2172/resource/22313c56-5acf-41c7-a5fd-dc5dc72b3851/download/routes.json"
-            )
-            route_response.raise_for_status()
-            raw_routes = route_response.json()
-
-        route_rows = collection(raw_routes, "routes")
-        route_names = {
-            norm_id(item.get("routeId")): str(item.get("routeShortName") or item.get("routeLongName") or item.get("routeId"))
-            for item in route_rows if isinstance(item, dict) and item.get("routeId") is not None
-        }
-
-        stop_lookup = {}
-        stop_name = ""
-        wanted_stop = norm_id(stop_id)
-        for item in _stops_cache:
-            if not isinstance(item, dict):
-                continue
-            sid = norm_id(item.get("stopId", item.get("stop_id", item.get("id", ""))))
-            name = item.get("stopName") or item.get("stopDesc") or item.get("stop_name") or "Przystanek"
-            stop_lookup[sid] = str(name)
-            if sid == wanted_stop:
-                stop_name = str(name)
-
-        # Build the set of every route/trip which serves this exact stop pole.
-        trip_stops = {}
-        route_ids = set()
-        for item in _stops_in_trips_cache:
-            if not isinstance(item, dict):
-                continue
-            sid = norm_id(item.get("stopId", item.get("stop_id", "")))
-            route_id = norm_id(item.get("routeId", item.get("route_id", "")))
-            trip_id = norm_id(item.get("tripId", item.get("trip_id", "")))
-            if not route_id or not trip_id:
-                continue
-            trip_key = (route_id, trip_id)
-            trip_stops.setdefault(trip_key, []).append(item)
-            passenger = item.get("passenger", True)
-            if sid == wanted_stop and str(passenger).strip().lower() not in ("false", "0", "no", "nie"):
-                route_ids.add(route_id)
-
-        if not route_ids:
-            return {"date": today, "stopId": stop_id, "stopName": stop_name,
-                    "lines": [], "count": 0, "source": "ZTM"}
-
-        all_rows = []
-        failed_routes = []
-        async with httpx.AsyncClient(timeout=httpx.Timeout(22.0, connect=8.0), follow_redirects=True) as client:
-            for route_id in sorted(route_ids, key=lambda value: (not value.isdigit(), value)):
-                raw_schedule = None
-                last_error = None
-                # One unavailable route must not erase the timetables of every other line.
-                for base_url in ("https://ckan2.multimediagdansk.pl/stopTimes",
-                                 "http://ckan2.multimediagdansk.pl/stopTimes"):
-                    try:
-                        response = await client.get(base_url, params={"date": today, "routeId": route_id})
-                        response.raise_for_status()
-                        raw_schedule = response.json()
-                        break
-                    except Exception as fetch_error:
-                        last_error = fetch_error
-                if raw_schedule is None:
-                    failed_routes.append(route_id)
+            wanted_stop = norm_id(stop_id)
+            stop_rows = []
+            wanted_trip_ids = set()
+            for row in read_csv(zf, "stop_times.txt"):
+                if norm_id(row.get("stop_id")) != wanted_stop:
                     continue
+                trip_id = norm_id(row.get("trip_id"))
+                clock = (row.get("departure_time") or row.get("arrival_time") or "").strip()
+                if trip_id and clock:
+                    wanted_trip_ids.add(trip_id)
+                    stop_rows.append((trip_id, clock, row.get("stop_sequence", "")))
 
-                schedule_rows = collection(raw_schedule, "stopTimes")
-                for row in schedule_rows:
-                    if not isinstance(row, dict):
-                        continue
-                    if norm_id(row.get("stopId", row.get("stop_id", ""))) != wanted_stop:
-                        continue
-                    row_route = norm_id(row.get("routeId", row.get("route_id", route_id)))
-                    if row_route and row_route != route_id:
-                        continue
-                    trip_id = norm_id(row.get("tripId", row.get("trip_id", "")))
-                    departure = (row.get("departureTime") or row.get("departure_time") or
-                                 row.get("arrivalTime") or row.get("arrival_time") or "")
-                    if not departure:
-                        continue
-                    raw_time = str(departure)
-                    clock_match = __import__("re").search(r"(\d{1,2}:\d{2})", raw_time)
-                    clock = clock_match.group(1) if clock_match else (raw_time[-8:-3] if "T" in raw_time else raw_time[:5])
-                    ordered = sorted(
-                        trip_stops.get((route_id, trip_id), []),
-                        key=lambda item: int(item.get("stopSequence") or item.get("stop_sequence") or 0)
-                    )
-                    passenger_stops = [
-                        item for item in ordered
-                        if str(item.get("passenger", True)).strip().lower() not in ("false", "0", "no", "nie")
-                    ]
-                    last = passenger_stops[-1] if passenger_stops else (ordered[-1] if ordered else {})
-                    last_id = norm_id(last.get("stopId", last.get("stop_id", "")))
-                    direction = stop_lookup.get(last_id, "")
-                    all_rows.append({
-                        "routeId": route_id,
-                        "routeShortName": route_names.get(route_id, route_id),
-                        "direction": direction or "Kierunek nieznany",
-                        "time": clock,
-                        "service": str(row.get("busServiceName") or row.get("vehicleService") or ""),
-                    })
+            trips = {}
+            for row in read_csv(zf, "trips.txt"):
+                trip_id = norm_id(row.get("trip_id"))
+                if trip_id in wanted_trip_ids:
+                    trips[trip_id] = {
+                        "route_id": norm_id(row.get("route_id")),
+                        "service_id": norm_id(row.get("service_id")),
+                        "headsign": (row.get("trip_headsign") or "").strip(),
+                    }
+
+            # Uwzględnij wyjątki kalendarza (święta, dni specjalne) i zwykły kalendarz.
+            active_services = set()
+            has_calendar = False
+            calendar_dates = read_csv(zf, "calendar_dates.txt")
+            if calendar_dates:
+                has_calendar = True
+                for row in calendar_dates:
+                    if norm_id(row.get("date")) == today_gtfs:
+                        service_id = norm_id(row.get("service_id"))
+                        if norm_id(row.get("exception_type")) == "1":
+                            active_services.add(service_id)
+                        elif norm_id(row.get("exception_type")) == "2":
+                            active_services.discard(service_id)
+
+            calendar_rows = read_csv(zf, "calendar.txt")
+            if calendar_rows:
+                has_calendar = True
+                weekday = ("monday", "tuesday", "wednesday", "thursday",
+                           "friday", "saturday", "sunday")[today_dt.weekday()]
+                for row in calendar_rows:
+                    if (norm_id(row.get("start_date")) <= today_gtfs <= norm_id(row.get("end_date"))
+                            and norm_id(row.get(weekday)) == "1"):
+                        active_services.add(norm_id(row.get("service_id")))
+
+            route_names = {}
+            for row in read_csv(zf, "routes.txt"):
+                route_id = norm_id(row.get("route_id"))
+                if route_id:
+                    route_names[route_id] = (row.get("route_short_name") or
+                                              row.get("route_long_name") or route_id).strip()
 
         grouped = {}
-        for item in all_rows:
-            grouped.setdefault(item["routeId"], []).append(item)
+        for trip_id, clock, sequence in stop_rows:
+            trip = trips.get(trip_id)
+            if not trip or not trip["route_id"]:
+                continue
+            if has_calendar and trip["service_id"] not in active_services:
+                continue
+            route_id = trip["route_id"]
+            grouped.setdefault(route_id, []).append({
+                "time": clock[:5] if len(clock) >= 5 else clock,
+                "direction": trip["headsign"] or "Kierunek nieznany",
+                "service": "",
+                "_sequence": norm_id(sequence),
+            })
 
         result_lines = []
-        for route_id in route_ids:
-            departures = grouped.get(route_id, [])
-            # Keep the line visible even if a single date has no departures for it.
-            if departures:
-                departures.sort(key=lambda item: item["time"])
+        for route_id, departures in grouped.items():
+            departures.sort(key=lambda item: (item["time"], item["_sequence"]))
+            for departure in departures:
+                departure.pop("_sequence", None)
             result_lines.append({
                 "routeId": route_id,
                 "routeShortName": route_names.get(route_id, route_id),
-                "departures": departures[:300],
+                "departures": departures,
             })
-        result_lines.sort(key=lambda item: (not str(item["routeShortName"]).isdigit(), str(item["routeShortName"])))
+        result_lines.sort(key=lambda item: (
+            not str(item["routeShortName"]).isdigit(),
+            str(item["routeShortName"])
+        ))
+
+        # Nazwę słupka pobierz z istniejącej listy przystanków, jeśli jest w cache.
+        stop_name = ""
+        for item in _stops_cache:
+            if isinstance(item, dict) and norm_id(
+                item.get("stopId", item.get("stop_id", item.get("id")))
+            ) == norm_id(stop_id):
+                stop_name = (item.get("stopName") or item.get("stopDesc") or
+                             item.get("stop_name") or "")
+                break
+
         result = {
-            "date": today, "stopId": stop_id, "stopName": stop_name,
-            "lines": result_lines, "count": len(result_lines),
-            "source": "ZTM stopTimes + stopsInTrip",
-            "partial": bool(failed_routes), "unavailableRoutes": failed_routes,
+            "date": today,
+            "stopId": stop_id,
+            "stopName": stop_name,
+            "lines": result_lines,
+            "count": len(result_lines),
+            "source": "ZTM official GTFS",
+            "partial": False,
+            "unavailableRoutes": [],
         }
         _stop_schedule_cache.clear()
         _stop_schedule_cache[cache_key] = {"loaded_at": time.time(), "data": result}
@@ -3309,7 +3285,7 @@ async def get_stop_schedule(stop_id: str):
     except Exception as error:
         return JSONResponse(status_code=502, content={
             "date": today, "stopId": stop_id, "lines": [], "count": 0,
-            "error": "Nie udało się pobrać rozkładu przystanku: " + str(error)[:200]
+            "error": "Nie udało się pobrać rozkładu GTFS: " + str(error)[:200]
         })
 
 @app.get("/api/line-schedule/{route_id}")
