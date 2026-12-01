@@ -3143,13 +3143,20 @@ async def get_stop_schedule(stop_id: str):
         value = str(value).strip()
         return value[:-2] if value.endswith(".0") else value
 
+    def csv_filename(zf, filename):
+        return next((name for name in zf.namelist()
+                     if name == filename or name.endswith("/" + filename)), None)
+
+    def iter_csv(zf, filename):
+        actual_name = csv_filename(zf, filename)
+        if not actual_name:
+            return
+        with zf.open(actual_name) as raw:
+            wrapper = io.TextIOWrapper(raw, encoding="utf-8-sig", newline="")
+            yield from csv.DictReader(wrapper)
+
     def read_csv(zf, filename):
-        try:
-            with zf.open(filename) as raw:
-                wrapper = io.TextIOWrapper(raw, encoding="utf-8-sig", newline="")
-                return list(csv.DictReader(wrapper))
-        except KeyError:
-            return []
+        return list(iter_csv(zf, filename))
 
     cached = _stop_schedule_cache.get(cache_key)
     if cached and time.time() - cached.get("loaded_at", 0) < 300:
@@ -3172,14 +3179,14 @@ async def get_stop_schedule(stop_id: str):
                 _gtfs_feed_loaded_at = time.time()
 
         with zipfile.ZipFile(io.BytesIO(_gtfs_feed_bytes)) as zf:
-            required = {"stop_times.txt", "trips.txt", "routes.txt"}
-            if not required.issubset(set(zf.namelist())):
+            required = ("stop_times.txt", "trips.txt", "routes.txt")
+            if any(not csv_filename(zf, name) for name in required):
                 raise ValueError("W pliku GTFS brakuje wymaganych tabel.")
 
             wanted_stop = norm_id(stop_id)
             stop_rows = []
             wanted_trip_ids = set()
-            for row in read_csv(zf, "stop_times.txt"):
+            for row in iter_csv(zf, "stop_times.txt"):
                 if norm_id(row.get("stop_id")) != wanted_stop:
                     continue
                 trip_id = norm_id(row.get("trip_id"))
@@ -3201,6 +3208,18 @@ async def get_stop_schedule(stop_id: str):
             # Uwzględnij wyjątki kalendarza (święta, dni specjalne) i zwykły kalendarz.
             active_services = set()
             has_calendar = False
+            calendar_rows = read_csv(zf, "calendar.txt")
+            if calendar_rows:
+                has_calendar = True
+                weekday = ("monday", "tuesday", "wednesday", "thursday",
+                           "friday", "saturday", "sunday")[today_dt.weekday()]
+                for row in calendar_rows:
+                    if (norm_id(row.get("start_date")) <= today_gtfs <= norm_id(row.get("end_date"))
+                            and norm_id(row.get(weekday)) == "1"):
+                        active_services.add(norm_id(row.get("service_id")))
+
+            # Wyjątki muszą być zastosowane PO zwykłym kalendarzu: exception_type=2
+            # usuwa usługę, nawet jeśli normalnie kursowałaby w dany dzień tygodnia.
             calendar_dates = read_csv(zf, "calendar_dates.txt")
             if calendar_dates:
                 has_calendar = True
@@ -3211,16 +3230,6 @@ async def get_stop_schedule(stop_id: str):
                             active_services.add(service_id)
                         elif norm_id(row.get("exception_type")) == "2":
                             active_services.discard(service_id)
-
-            calendar_rows = read_csv(zf, "calendar.txt")
-            if calendar_rows:
-                has_calendar = True
-                weekday = ("monday", "tuesday", "wednesday", "thursday",
-                           "friday", "saturday", "sunday")[today_dt.weekday()]
-                for row in calendar_rows:
-                    if (norm_id(row.get("start_date")) <= today_gtfs <= norm_id(row.get("end_date"))
-                            and norm_id(row.get(weekday)) == "1"):
-                        active_services.add(norm_id(row.get("service_id")))
 
             route_names = {}
             for row in read_csv(zf, "routes.txt"):
