@@ -1418,6 +1418,92 @@ html body #mapVehicleSearchPanel{
   :root[data-theme="christmas"] #bottomNav button small{font-size:9px!important}
 }
 
+
+/* Dopieszczony świąteczny motyw mobilny — wyłącznie warstwa wizualna */
+@media(max-width:850px){
+ :root[data-theme="christmas"] main{
+   top:calc(env(safe-area-inset-top,0px) + 64px)!important;
+ }
+ :root[data-theme="christmas"] #mapTopBar{
+   top:env(safe-area-inset-top,0px)!important;
+   height:64px!important;min-height:64px!important;
+   padding:0 12px!important;
+   background-color:#103b29!important;
+   background-image:
+    url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='84' height='64' viewBox='0 0 84 64'%3E%3Cpath d='M0 3 Q21 25 42 3 T84 3' fill='none' stroke='%23091f16' stroke-width='2'/%3E%3Cellipse cx='10' cy='30' rx='5' ry='9' fill='%23d94b43' stroke='%23f8e5bb' stroke-width='1.5'/%3E%3Cellipse cx='31' cy='39' rx='5' ry='9' fill='%23f0b84c' stroke='%23fff0c8' stroke-width='1.5'/%3E%3Cellipse cx='53' cy='31' rx='5' ry='9' fill='%234da875' stroke='%23d8f1dc' stroke-width='1.5'/%3E%3Cellipse cx='75' cy='40' rx='5' ry='9' fill='%23d94b43' stroke='%23f8e5bb' stroke-width='1.5'/%3E%3C/svg%3E"),
+    linear-gradient(180deg,#164a33 0%,#0d3424 100%)!important;
+   background-repeat:repeat-x,no-repeat!important;
+   background-size:84px 64px,100% 100%!important;
+   background-position:center top,center!important;
+   border-bottom:2px solid #3c7651!important;
+   box-shadow:0 3px 12px rgba(0,20,10,.35)!important;
+   z-index:1451!important;
+ }
+ :root[data-theme="christmas"] #mapTopBar strong{
+   top:50%!important;left:50%!important;transform:translate(-50%,-50%)!important;
+   padding:5px 18px!important;border-radius:13px!important;
+   background:rgba(13,54,35,.96)!important;
+   border:1px solid rgba(255,226,145,.65)!important;
+   color:#fff1bd!important;font-size:clamp(17px,4.7vw,22px)!important;
+   letter-spacing:1.2px!important;
+   box-shadow:0 0 8px rgba(255,220,130,.32),inset 0 0 8px rgba(255,255,255,.07)!important;
+   text-shadow:0 0 5px #ffe9a7,0 0 11px rgba(255,219,120,.8)!important;
+ }
+ :root[data-theme="christmas"] #mapTopBar #openVehicleSearch{
+   right:8px!important;color:#fff0bd!important;
+ }
+ :root[data-theme="christmas"] #bottomNav{
+   height:calc(106px + env(safe-area-inset-bottom))!important;
+   padding:9px 5px calc(7px + env(safe-area-inset-bottom))!important;
+   display:flex!important;align-items:stretch!important;gap:2px!important;
+   background-color:#dce8fa!important;
+   background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='94' height='66' viewBox='0 0 94 66'%3E%3Cg fill='%23ffffff' opacity='.88' font-family='Arial,sans-serif' font-size='22'%3E%3Ctext x='5' y='23'%3E%E2%9D%84%3C/text%3E%3Ctext x='48' y='56' font-size='17'%3E%E2%9D%84%3C/text%3E%3Ctext x='76' y='18' font-size='13'%3E%E2%9D%84%3C/text%3E%3C/g%3E%3C/svg%3E"),
+    linear-gradient(180deg,#e3edfc 0%,#cfdef4 100%)!important;
+   background-repeat:repeat, no-repeat!important;
+   background-size:94px 66px,100% 100%!important;
+   border-top:3px solid #f7fbff!important;
+   box-shadow:0 -4px 18px rgba(18,45,75,.18)!important;
+ }
+ :root[data-theme="christmas"] #bottomNav button{
+   min-width:0!important;flex:1 1 20%!important;
+   display:flex!important;flex-direction:column!important;
+   justify-content:center!important;align-items:center!important;
+   gap:5px!important;padding:4px 1px!important;
+   color:#17452f!important;background:transparent!important;
+   border:0!important;border-radius:0!important;
+   font-size:initial!important;
+ }
+ :root[data-theme="christmas"] #bottomNav .nav-icon{
+   width:36px!important;height:36px!important;display:grid!important;
+   place-items:center!important;color:#17452f!important;
+   filter:drop-shadow(0 1px 1px rgba(255,255,255,.8))!important;
+ }
+ :root[data-theme="christmas"] #bottomNav .nav-icon svg{
+   display:block!important;width:100%!important;height:100%!important;
+ }
+ :root[data-theme="christmas"] #bottomNav button small{
+   color:#17452f!important;font-size:10px!important;
+   line-height:1.1!important;font-weight:800!important;
+   text-transform:uppercase!important;letter-spacing:.35px!important;
+ }
+ :root[data-theme="christmas"] #bottomNav button.active,
+ :root[data-theme="christmas"] #bottomNav button.active small,
+ :root[data-theme="christmas"] #bottomNav button.active .nav-icon{
+   color:#a8322c!important;
+ }
+ :root[data-theme="christmas"] #bottomNav button.active .nav-icon{
+   transform:translateY(-1px)!important;
+ }
+ :root[data-theme="christmas"] #holidayDecor .holiday-tree{
+   left:7px!important;bottom:calc(110px + env(safe-area-inset-bottom))!important;
+   font-size:38px!important;line-height:1!important;
+ }
+}
+@media(max-width:520px){
+ :root[data-theme="christmas"] #bottomNav .nav-icon{width:34px!important;height:34px!important}
+ :root[data-theme="christmas"] #bottomNav button small{font-size:9px!important}
+}
+
 </style>
 </head>
 <body class="menu-closed">
@@ -1446,11 +1532,11 @@ html body #mapVehicleSearchPanel{
  <a class="nav-instagram" href="https://www.instagram.com/boruwkowlosa/" target="_blank" rel="noopener noreferrer"><svg class="instagram-glyph" viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="3" width="18" height="18" rx="5" fill="none" stroke="url(#igGradient)" stroke-width="2"/><circle cx="12" cy="12" r="4.2" fill="none" stroke="url(#igGradient)" stroke-width="2"/><circle cx="17.6" cy="6.6" r="1.25" fill="url(#igGradient)"/><defs><linearGradient id="igGradient" x1="3" y1="21" x2="21" y2="3" gradientUnits="userSpaceOnUse"><stop stop-color="#feda75"/><stop offset=".35" stop-color="#fa7e1e"/><stop offset=".68" stop-color="#d62976"/><stop offset="1" stop-color="#4f5bd5"/></linearGradient></defs></svg><span>@boruwkowlosa</span></a>
 </nav>
 <div id="bottomNav" class="bottom-nav" aria-label="Nawigacja główna">
- <button type="button" onclick="showBottomSection('ulubione',this)"><span>★</span><small>Ulubione</small></button>
- <button type="button" onclick="showBottomSection('wyjechalo',this)"><span>🚌</span><small>Pojazdy</small></button>
- <button type="button" class="active" onclick="showBottomSection('mapa',this)"><span>📍</span><small>Mapa</small></button>
- <button type="button" onclick="showBottomSection('rozklady',this)"><span>▤</span><small>Rozkłady</small></button>
- <button type="button" onclick="toggleMenu()"><span>☰</span><small>Menu</small></button>
+ <button type="button" onclick="showBottomSection('ulubione',this)"><span class="nav-icon" aria-hidden="true"><svg viewBox="0 0 32 32"><path d="M16 3.5 19.8 11.2 28.3 12.4 22.1 18.4 23.6 26.9 16 22.9 8.4 26.9 9.9 18.4 3.7 12.4 12.2 11.2Z" fill="currentColor" stroke="currentColor" stroke-linejoin="round"/></svg></span><small>Ulubione</small></button>
+ <button type="button" onclick="showBottomSection('wyjechalo',this)"><span class="nav-icon" aria-hidden="true"><svg viewBox="0 0 32 32"><rect x="5" y="4" width="22" height="23" rx="4" fill="none" stroke="currentColor" stroke-width="2.5"/><path d="M7 10h18M10 7v7m12-7v7M9 18h5m4 0h5M9 23h3m8 0h3M10 27v2m12-2v2" stroke="currentColor" stroke-width="2" stroke-linecap="round"/><circle cx="10" cy="27" r="1.5" fill="currentColor"/><circle cx="22" cy="27" r="1.5" fill="currentColor"/></svg></span><small>Pojazdy</small></button>
+ <button type="button" class="active" onclick="showBottomSection('mapa',this)"><span class="nav-icon" aria-hidden="true"><svg viewBox="0 0 32 32"><path d="M16 29s10-10.1 10-17A10 10 0 1 0 6 12c0 6.9 10 17 10 17Z" fill="currentColor"/><circle cx="16" cy="12" r="4" fill="#dce8fa"/></svg></span><small>Mapa</small></button>
+ <button type="button" onclick="showBottomSection('rozklady',this)"><span class="nav-icon" aria-hidden="true"><svg viewBox="0 0 32 32"><rect x="4" y="6" width="24" height="22" rx="3" fill="none" stroke="currentColor" stroke-width="2.5"/><path d="M4 12h24M10 3v6m12-6v6M9 17h4m6 0h4M9 22h4m6 0h4" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"/></svg></span><small>Rozkłady</small></button>
+ <button type="button" onclick="toggleMenu()"><span class="nav-icon" aria-hidden="true"><svg viewBox="0 0 32 32"><path d="M4 8h24M4 16h24M4 24h24" stroke="currentColor" stroke-width="3" stroke-linecap="round"/></svg></span><small>Menu</small></button>
 </div>
 <main>
 <section id="mapa" class="active">
