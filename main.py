@@ -1380,6 +1380,44 @@ html body #mapVehicleSearchPanel{
 .admin-delete-button{background:#fff0f0!important;color:#b42318!important;border:1px solid #f3c5c2!important}
 .admin-delete-button:disabled{opacity:.55;cursor:wait}
 @media(max-width:850px){#administracja.active{padding-top:76px!important;padding-bottom:calc(90px + env(safe-area-inset-bottom))!important}}
+
+/* Świąteczny dolny pasek nawigacji — bez zmian w mapie i markerach przystanków */
+:root[data-theme="christmas"] #bottomNav{
+  height:calc(92px + env(safe-area-inset-bottom))!important;
+  padding:13px 5px calc(9px + env(safe-area-inset-bottom))!important;
+  background-color:#103b27!important;
+  background-image:
+    radial-gradient(circle at 12px 20px,rgba(255,255,255,.92) 0 1.5px,transparent 2px),
+    radial-gradient(circle at 34px 42px,rgba(255,255,255,.72) 0 1.4px,transparent 2px),
+    radial-gradient(circle at 58px 15px,rgba(255,255,255,.78) 0 1.2px,transparent 2px),
+    linear-gradient(180deg,#174b30 0%,#0d3423 100%)!important;
+  background-size:76px 58px,83px 62px,91px 64px,100% 100%!important;
+  border-top:5px solid #f4f7ed!important;
+  box-shadow:0 -5px 22px rgba(0,20,10,.4)!important;
+}
+:root[data-theme="christmas"] #bottomNav button{
+  position:relative!important;gap:5px!important;border-radius:0!important;
+  color:#e7f2e9!important;font-size:25px!important;font-weight:700!important;
+}
+:root[data-theme="christmas"] #bottomNav button small{
+  color:#eaf5ec!important;font-size:10px!important;font-weight:800!important;
+  text-transform:uppercase;letter-spacing:.25px;
+}
+:root[data-theme="christmas"] #bottomNav button.active{color:#ffe28a!important}
+:root[data-theme="christmas"] #bottomNav button.active small{color:#ffe8a6!important}
+:root[data-theme="christmas"] #bottomNav button:nth-child(2) span,
+:root[data-theme="christmas"] #bottomNav button:nth-child(4) span,
+:root[data-theme="christmas"] #bottomNav button:nth-child(5) span{filter:drop-shadow(0 1px 2px #0008)}
+:root[data-theme="christmas"] #holidayDecor .holiday-tree{
+  bottom:calc(94px + env(safe-area-inset-bottom))!important;
+  filter:drop-shadow(0 3px 6px #071d12)!important;
+}
+@media(max-width:520px){
+  :root[data-theme="christmas"] #bottomNav{height:calc(88px + env(safe-area-inset-bottom))!important}
+  :root[data-theme="christmas"] #bottomNav button{font-size:25px!important}
+  :root[data-theme="christmas"] #bottomNav button small{font-size:9px!important}
+}
+
 </style>
 </head>
 <body class="menu-closed">
@@ -1409,7 +1447,7 @@ html body #mapVehicleSearchPanel{
 </nav>
 <div id="bottomNav" class="bottom-nav" aria-label="Nawigacja główna">
  <button type="button" onclick="showBottomSection('ulubione',this)"><span>★</span><small>Ulubione</small></button>
- <button type="button" onclick="showBottomSection('komunikaty',this)"><span>●</span><small>Komunikaty</small></button>
+ <button type="button" onclick="showBottomSection('wyjechalo',this)"><span>🚌</span><small>Pojazdy</small></button>
  <button type="button" class="active" onclick="showBottomSection('mapa',this)"><span>📍</span><small>Mapa</small></button>
  <button type="button" onclick="showBottomSection('rozklady',this)"><span>▤</span><small>Rozkłady</small></button>
  <button type="button" onclick="toggleMenu()"><span>☰</span><small>Menu</small></button>
