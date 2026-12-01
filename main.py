@@ -1614,7 +1614,7 @@ async function loadStopSchedule(stopId,stopName){
    if(!selected)return;
    box.innerHTML='<button type="button" class="stop-schedule-back">‹ Wszystkie linie</button>'+
     '<div class="stop-line-title"><b>Linia '+safe(selected.routeShortName||'—')+'</b><small>'+safe(stopName||'Przystanek')+'</small></div>'+
-    (selected.departures||[]).map(item=>'<div class="schedule-stop-row"><span><b>'+safe(item.direction||'Kierunek nieznany')+'</b>'+(item.service?' <small>· brygada '+safe(item.service)+'</small>':'')+'</span><b>'+safe(item.time||'—')+'</b></div>').join('');
+    '<div class="small-note" style="margin:10px 0 6px">Godziny odjazdów · wszystkie kursy</div>'+((selected.departures||[]).slice().sort((a,b)=>String(a.time||'99:99').localeCompare(String(b.time||'99:99'))).map(item=>'<div class="schedule-stop-row" style="align-items:center;padding:11px 9px;background:rgba(255,255,255,.04);border-radius:8px;margin:5px 0"><b style="font-size:18px;min-width:58px;color:var(--blue)">'+safe(item.time||'—')+'</b><span style="flex:1"><b>'+safe(item.direction||'Kierunek nieznany')+'</b>'+(item.service?' <small>· brygada '+safe(item.service)+'</small>':'')+'</span></div>').join('')||'<div class="empty">Brak godzin dla tej linii na tym przystanku.</div>');
    box.querySelector('.stop-schedule-back').addEventListener('click',()=>loadStopScheduleFromCache(stopId,stopName));
   }));
  }catch(error){box.innerHTML='<div class="empty">Nie udało się pobrać rozkładu przystanku: '+safe(error.message)+'</div>';}
@@ -1629,7 +1629,7 @@ function loadStopScheduleFromCache(stopId,stopName){
   const selected=lines.find(line=>String(line.routeId)===String(button.getAttribute('data-stop-route')));
   if(!selected)return;
   box.innerHTML='<button type="button" class="stop-schedule-back">‹ Wszystkie linie</button><div class="stop-line-title"><b>Linia '+safe(selected.routeShortName||'—')+'</b><small>'+safe(stopName||'Przystanek')+'</small></div>'+
-   (selected.departures||[]).map(item=>'<div class="schedule-stop-row"><span><b>'+safe(item.direction||'Kierunek nieznany')+'</b>'+(item.service?' <small>· brygada '+safe(item.service)+'</small>':'')+'</span><b>'+safe(item.time||'—')+'</b></div>').join('');
+   '<div class="small-note" style="margin:10px 0 6px">Godziny odjazdów · wszystkie kursy</div>'+((selected.departures||[]).slice().sort((a,b)=>String(a.time||'99:99').localeCompare(String(b.time||'99:99'))).map(item=>'<div class="schedule-stop-row" style="align-items:center;padding:11px 9px;background:rgba(255,255,255,.04);border-radius:8px;margin:5px 0"><b style="font-size:18px;min-width:58px;color:var(--blue)">'+safe(item.time||'—')+'</b><span style="flex:1"><b>'+safe(item.direction||'Kierunek nieznany')+'</b>'+(item.service?' <small>· brygada '+safe(item.service)+'</small>':'')+'</span></div>').join('')||'<div class="empty">Brak godzin dla tej linii na tym przystanku.</div>');
   box.querySelector('.stop-schedule-back').addEventListener('click',()=>loadStopScheduleFromCache(stopId,stopName));
  }));
 }
