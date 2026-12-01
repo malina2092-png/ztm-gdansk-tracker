@@ -3260,7 +3260,7 @@ async def get_stop_schedule(stop_id: str):
                     if not departure:
                         continue
                     raw_time = str(departure)
-                    clock_match = __import__("re").search(r"(\\d{1,2}:\\d{2})", raw_time)
+                    clock_match = __import__("re").search(r"(\d{1,2}:\d{2})", raw_time)
                     clock = clock_match.group(1) if clock_match else (raw_time[-8:-3] if "T" in raw_time else raw_time[:5])
                     ordered = sorted(
                         trip_stops.get((route_id, trip_id), []),
