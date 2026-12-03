@@ -43,6 +43,10 @@ _stops_in_trips_loaded_at = 0
 _stop_times_cache = {}
 _vehicle_db = {}
 _vehicle_db_loaded_at = 0
+# Today's live duty history, observed by the server (Europe/Warsaw).
+_vehicle_sessions = {}
+_vehicle_active_sessions = {}
+_vehicle_sessions_day = None
 _stop_schedule_cache = {}
 _gtfs_feed_bytes = None
 _gtfs_feed_loaded_at = 0
@@ -1494,7 +1498,25 @@ html body #mapVehicleSearchPanel{
  :root[data-theme="christmas"] #bottomNav button.active .nav-icon{
    transform:translateY(-1px)!important;
  }
- :root[data-theme="christmas"] #holidayDecor .holiday-tree{
+ /* Mniejsze, węższe i niższe menu świąteczne po otwarciu. */
+  :root[data-theme="christmas"] body.mobile-menu-open nav{
+    left:16px!important;right:16px!important;top:58px!important;
+    bottom:calc(94px + env(safe-area-inset-bottom))!important;
+    width:auto!important;max-height:68vh!important;height:auto!important;
+    border-radius:14px!important;padding:10px!important;
+  }
+  :root[data-theme="christmas"] body.mobile-menu-open nav button,
+  :root[data-theme="christmas"] body.mobile-menu-open nav a{
+    min-height:40px!important;padding:9px 11px!important;font-size:12px!important;
+  }
+  @media(max-width:520px){
+    :root[data-theme="christmas"] body.mobile-menu-open nav{
+      left:20px!important;right:20px!important;top:62px!important;
+      bottom:calc(100px + env(safe-area-inset-bottom))!important;
+      max-height:64vh!important;
+    }
+  }
+  :root[data-theme="christmas"] #holidayDecor .holiday-tree{
    left:7px!important;bottom:calc(110px + env(safe-area-inset-bottom))!important;
    font-size:38px!important;line-height:1!important;
  }
@@ -1504,6 +1526,27 @@ html body #mapVehicleSearchPanel{
  :root[data-theme="christmas"] #bottomNav button small{font-size:9px!important}
 }
 
+/* Panel pojazdów według linii i historia dziennej pracy. */
+.vehicle-lines-surface .small-note{margin:8px 0 12px}
+.vehicle-line-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(112px,1fr));gap:9px}
+.vehicle-line-choice{min-width:0;min-height:62px;padding:10px;border:1px solid var(--line);border-radius:10px;background:var(--surface);color:var(--ink);text-align:left;display:flex;flex-direction:column;justify-content:center;gap:4px;cursor:pointer}
+.vehicle-line-choice b{font-size:20px}
+.vehicle-line-choice small{font-size:10px;color:var(--muted);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.vehicle-history-heading{display:flex;align-items:center;gap:12px;flex-wrap:wrap;margin:8px 0 12px}
+.vehicle-history-heading h3{margin:0;font-size:20px}
+.vehicle-history-heading>span{margin-left:auto;color:var(--muted);font-size:12px}
+.vehicle-history-list{display:grid;gap:9px}
+.vehicle-history-card{padding:13px;border:1px solid var(--line);border-radius:10px;background:var(--surface)}
+.vehicle-history-top,.vehicle-history-times{display:flex;justify-content:space-between;align-items:center;gap:10px}
+.vehicle-history-top strong{font-size:18px}
+.vehicle-history-live{color:#16834b;font-size:11px;font-weight:800}
+.vehicle-history-ended{color:var(--muted);font-size:11px;font-weight:800}
+.vehicle-history-duty{margin:5px 0 10px;font-size:13px;font-weight:700}
+.vehicle-history-times{font-size:12px;color:var(--muted)}
+.vehicle-history-times b{color:var(--ink);font-variant-numeric:tabular-nums}
+:root[data-theme="christmas"] .vehicle-line-choice,:root[data-theme="christmas"] .vehicle-history-card{background:#174a30!important;color:#effff1!important;border-color:#326b48!important}
+:root[data-theme="christmas"] .vehicle-history-times b{color:#effff1!important}
+@media(max-width:520px){.vehicle-line-grid{grid-template-columns:repeat(3,minmax(0,1fr));gap:7px}.vehicle-line-choice{min-height:56px;padding:8px}.vehicle-line-choice b{font-size:18px}}
 </style>
 </head>
 <body class="menu-closed">
@@ -1573,7 +1616,11 @@ html body #mapVehicleSearchPanel{
 </section>
 <section id="linia">
  <div class="section-head"><div><h2>Pojazdy na linii</h2><div class="hint">Wyszukaj pojazdy przypisane aktualnie do wybranej linii</div></div></div>
- <div class="surface"><div class="toolbar"><input id="lineSearch" placeholder="Numer linii, np. 167" oninput="filterLine()"><button class="primary" onclick="filterLine()">Szukaj</button></div><div id="lineResults"></div></div>
+ <div class="surface vehicle-lines-surface">
+   <div class="toolbar"><input id="lineSearch" type="search" placeholder="Filtruj linie, np. 12" oninput="renderVehicleLines()"></div>
+   <div class="small-note">Wybierz linię ZTM Gdańsk, aby zobaczyć pojazdy i godziny ich dzisiejszej pracy.</div>
+   <div id="lineResults"><div class="empty">Pobieranie pełnej listy linii ZTM…</div></div>
+  </div>
 </section>
 <section id="odjazdy">
  <div class="section-head"><div><h2>Odjazdy z przystanku</h2><div class="hint">Wybierz przystanek lub kliknij zieloną ikonę na mapie</div></div></div>
@@ -1663,7 +1710,7 @@ if(window.matchMedia){const themeMedia=window.matchMedia('(prefers-color-scheme:
 applyTheme();
 let fleetDatabaseRows=[];
 async function loadFleetDatabase(force){const status=document.getElementById('fleetDatabaseStatus'),box=document.getElementById('fleetDatabaseTable');if(!status||!box)return;status.textContent='Pobieranie oficjalnej bazy pojazdów ZTM…';if(force)box.innerHTML='';try{const response=await fetch('/api/fleet',{cache:force?'no-store':'default'});const data=await response.json();if(!response.ok||data.error)throw new Error(data.error||'Błąd pobierania bazy');fleetDatabaseRows=Array.isArray(data.vehicles)?data.vehicles:[];status.textContent='Pojazdy w bazie: '+fleetDatabaseRows.length+' · Źródło: '+(data.source||'ZTM Gdańsk')+' · Aktualizacja: '+(data.lastUpdate||'brak informacji');renderFleetDatabase();}catch(error){status.textContent='Nie udało się pobrać bazy pojazdów: '+error.message;box.innerHTML='<div class="empty">Dane źródłowe są chwilowo niedostępne. Spróbuj ponownie później.</div>';}}
-function renderFleetDatabase(){const box=document.getElementById('fleetDatabaseTable');if(!box)return;const q=(document.getElementById('fleetDatabaseSearch')?.value||'').trim().toLowerCase();const rows=fleetDatabaseRows.filter(v=>Object.values(v).some(x=>x!=null&&String(x).toLowerCase().includes(q)));if(!rows.length){box.innerHTML='<div class="empty">Brak pojazdów pasujących do wyszukiwania.</div>';return;}const val=(v,keys)=>{for(const k of keys){if(v[k]!=null&&String(v[k]).trim()!=='')return String(v[k]);}return '—';};box.innerHTML='<div class="table-wrap"><table><thead><tr><th>Nr taborowy</th><th>Marka / model</th><th>Przewoźnik</th><th>Typ</th><th>Rok</th></tr></thead><tbody>'+rows.map(v=>'<tr><td><b>#'+safe(val(v,['vehicleCode','fleetNumber','fleet','number']))+'</b></td><td>'+safe([val(v,['brand','make','manufacturer']) ,val(v,['model','vehicleModel'])].filter(x=>x!=='—').join(' ')||'—')+'</td><td>'+safe(val(v,['carrier','carrirer','operator']))+'</td><td>'+safe(val(v,['vehicleType','type','category']))+'</td><td>'+safe(val(v,['productionYear','year','manufactureYear']))+'</td></tr>').join('')+'</tbody></table></div>';}function showSection(id,button){document.querySelectorAll('main section').forEach(s=>s.classList.remove('active'));document.querySelectorAll('nav button').forEach(b=>b.classList.remove('active'));document.getElementById(id).classList.add('active');if(button)button.classList.add('active');if(window.innerWidth<=850){document.body.classList.add('menu-closed');document.body.classList.remove('mobile-menu-open');document.querySelectorAll('#bottomNav button').forEach(b=>b.classList.toggle('active',b.getAttribute('onclick')&&b.getAttribute('onclick').includes("'"+id+"'")));}if(id==='mapa'&&map)setTimeout(()=>map.invalidateSize(),180);if(id==='ulubione')renderFavorites();if(id==='wyjechalo')renderActiveTable();if(id==='komunikaty')loadAnnouncements();if(id==='baza')loadFleetDatabase(false);if(id==='konto')refreshAccount();if(id==='rozklady'){loadScheduleRoutes();}if(id==='odjazdy'){if(!allStops.length)loadStops();}}
+function renderFleetDatabase(){const box=document.getElementById('fleetDatabaseTable');if(!box)return;const q=(document.getElementById('fleetDatabaseSearch')?.value||'').trim().toLowerCase();const rows=fleetDatabaseRows.filter(v=>Object.values(v).some(x=>x!=null&&String(x).toLowerCase().includes(q)));if(!rows.length){box.innerHTML='<div class="empty">Brak pojazdów pasujących do wyszukiwania.</div>';return;}const val=(v,keys)=>{for(const k of keys){if(v[k]!=null&&String(v[k]).trim()!=='')return String(v[k]);}return '—';};box.innerHTML='<div class="table-wrap"><table><thead><tr><th>Nr taborowy</th><th>Marka / model</th><th>Przewoźnik</th><th>Typ</th><th>Rok</th></tr></thead><tbody>'+rows.map(v=>'<tr><td><b>#'+safe(val(v,['vehicleCode','fleetNumber','fleet','number']))+'</b></td><td>'+safe([val(v,['brand','make','manufacturer']) ,val(v,['model','vehicleModel'])].filter(x=>x!=='—').join(' ')||'—')+'</td><td>'+safe(val(v,['carrier','carrirer','operator']))+'</td><td>'+safe(val(v,['vehicleType','type','category']))+'</td><td>'+safe(val(v,['productionYear','year','manufactureYear']))+'</td></tr>').join('')+'</tbody></table></div>';}function showSection(id,button){document.querySelectorAll('main section').forEach(s=>s.classList.remove('active'));document.querySelectorAll('nav button').forEach(b=>b.classList.remove('active'));document.getElementById(id).classList.add('active');if(button)button.classList.add('active');if(window.innerWidth<=850){document.body.classList.add('menu-closed');document.body.classList.remove('mobile-menu-open');document.querySelectorAll('#bottomNav button').forEach(b=>b.classList.toggle('active',b.getAttribute('onclick')&&b.getAttribute('onclick').includes("'"+id+"'")));}if(id==='mapa'&&map)setTimeout(()=>map.invalidateSize(),180);if(id==='ulubione')renderFavorites();if(id==='wyjechalo')renderActiveTable();if(id==='komunikaty')loadAnnouncements();if(id==='baza')loadFleetDatabase(false);if(id==='konto')refreshAccount();if(id==='rozklady'){loadScheduleRoutes();}if(id==='linia'){loadVehicleLines();}if(id==='odjazdy'){if(!allStops.length)loadStops();}}
  window.showSection=showSection;
 function toggleMenu(){if(window.innerWidth<=850){document.body.classList.toggle('mobile-menu-open');}else{document.body.classList.toggle('menu-closed');}if(map)setTimeout(()=>map.invalidateSize(),260);}
 function showBottomSection(id,button){showSection(id,button);document.querySelectorAll('#bottomNav button').forEach(b=>b.classList.toggle('active',b===button));}
@@ -2143,9 +2190,36 @@ function toggleSelectedVehicleFavorite(){if(!selectedVehicleCode)return;toggleFa
 window.toggleSelectedVehicleFavorite=toggleSelectedVehicleFavorite;
 
 function renderFavorites(){const list=getFavorites();const rows=list.map(code=>{const v=vehicles.find(x=>String(x.vehicleCode)===String(code));return '<tr><td><b>'+safe(code)+'</b></td><td>'+safe(v?.routeShortName||'Poza aktualnym GPS')+'</td><td><button class="secondary" data-favorite="'+safe(code)+'">Usuń</button></td></tr>';}).join('');document.getElementById('favoritesTable').innerHTML=list.length?'<div class="table-wrap"><table><thead><tr><th>Tabor</th><th>Linia</th><th></th></tr></thead><tbody>'+rows+'</tbody></table></div>':'<div class="empty">Nie masz jeszcze ulubionych pojazdów. Dodaj pierwszy numer powyżej.</div>';}
-function filterLine(){const input=document.getElementById('lineSearch'),box=document.getElementById('lineResults');if(!input||!box)return;const raw=input.value.trim(),q=normalizeSearchText(raw);if(!q){box.innerHTML='<div class="empty">Wpisz numer linii, aby zobaczyć pojazdy raportujące GPS.</div>';return;}const rows=vehicles.filter(v=>{const line=normalizeSearchText(v.routeShortName||v.line||v.route||'');return line===q||line.startsWith(q);}).slice().sort((a,b)=>String(a.vehicleCode||'').localeCompare(String(b.vehicleCode||''),undefined,{numeric:true}));box.innerHTML=table(rows,'Brak aktywnych pojazdów GPS na linii '+raw+'.');}
-window.addFavorite=addFavorite;window.toggleFavorite=toggleFavorite;window.filterLine=filterLine;window.renderActiveTable=renderActiveTable;window.saveLabelSettings=saveLabelSettings;
-document.addEventListener('click',function(event){const courseLink=event.target.closest('[data-course-vehicle]');if(courseLink){const code=courseLink.getAttribute('data-course-vehicle');const vehicle=vehicles.find(item=>String(item.vehicleCode||'')===String(code));if(vehicle&&map&&Number.isFinite(Number(vehicle.lat))&&Number.isFinite(Number(vehicle.lon))){closeStopDepartures();showSection('mapa',document.querySelector('nav button'));map.setView([Number(vehicle.lat),Number(vehicle.lon)],17);if(markers[String(code)])openVehicleDetails(vehicle);}else{courseLink.title='Ten pojazd nie raportuje teraz pozycji GPS.';}return;}const fleetLink=event.target.closest('[data-departure-vehicle]');if(fleetLink){const code=fleetLink.getAttribute('data-departure-vehicle');const vehicle=vehicles.find(item=>String(item.vehicleCode||'')===String(code));if(vehicle&&map&&Number.isFinite(Number(vehicle.lat))&&Number.isFinite(Number(vehicle.lon))){closeStopDepartures();showSection('mapa',document.querySelector('nav button'));map.setView([Number(vehicle.lat),Number(vehicle.lon)],17);const vehicleMarker=markers[String(code)];if(vehicleMarker)openVehicleDetails(vehicle);}else{fleetLink.title='Ten pojazd nie raportuje teraz pozycji GPS.';}return;}const button=event.target.closest('[data-favorite]');if(button)toggleFavorite(button.getAttribute('data-favorite'));const stopButton=event.target.closest('[data-stop-departures]');if(stopButton)showStopDepartures(stopButton.getAttribute('data-stop-departures'),stopButton.getAttribute('data-stop-name'));const stopChoice=event.target.closest('[data-stop-select]');if(stopChoice)showStopDepartures(stopChoice.getAttribute('data-stop-select'),stopChoice.getAttribute('data-stop-name'));const scheduleChoice=event.target.closest('[data-schedule-route]');if(scheduleChoice)selectScheduleLine(scheduleChoice.getAttribute('data-schedule-route'));const vehicleChoice=event.target.closest('[data-map-vehicle]');if(vehicleChoice){const id=vehicleChoice.getAttribute('data-map-vehicle'),v=vehicles.find(item=>String(item.vehicleCode||'')===id);if(v&&map&&Number.isFinite(Number(v.lat))&&Number.isFinite(Number(v.lon))){map.setView([Number(v.lat),Number(v.lon)],16);if(markers[id])openVehicleDetails(v);}const box=document.getElementById('mapVehicleSearchResults'),input=document.getElementById('mapVehicleSearch');if(box)box.style.display='none';if(input)input.value=v?(String(v.vehicleCode||'')+' · linia '+String(v.routeShortName||'')):id;}});
+let selectedVehicleHistoryLine=null;
+async function loadVehicleLines(force=false){
+ const box=document.getElementById('lineResults');if(!box)return;
+ if(!scheduleRoutes.length||force)await loadScheduleRoutes(force);
+ renderVehicleLines();
+}
+function renderVehicleLines(){
+ const box=document.getElementById('lineResults'),input=document.getElementById('lineSearch');if(!box)return;
+ if(selectedVehicleHistoryLine!==null){loadVehicleSessions(selectedVehicleHistoryLine);return;}
+ const q=normalizeSearchText(input?.value||'');
+ const rows=scheduleRoutes.filter(r=>!q||normalizeSearchText(String(r.routeShortName||'')).includes(q))
+  .slice().sort((a,b)=>String(a.routeShortName||'').localeCompare(String(b.routeShortName||''),undefined,{numeric:true}));
+ box.innerHTML=rows.length?'<div class="vehicle-line-grid">'+rows.map(r=>'<button type="button" class="vehicle-line-choice" data-vehicle-history-line="'+safe(r.routeShortName)+'"><b>'+safe(r.routeShortName)+'</b><small>'+safe(r.routeLongName||'Linia ZTM Gdańsk')+'</small></button>').join('')+'</div>':'<div class="empty">Nie znaleziono linii.</div>';
+}
+async function loadVehicleSessions(line){
+ const box=document.getElementById('lineResults');if(!box)return;
+ box.innerHTML='<div class="empty">Pobieranie historii pojazdów linii '+safe(line)+'…</div>';
+ try{
+  const response=await fetch('/api/vehicle-sessions?line='+encodeURIComponent(line),{cache:'no-store'});
+  const data=await response.json();if(!response.ok)throw new Error(data.error||'Błąd historii pojazdów');
+  if(selectedVehicleHistoryLine!==line)return;
+  const rows=Array.isArray(data.sessions)?data.sessions:[];
+  box.innerHTML='<div class="vehicle-history-heading"><button type="button" class="secondary" data-vehicle-lines-back>← Wszystkie linie</button><h3>Linia '+safe(line)+'</h3><span>'+safe(data.date||'dzisiaj')+'</span></div>'+
+   '<p class="small-note">Historia jest zapisywana od uruchomienia tej wersji Transportie. Godzina rozpoczęcia oznacza pierwsze wykrycie pojazdu przez GPS.</p>'+
+   (rows.length?'<div class="vehicle-history-list">'+rows.map(row=>'<article class="vehicle-history-card"><div class="vehicle-history-top"><strong>#'+safe(row.vehicleCode)+'</strong><span class="'+(row.active?'vehicle-history-live':'vehicle-history-ended')+'">'+(row.active?'W GPS':'Zakończono')+'</span></div><div class="vehicle-history-duty">'+safe(row.duty||('Linia '+line))+'</div><div class="vehicle-history-times"><span>Od <b>'+safe(row.startedAt||'—')+'</b></span><span>Do <b>'+(row.active?'nadal':safe(row.endedAt||'—'))+'</b></span></div></article>').join('')+'</div>':'<div class="empty">Brak zapisanych pojazdów na tej linii dzisiaj. Historia pojawi się, gdy GPS ZTM wykryje pojazdy.</div>');
+ }catch(error){box.innerHTML='<div class="empty">Nie udało się pobrać historii: '+safe(error.message)+'</div>';}
+}
+function filterLine(){selectedVehicleHistoryLine=null;renderVehicleLines();}
+window.addFavorite=addFavorite;window.toggleFavorite=toggleFavorite;window.filterLine=filterLine;window.renderVehicleLines=renderVehicleLines;window.renderActiveTable=renderActiveTable;window.saveLabelSettings=saveLabelSettings;
+document.addEventListener('click',function(event){const historyLine=event.target.closest('[data-vehicle-history-line]');if(historyLine){selectedVehicleHistoryLine=historyLine.getAttribute('data-vehicle-history-line');loadVehicleSessions(selectedVehicleHistoryLine);return;}if(event.target.closest('[data-vehicle-lines-back]')){selectedVehicleHistoryLine=null;renderVehicleLines();return;}const courseLink=event.target.closest('[data-course-vehicle]');if(courseLink){const code=courseLink.getAttribute('data-course-vehicle');const vehicle=vehicles.find(item=>String(item.vehicleCode||'')===String(code));if(vehicle&&map&&Number.isFinite(Number(vehicle.lat))&&Number.isFinite(Number(vehicle.lon))){closeStopDepartures();showSection('mapa',document.querySelector('nav button'));map.setView([Number(vehicle.lat),Number(vehicle.lon)],17);if(markers[String(code)])openVehicleDetails(vehicle);}else{courseLink.title='Ten pojazd nie raportuje teraz pozycji GPS.';}return;}const fleetLink=event.target.closest('[data-departure-vehicle]');if(fleetLink){const code=fleetLink.getAttribute('data-departure-vehicle');const vehicle=vehicles.find(item=>String(item.vehicleCode||'')===String(code));if(vehicle&&map&&Number.isFinite(Number(vehicle.lat))&&Number.isFinite(Number(vehicle.lon))){closeStopDepartures();showSection('mapa',document.querySelector('nav button'));map.setView([Number(vehicle.lat),Number(vehicle.lon)],17);const vehicleMarker=markers[String(code)];if(vehicleMarker)openVehicleDetails(vehicle);}else{fleetLink.title='Ten pojazd nie raportuje teraz pozycji GPS.';}return;}const button=event.target.closest('[data-favorite]');if(button)toggleFavorite(button.getAttribute('data-favorite'));const stopButton=event.target.closest('[data-stop-departures]');if(stopButton)showStopDepartures(stopButton.getAttribute('data-stop-departures'),stopButton.getAttribute('data-stop-name'));const stopChoice=event.target.closest('[data-stop-select]');if(stopChoice)showStopDepartures(stopChoice.getAttribute('data-stop-select'),stopChoice.getAttribute('data-stop-name'));const scheduleChoice=event.target.closest('[data-schedule-route]');if(scheduleChoice)selectScheduleLine(scheduleChoice.getAttribute('data-schedule-route'));const vehicleChoice=event.target.closest('[data-map-vehicle]');if(vehicleChoice){const id=vehicleChoice.getAttribute('data-map-vehicle'),v=vehicles.find(item=>String(item.vehicleCode||'')===id);if(v&&map&&Number.isFinite(Number(v.lat))&&Number.isFinite(Number(v.lon))){map.setView([Number(v.lat),Number(v.lon)],16);if(markers[id])openVehicleDetails(v);}const box=document.getElementById('mapVehicleSearchResults'),input=document.getElementById('mapVehicleSearch');if(box)box.style.display='none';if(input)input.value=v?(String(v.vehicleCode||'')+' · linia '+String(v.routeShortName||'')):id;}});
 function setGpsConnectionStatus(state){const badge=document.getElementById("gpsConnectionStatus");if(!badge)return;badge.classList.remove("is-connecting","is-connected","is-disconnected");badge.classList.add(state==="connected"?"is-connected":state==="disconnected"?"is-disconnected":"is-connecting");const label=badge.querySelector("span");if(label)label.textContent=state==="connected"?"GPS połączony":state==="disconnected"?"GPS rozłączony":"Łączenie GPS…";}
 async function updateVehicles(){
  if(vehiclesUpdateInFlight||document.hidden)return;
@@ -2183,7 +2257,7 @@ async function updateVehicles(){
   }
   if(map)Object.keys(markers).forEach(id=>{if(!active.has(id)){map.removeLayer(markers[id]);delete markers[id];}});
   if(document.getElementById('wyjechalo').classList.contains('active'))renderActiveTable();
-  if(document.getElementById('lineSearch')?.value.trim())filterLine();
+  if(document.getElementById('linia')?.classList.contains('active')){if(selectedVehicleHistoryLine!==null)loadVehicleSessions(selectedVehicleHistoryLine);else renderVehicleLines();}
   if(document.getElementById('mapVehicleSearch')?.value.trim())searchMapVehicles();
   if(document.getElementById('ulubione').classList.contains('active'))renderFavorites();
  }catch(error){
@@ -2200,6 +2274,70 @@ updateVehicles();if(map)loadStops();refreshAccount();setInterval(updateVehicles,
 </body>
 </html>
 """
+
+
+def _record_vehicle_sessions(vehicles):
+    """Record first/last GPS observations for each vehicle duty today."""
+    global _vehicle_sessions, _vehicle_active_sessions, _vehicle_sessions_day
+    now = datetime.now(ZoneInfo("Europe/Warsaw"))
+    today = now.strftime("%Y-%m-%d")
+    clock = now.strftime("%H:%M")
+    if _vehicle_sessions_day != today:
+        _vehicle_sessions = {}
+        _vehicle_active_sessions = {}
+        _vehicle_sessions_day = today
+    seen = set()
+    for vehicle in vehicles:
+        code = str(vehicle.get("vehicleCode") or "").strip()
+        line = str(vehicle.get("routeShortName") or "").strip()
+        if not code or not line:
+            continue
+        service = str(vehicle.get("vehicleService") or "").strip()
+        duty = service if service.startswith(line + "-") else (line + "-" + service[-2:] if service else "Linia " + line)
+        key = (code, line, service)
+        seen.add(key)
+        previous_key = _vehicle_active_sessions.get(code)
+        if previous_key and previous_key != key:
+            previous = _vehicle_sessions.get(previous_key)
+            if previous and previous.get("active"):
+                previous["active"] = False
+                previous["endedAt"] = previous.get("lastSeenAt") or clock
+        record = _vehicle_sessions.get(key)
+        if not record:
+            record = {"vehicleCode": code, "line": line, "duty": duty,
+                      "startedAt": clock, "lastSeenAt": clock, "endedAt": None, "active": True}
+            _vehicle_sessions[key] = record
+        else:
+            record["lastSeenAt"] = clock
+            record["active"] = True
+            record["endedAt"] = None
+        _vehicle_active_sessions[code] = key
+    for code, key in list(_vehicle_active_sessions.items()):
+        if key in seen:
+            continue
+        record = _vehicle_sessions.get(key)
+        if not record or not record.get("active"):
+            _vehicle_active_sessions.pop(code, None)
+            continue
+        try:
+            last_seen = datetime.strptime(today + " " + record["lastSeenAt"], "%Y-%m-%d %H:%M").replace(tzinfo=ZoneInfo("Europe/Warsaw"))
+            if (now - last_seen).total_seconds() >= 180:
+                record["active"] = False
+                record["endedAt"] = record.get("lastSeenAt")
+                _vehicle_active_sessions.pop(code, None)
+        except (KeyError, ValueError):
+            record["active"] = False
+            record["endedAt"] = record.get("lastSeenAt")
+            _vehicle_active_sessions.pop(code, None)
+
+
+@app.get("/api/vehicle-sessions")
+async def get_vehicle_sessions(line: str = ""):
+    """Return today's observed GPS sessions for one ZTM line."""
+    today = datetime.now(ZoneInfo("Europe/Warsaw")).strftime("%Y-%m-%d")
+    rows = [dict(row) for row in _vehicle_sessions.values() if str(row.get("line")) == str(line).strip()]
+    rows.sort(key=lambda row: (row.get("startedAt") or "", row.get("vehicleCode") or ""))
+    return {"date": today, "line": line, "sessions": rows, "source": "ZTM GPS v2"}
 
 
 @app.get("/api/fleet")
@@ -2336,6 +2474,7 @@ async def live():
             vehicle["fleetInfo"] = fleet
             vehicles.append(vehicle)
 
+        _record_vehicle_sessions(vehicles)
         return {
             "lastUpdate": data.get("lastUpdate"),
             "vehicles": vehicles,
