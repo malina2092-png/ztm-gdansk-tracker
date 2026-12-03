@@ -1590,6 +1590,49 @@ html body #mapVehicleSearchPanel{
   }
 }
 
+
+/* Widok „Pojazdy na linii” wzorowany na przesłanym układzie Crystalbus. */
+#linia .section-head{display:block;margin:0 0 14px;padding:12px 16px;background:#4b4b4b;color:#fff;text-align:center;border-radius:0}
+#linia .section-head h2{font-size:22px;font-weight:750;color:#fff;margin:0}
+#linia .section-head .hint{margin-top:7px;color:#e5e5e5;font-size:15px}
+#linia>.vehicle-lines-surface{padding:14px!important;border-radius:0!important;background:#eee!important;border:1px solid #888!important;box-shadow:none!important}
+#linia .vehicle-lines-surface>.toolbar{margin:0 0 10px}
+#linia .vehicle-lines-surface>.toolbar input{max-width:none;border:1px solid #888;border-radius:0;background:#fff;color:#111}
+#linia .vehicle-lines-surface>.small-note{display:none}
+#linia .vehicle-line-grid{grid-template-columns:repeat(6,minmax(0,1fr));gap:0;border-top:1px solid #666;border-left:1px solid #666;background:#eee}
+#linia .vehicle-line-choice{min-height:62px;padding:7px 2px;align-items:center;justify-content:center;gap:0;border:0;border-right:1px solid #666;border-bottom:1px solid #666;border-radius:0;background:#eee!important;color:#111!important;text-align:center}
+#linia .vehicle-line-choice b{font-size:20px;font-weight:450}
+#linia .vehicle-line-choice[data-line="J"],#linia .vehicle-line-choice[data-line="K"],#linia .vehicle-line-choice[data-line="R"],#linia .vehicle-line-choice[data-line="S"],#linia .vehicle-line-choice[data-line="X"],#linia .vehicle-line-choice[data-line="Z"]{color:#ed2525!important}
+#linia .vehicle-line-choice[data-line="M32"]{color:#c51a91!important}
+#linia .vehicle-line-choice[data-line="T8"],#linia .vehicle-line-choice[data-line="T9"]{color:#075ca7!important}
+#linia .vehicle-line-choice:active{background:#d7e4f2!important}
+#linia .vehicle-history-heading{display:grid;grid-template-columns:1fr auto;align-items:center;gap:8px;margin:0 0 10px;padding:0 0 8px;border-bottom:1px solid #777}
+#linia .vehicle-history-heading h3{grid-column:1/-1;grid-row:1;text-align:center;font-size:26px;font-weight:500;color:#111;margin:0}
+#linia .vehicle-history-heading>span{grid-column:2;grid-row:2;color:#333}
+#linia .vehicle-lines-back{grid-column:1;grid-row:2;justify-self:start;padding:7px 9px;border:1px solid #777;border-radius:0;background:#fff;color:#222;font-size:11px;font-weight:800}
+#linia .vehicle-history-table-wrap{width:100%;overflow-x:auto;border:1px solid #888;background:#fff}
+#linia .vehicle-history-table{width:100%;min-width:0;border-collapse:collapse;table-layout:fixed;text-align:center;font-variant-numeric:tabular-nums}
+#linia .vehicle-history-table th{padding:7px 3px;background:#fff;color:#111;border-bottom:1px solid #888;font-size:clamp(10px,2.7vw,15px);font-weight:850;letter-spacing:0}
+#linia .vehicle-history-table thead tr:first-child th{font-size:clamp(14px,3.8vw,20px);padding:8px 2px}
+#linia .vehicle-history-table td{padding:8px 2px;border-top:2px solid #3c7651;font-size:clamp(15px,4vw,22px);white-space:nowrap}
+#linia .vehicle-history-table td.history-fleet{background:#c6101d;color:#fff;width:24%}
+#linia .vehicle-history-table td.history-duty{background:#c6101d;color:#111;width:22%}
+#linia .vehicle-history-table td:not(.history-fleet):not(.history-duty){background:#c6101d;color:#fff}
+#linia .history-explanation{margin:9px 0 0;color:#333;font-size:11px}
+@media(max-width:850px){
+ main{overflow:hidden!important}
+ #linia.active{position:absolute!important;inset:0!important;width:100%!important;height:100%!important;max-height:100%!important;margin:0!important;padding:0 0 calc(92px + env(safe-area-inset-bottom))!important;overflow-y:auto!important;overflow-x:hidden!important;-webkit-overflow-scrolling:touch!important;overscroll-behavior-y:contain}
+ #linia .section-head{margin:0 0 12px;padding:15px 12px}
+ #linia>.vehicle-lines-surface{margin:0 12px 14px;padding:10px!important}
+ #linia .vehicle-line-grid{grid-template-columns:repeat(6,minmax(0,1fr))}
+ #linia .vehicle-line-choice{min-height:58px}
+ #linia .vehicle-history-heading h3{font-size:24px}
+ #linia .vehicle-history-table td{padding:8px 1px;font-size:clamp(14px,4.2vw,21px)}
+ #linia .vehicle-history-table th{font-size:clamp(9px,2.8vw,13px)}
+ #linia .vehicle-history-table thead tr:first-child th{font-size:clamp(13px,3.7vw,19px)}
+}
+@media(max-width:380px){#linia .vehicle-line-choice b{font-size:17px}#linia .vehicle-history-table td{font-size:13px}}
+
 </style>
 </head>
 <body class="menu-closed">
@@ -2245,7 +2288,7 @@ function renderVehicleLines(){
  const q=normalizeSearchText(input?.value||'');
  const rows=scheduleRoutes.filter(r=>!q||normalizeSearchText(String(r.routeShortName||'')).includes(q))
   .slice().sort((a,b)=>String(a.routeShortName||'').localeCompare(String(b.routeShortName||''),undefined,{numeric:true}));
- box.innerHTML=rows.length?'<div class="vehicle-line-grid">'+rows.map(r=>'<button type="button" class="vehicle-line-choice" data-vehicle-history-line="'+safe(r.routeShortName)+'"><b>'+safe(r.routeShortName)+'</b><small>'+safe(r.routeLongName||'Linia ZTM Gdańsk')+'</small></button>').join('')+'</div>':'<div class="empty">Nie znaleziono linii.</div>';
+ box.innerHTML=rows.length?'<div class="vehicle-line-grid">'+rows.map(r=>'<button type="button" class="vehicle-line-choice" data-line="'+safe(r.routeShortName)+'" data-vehicle-history-line="'+safe(r.routeShortName)+'"><b>'+safe(r.routeShortName)+'</b></button>').join('')+'</div>':'<div class="empty">Nie znaleziono linii.</div>';
 }
 async function loadVehicleSessions(line){
  const box=document.getElementById('lineResults');if(!box)return;
@@ -2255,9 +2298,9 @@ async function loadVehicleSessions(line){
   const data=await response.json();if(!response.ok)throw new Error(data.error||'Błąd historii pojazdów');
   if(selectedVehicleHistoryLine!==line)return;
   const rows=Array.isArray(data.sessions)?data.sessions:[];
-  box.innerHTML='<div class="vehicle-history-heading"><button type="button" class="secondary" data-vehicle-lines-back>← Wszystkie linie</button><h3>Linia '+safe(line)+'</h3><span>'+safe(data.date||'dzisiaj')+'</span></div>'+
-   '<p class="small-note">Historia jest zapisywana od uruchomienia tej wersji Transportie. Godzina rozpoczęcia oznacza pierwsze wykrycie pojazdu przez GPS.</p>'+
-   (rows.length?'<div class="vehicle-history-list">'+rows.map(row=>'<article class="vehicle-history-card"><div class="vehicle-history-top"><strong>#'+safe(row.vehicleCode)+'</strong><span class="'+(row.active?'vehicle-history-live':'vehicle-history-ended')+'">'+(row.active?'W GPS':'Zakończono')+'</span></div><div class="vehicle-history-duty">'+safe(row.duty||('Linia '+line))+'</div><div class="vehicle-history-times"><span>Od <b>'+safe(row.startedAt||'—')+'</b></span><span>Do <b>'+(row.active?'nadal':safe(row.endedAt||'—'))+'</b></span></div></article>').join('')+'</div>':'<div class="empty">Brak zapisanych pojazdów na tej linii dzisiaj. Historia pojawi się, gdy GPS ZTM wykryje pojazdy.</div>');
+  box.innerHTML='<div class="vehicle-history-heading"><button type="button" class="vehicle-lines-back" data-vehicle-lines-back>← WSZYSTKIE LINIE</button><h3>Linia '+safe(line)+'</h3><span>'+safe(data.date||'dzisiaj')+'</span></div>'+
+   '<div class="vehicle-history-table-wrap">'+(rows.length?'<table class="vehicle-history-table"><thead><tr><th colspan="2">POJAZD</th><th colspan="2">GODZINY</th></tr><tr><th>NUMER POJAZDU</th><th>BRYGADA</th><th>OD</th><th>DO</th></tr></thead><tbody>'+rows.map(row=>'<tr><td class="history-fleet">'+safe(row.vehicleCode)+'</td><td class="history-duty">'+safe(row.duty||('Linia '+line))+'</td><td>'+safe(row.startedAt||'—')+'</td><td>'+(row.active?'nadal':safe(row.endedAt||'—'))+'</td></tr>').join('')+'</tbody></table>':'<div class="empty">Brak zapisanych pojazdów na tej linii dzisiaj. Historia pojawi się, gdy GPS ZTM wykryje pojazdy.</div>')+'</div>'+
+   '<p class="small-note history-explanation">Godzina „OD” oznacza pierwsze wykrycie pojazdu przez GPS Transportie, a „DO” ostatnie wykrycie.</p>';
  }catch(error){box.innerHTML='<div class="empty">Nie udało się pobrać historii: '+safe(error.message)+'</div>';}
 }
 function filterLine(){selectedVehicleHistoryLine=null;renderVehicleLines();}
