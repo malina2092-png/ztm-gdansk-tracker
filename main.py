@@ -1547,6 +1547,49 @@ html body #mapVehicleSearchPanel{
 :root[data-theme="christmas"] .vehicle-line-choice,:root[data-theme="christmas"] .vehicle-history-card{background:#174a30!important;color:#effff1!important;border-color:#326b48!important}
 :root[data-theme="christmas"] .vehicle-history-times b{color:#effff1!important}
 @media(max-width:520px){.vehicle-line-grid{grid-template-columns:repeat(3,minmax(0,1fr));gap:7px}.vehicle-line-choice{min-height:56px;padding:8px}.vehicle-line-choice b{font-size:18px}}
+
+/* Stabilne przewijanie listy pojazdów na linii — również na iOS/Safari. */
+#linia.active{
+  display:block!important;
+  height:100dvh;max-height:100dvh;
+  overflow-y:auto!important;overflow-x:hidden!important;
+  overscroll-behavior-y:contain;
+  -webkit-overflow-scrolling:touch;
+  padding-bottom:calc(132px + env(safe-area-inset-bottom))!important;
+  scrollbar-gutter:stable;
+}
+#linia .vehicle-lines-surface{min-height:0;overflow:visible}
+#linia #lineResults{min-height:0;overflow:visible}
+#linia .vehicle-history-list{padding-bottom:18px}
+#linia .vehicle-line-grid{padding-bottom:18px}
+@media(max-width:850px){
+  #linia.active{
+    margin-left:0!important;
+    padding:calc(76px + env(safe-area-inset-top)) 14px calc(132px + env(safe-area-inset-bottom))!important;
+  }
+  #linia .vehicle-lines-surface{padding:14px!important}
+  :root[data-theme="christmas"] #bottomNav{
+    height:calc(82px + env(safe-area-inset-bottom))!important;
+    min-height:calc(82px + env(safe-area-inset-bottom))!important;
+    padding:7px 5px calc(5px + env(safe-area-inset-bottom))!important;
+  }
+  :root[data-theme="christmas"] #bottomNav .nav-icon{
+    width:30px!important;height:30px!important;
+  }
+  :root[data-theme="christmas"] #bottomNav button{gap:3px!important}
+  :root[data-theme="christmas"] body.mobile-menu-open nav{
+    top:calc(58px + env(safe-area-inset-top))!important;
+    bottom:calc(90px + env(safe-area-inset-bottom))!important;
+    max-height:calc(100dvh - 160px - env(safe-area-inset-top) - env(safe-area-inset-bottom))!important;
+    overflow-y:auto!important;overflow-x:hidden!important;
+    overscroll-behavior:contain;
+    -webkit-overflow-scrolling:touch;
+  }
+  :root[data-theme="christmas"] #holidayDecor .holiday-tree{
+    bottom:calc(88px + env(safe-area-inset-bottom))!important;
+  }
+}
+
 </style>
 </head>
 <body class="menu-closed">
