@@ -2293,6 +2293,7 @@ def _record_vehicle_sessions(vehicles):
         if not code or not line:
             continue
         service = str(vehicle.get("vehicleService") or "").strip()
+        duty = service if service.startswith(line + "-") else (line + "-" + service[-2:] if service else "Linia " + line)
         key = (code, line, service)
         seen.add(key)
         previous_key = _vehicle_active_sessions.get(code)
@@ -2303,7 +2304,7 @@ def _record_vehicle_sessions(vehicles):
                 previous["endedAt"] = previous.get("lastSeenAt") or clock
         record = _vehicle_sessions.get(key)
         if not record:
-            record = {"vehicleCode": code, "line": line, "duty": service or ("Linia " + line),
+            record = {"vehicleCode": code, "line": line, "duty": duty,
                       "startedAt": clock, "lastSeenAt": clock, "endedAt": None, "active": True}
             _vehicle_sessions[key] = record
         else:
