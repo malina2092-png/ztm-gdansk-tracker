@@ -1889,6 +1889,26 @@ html,body{background:#242627!important}
  #odjazdy .stop-board-info{font-size:14px}
  #odjazdy .stop-board-info b{font-size:15px}
 }
+
+/* Panel odjazdów: przewijanie całej zakładki i czytelne numery słupków 01/02. */
+html,body{overscroll-behavior-y:auto}
+#odjazdy.active{
+ display:block!important;position:relative!important;
+ height:auto!important;min-height:100dvh!important;max-height:none!important;
+ overflow-y:visible!important;overflow-x:hidden!important;
+ padding:18px 14px calc(110px + env(safe-area-inset-bottom,0px))!important;
+ box-sizing:border-box!important;touch-action:pan-y!important;
+}
+#odjazdy .stop-departure-card{height:auto!important;max-height:none!important;min-height:0!important;overflow:visible!important}
+#odjazdy #stopSearchResults{max-height:42dvh!important;overflow-y:auto!important;overflow-x:hidden!important;-webkit-overflow-scrolling:touch!important;touch-action:pan-y!important}
+#odjazdy .stop-search-option{display:flex!important;align-items:center!important;justify-content:space-between!important;gap:12px!important;text-align:left!important}
+#odjazdy .stop-platform-badge{flex:0 0 auto!important;display:inline-flex!important;align-items:center!important;justify-content:center!important;min-width:34px!important;padding:4px 8px!important;border-radius:7px!important;background:var(--blue-soft,#e8eef8)!important;color:var(--ink)!important;font-size:13px!important;font-weight:800!important}
+#odjazdy .selected-stop-departures{overflow:visible!important;max-height:none!important}
+#odjazdy .stop-board-list{overflow:visible!important;max-height:none!important;touch-action:pan-y!important}
+@media(max-width:850px){
+ #odjazdy.active{padding:14px 10px calc(125px + env(safe-area-inset-bottom,0px))!important}
+ #odjazdy .stop-departure-card{padding:12px!important}
+}
 </style>
 </head>
 <body class="menu-closed">
@@ -2255,7 +2275,7 @@ document.addEventListener('click',e=>{
  const role=e.target.closest('[data-save-role]');if(role)saveUserRole(role.getAttribute('data-save-role'));
  const deleteButton=e.target.closest('[data-delete-user]');if(deleteButton)deleteAdminUser(deleteButton.getAttribute('data-delete-user'),deleteButton.getAttribute('data-delete-username')||'to konto',deleteButton);
  const changeStop=e.target.closest('[data-stop-change]');if(changeStop){const search=document.getElementById('stopSearch');if(search){search.focus();search.select();searchStops();}return;}
- const stop=e.target.closest('[data-stop-select]');if(stop){if(document.getElementById('odjazdy')?.classList.contains('active'))selectStopForBoard(stop.getAttribute('data-stop-select'),stop.getAttribute('data-stop-name'));else showStopDepartures(stop.getAttribute('data-stop-select'),stop.getAttribute('data-stop-name'));}
+ const stop=e.target.closest('[data-stop-select]');if(stop){if(document.getElementById('odjazdy')?.classList.contains('active'))selectStopForBoard(stop.getAttribute('data-stop-select'),stop.getAttribute('data-stop-name'),stop.getAttribute('data-stop-platform'));else showStopDepartures(stop.getAttribute('data-stop-select'),stop.getAttribute('data-stop-name'));}
  const route=e.target.closest('[data-schedule-route]');if(route)selectScheduleLine(route.getAttribute('data-schedule-route'));
  const fleet=e.target.closest('[data-departure-vehicle]');if(fleet){const code=fleet.getAttribute('data-departure-vehicle');const vehicle=vehicles.find(v=>String(v.vehicleCode)===String(code));if(vehicle)openVehicleDetails(vehicle);}
 });
@@ -2480,19 +2500,20 @@ function searchStops(){
  const box=document.getElementById('stopSearchResults');
  if(!input||!box)return;
  const q=(input.value||'').trim().toLowerCase();
- const matches=(Array.isArray(allStops)?allStops:[]).filter(stop=>{const fields=[stop.stopName,stop.stopDesc,stop.stop_name,stop.subName,stop.sub_name,stop.stopCode,stop.stop_code,stop.stopId,stop.stop_id];return !q||normalizeSearchText(fields.join(' ')).includes(normalizeSearchText(q));}).slice(0,60);
- box.innerHTML=matches.length?matches.map(stop=>'<button type="button" data-stop-select="'+safe(stop.stopId)+'" data-stop-name="'+safe(stop.stopName||stop.stopDesc||'Przystanek')+'">'+safe(stop.stopName||stop.stopDesc||'Przystanek')+'</button>').join(''):'<div class="empty">Nie znaleziono przystanków.</div>';
+ const matches=(Array.isArray(allStops)?allStops:[]).filter(stop=>{const fields=[stop.stopName,stop.stopDesc,stop.stop_name,stop.subName,stop.sub_name,stop.stopCode,stop.stop_code,stop.stopId,stop.stop_id];return !q||normalizeSearchText(fields.join(' ')).includes(normalizeSearchText(q));}).slice(0,100);
+ box.innerHTML=matches.length?matches.map(stop=>{const name=stop.stopName||stop.stopDesc||'Przystanek';const platform=String(stop.subName||stop.sub_name||stop.platform||stop.platformCode||stop.stopCode||stop.stop_code||'').trim();return '<button type="button" class="stop-search-option" data-stop-select="'+safe(stop.stopId||stop.stop_id||stop.id)+'" data-stop-name="'+safe(name)+'" data-stop-platform="'+safe(platform)+'"><span>'+safe(name)+'</span>'+(platform?'<b class="stop-platform-badge">'+safe(platform)+'</b>':'')+'</button>';}).join(''):'<div class="empty">Nie znaleziono przystanków.</div>';
 }
 window.searchStops=searchStops;
-async function selectStopForBoard(id,name){
+async function selectStopForBoard(id,name,platform){
  const box=document.getElementById('selectedStopDepartures');
  const results=document.getElementById('stopSearchResults');
  const input=document.getElementById('stopSearch');
  if(!box)return;
  const stopName=name||'Przystanek';
- if(input)input.value=stopName;
+ const platformLabel=String(platform||'').trim();
+ if(input)input.value=stopName+(platformLabel?' '+platformLabel:'');
  if(results)results.innerHTML='<button type="button" class="stop-board-change" data-stop-change>Zmień przystanek</button>';
- box.innerHTML='<div class="stop-board-heading"><div><small>AKTUALNE ODJAZDY ZTM</small><h3>'+safe(stopName)+'</h3></div><span class="stop-board-live"><i></i> Na żywo</span></div><div class="empty">Pobieranie odjazdów…</div>';
+ box.innerHTML='<div class="stop-board-heading"><div><small>AKTUALNE ODJAZDY ZTM</small><h3>'+safe(stopName)+(platformLabel?' · '+safe(platformLabel):'')+'</h3></div><span class="stop-board-live"><i></i> Na żywo</span></div><div class="empty">Pobieranie odjazdów…</div>';
  try{
   const response=await fetch('/api/departures/'+encodeURIComponent(id),{cache:'no-store'});
   const data=await response.json();
