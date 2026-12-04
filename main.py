@@ -2565,10 +2565,16 @@ async def get_vehicle_sessions(line: str = ""):
             row["scheduledStartFromZtm"] = False
 
     def sort_key(row):
+        # Sort by brigade number first (e.g. 12-01, 12-02 ... 12-08),
+        # not by GPS login/start time or fleet number.
+        import re
+        duty = str(row.get("duty") or row.get("vehicleService") or "")
+        brigade_parts = re.findall(r"\d+", duty)
+        brigade = int(brigade_parts[-1]) if len(brigade_parts) >= 2 else 99999
         start = minutes(row.get("startedAt"))
-        digits = __import__("re").sub(r"\D", "", str(row.get("vehicleCode") or ""))
-        return (start if start is not None else 99999, int(digits or 0),
-                str(row.get("vehicleCode") or ""))
+        digits = re.sub(r"\D", "", str(row.get("vehicleCode") or ""))
+        return (brigade, start if start is not None else 99999,
+                int(digits or 0), str(row.get("vehicleCode") or ""))
 
     rows.sort(key=sort_key)
     return {"date": today, "line": line, "sessions": rows, "source": "ZTM stopTimes + GPS"}
