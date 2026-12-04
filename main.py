@@ -1,5 +1,6 @@
 from fastapi import FastAPI, Header
-from fastapi.responses import HTMLResponse, JSONResponse
+from fastapi.responses import HTMLResponse, JSONResponse, Response
+from PIL import Image, ImageDraw
 import httpx
 import io
 import csv
@@ -114,6 +115,82 @@ def _store_stop_times_cache(cache_key, records):
     }
 
 
+
+TRANSPORTIE_ICON_SVG = """<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512">
+<rect width="512" height="512" rx="112" fill="#063d28"/>
+<g fill="none" stroke="#fff" stroke-width="12" stroke-linecap="round" stroke-linejoin="round">
+<path d="M75 194 283 130q18-6 39-5l91 5q22 1 26 23l8 40 0 156-185 27-187-31z"/>
+<path d="m75 194 187-49q17-5 35-5l106 5q18 1 21 19l5 31-160 3-194 48z"/>
+<path d="m264 145 0 225M424 165l1 178M279 147l-1 214"/>
+<path d="M90 204v125l49 9V191M151 187v153l34 6V178M205 173v176M225 167v188"/>
+<path d="M284 153h129q14 1 15 16l2 67-146 2z"/>
+<path d="M284 254h146v83l-146 20z"/>
+<path d="M282 372 450 349l-7 27-161 26z"/>
+<path d="m74 326 185 34v38L74 366z"/>
+<path d="m74 366 185 32M284 391l158-24"/>
+<path d="M284 402v-28M439 375v-25"/>
+<path d="M103 182l-1-24q0-13 13-17l15-4M399 128l1-17q0-9 10-9l23 1q12 1 14 13l4 25"/>
+<path d="M432 134q24 2 25 23v27M399 128l-1-18"/>
+<path d="M78 192 59 203v24M455 192l16 8v22"/>
+<path d="M108 399v-20M225 421v-23M306 430v-24M417 411v-39"/>
+</g>
+<g fill="#063d28" stroke="#fff" stroke-width="10">
+<circle cx="145" cy="388" r="25"/><circle cx="365" cy="391" r="25"/>
+</g>
+<g fill="#fff">
+<path d="M302 366q7-11 20-12h92l-4 14-108 15z"/>
+<circle cx="302" cy="368" r="5"/><circle cx="323" cy="365" r="5"/><circle cx="344" cy="362" r="5"/>
+<circle cx="414" cy="358" r="5"/><circle cx="432" cy="355" r="5"/>
+</g>
+</svg>""";
+
+@app.get("/icon.svg")
+def transportie_icon_svg():
+    return Response(content=TRANSPORTIE_ICON_SVG, media_type="image/svg+xml", headers={"Cache-Control":"public, max-age=86400"})
+
+@app.get("/manifest.webmanifest")
+def transportie_manifest():
+    return JSONResponse({
+        "name":"Transportie",
+        "short_name":"Transportie",
+        "start_url":"/",
+        "scope":"/",
+        "display":"standalone",
+        "background_color":"#063d28",
+        "theme_color":"#063d28",
+        "icons":[{"src":"/icon.svg","sizes":"any","type":"image/svg+xml","purpose":"any maskable"}]
+    }, headers={"Cache-Control":"public, max-age=86400"})
+
+@app.get("/apple-touch-icon.png")
+def transportie_apple_icon():
+    image = Image.new("RGB", (180, 180), "#063d28")
+    draw = ImageDraw.Draw(image)
+    # Clean white outline of a city bus, optimized for the iOS home-screen tile.
+    w = 4
+    draw.rounded_rectangle((2,2,177,177), radius=37, fill="#063d28")
+    draw.line([(19,78),(90,53),(142,54),(155,62),(158,121),(111,135),(20,119),(19,78)], fill="white", width=w, joint="curve")
+    draw.line([(20,78),(91,58),(141,59),(150,66),(151,86),(20,106)], fill="white", width=w, joint="curve")
+    draw.line([(105,59),(105,130)], fill="white", width=w)
+    draw.line([(151,67),(152,116)], fill="white", width=w)
+    draw.line([(31,76),(31,119),(47,122),(47,72)], fill="white", width=w)
+    draw.line([(58,69),(58,124),(73,127),(73,65)], fill="white", width=w)
+    draw.line([(83,63),(83,129)], fill="white", width=w)
+    draw.line([(110,64),(143,65),(146,86),(110,87)], fill="white", width=w)
+    draw.line([(110,93),(152,92),(152,116),(110,125)], fill="white", width=w)
+    draw.line([(20,120),(105,137),(155,124)], fill="white", width=w)
+    draw.line([(22,109),(105,126),(151,116)], fill="white", width=w)
+    draw.line([(19,78),(14,83),(14,93)], fill="white", width=w)
+    draw.line([(156,72),(164,76),(165,88)], fill="white", width=w)
+    draw.ellipse((41,117,60,136), outline="white", width=w)
+    draw.ellipse((119,122,138,141), outline="white", width=w)
+    draw.line([(27,70),(25,57),(36,52),(52,48)], fill="white", width=w)
+    draw.line([(132,54),(132,46),(145,46),(151,55)], fill="white", width=w)
+    draw.line([(151,55),(161,58),(163,70)], fill="white", width=w)
+    out = io.BytesIO()
+    image.save(out, format="PNG", optimize=True)
+    return Response(content=out.getvalue(), media_type="image/png", headers={"Cache-Control":"public, max-age=31536000, immutable"})
+
+
 @app.get("/", response_class=HTMLResponse)
 def home():
     return """
@@ -122,7 +199,10 @@ def home():
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
-<meta name="theme-color" content="#242627">
+<meta name="theme-color" content="#063d28">
+<link rel="manifest" href="/manifest.webmanifest">
+<link rel="icon" type="image/svg+xml" href="/icon.svg">
+<link rel="apple-touch-icon" href="/apple-touch-icon.png">
 <title>Transportie</title>
 <link rel="stylesheet" href="https://unpkg.com/leaflet/dist/leaflet.css">
 <style>
