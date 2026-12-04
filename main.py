@@ -2426,7 +2426,9 @@ def _record_vehicle_sessions(vehicles):
         record = _vehicle_sessions.get(key)
         if not record:
             record = {"vehicleCode": code, "line": line, "duty": duty,
-                      "startedAt": scheduled_start or clock,
+                      "routeId": str(vehicle.get("routeId") or ""),
+                      "vehicleService": service,
+                      "startedAt": scheduled_start,
                       "scheduledStartFromZtm": bool(scheduled_start),
                       "lastSeenAt": clock, "endedAt": None, "active": True}
             _vehicle_sessions[key] = record
@@ -2464,11 +2466,88 @@ def _record_vehicle_sessions(vehicles):
 
 @app.get("/api/vehicle-sessions")
 async def get_vehicle_sessions(line: str = ""):
-    """Return today's observed GPS sessions for one ZTM line."""
+    """Return vehicle sessions with the official first departure of each ZTM duty."""
     today = datetime.now(ZoneInfo("Europe/Warsaw")).strftime("%Y-%m-%d")
-    rows = [dict(row) for row in _vehicle_sessions.values() if str(row.get("line")) == str(line).strip()]
-    rows.sort(key=lambda row: (row.get("startedAt") or "", row.get("vehicleCode") or ""))
-    return {"date": today, "line": line, "sessions": rows, "source": "ZTM GPS v2"}
+    rows = [dict(row) for row in _vehicle_sessions.values()
+            if str(row.get("line")) == str(line).strip()]
+    route_ids = sorted({str(row.get("routeId") or "") for row in rows if row.get("routeId")})
+    schedules = {}
+    try:
+        async with httpx.AsyncClient(timeout=25, follow_redirects=True) as client:
+            for route_id in route_ids:
+                key = today + ":" + route_id
+                cached = _stop_times_cache.get(key)
+                if not cached or time.time() - cached.get("loaded_at", 0) > 1800:
+                    response = await client.get("https://ckan2.multimediagdansk.pl/stopTimes",
+                                                params={"date": today, "routeId": route_id})
+                    response.raise_for_status()
+                    raw = response.json()
+                    records = raw if isinstance(raw, list) else []
+                    if isinstance(raw, dict):
+                        records = (raw.get("stopTimes") or raw.get("stop_times") or
+                                   raw.get("results") or raw.get("data") or [])
+                        if isinstance(records, dict):
+                            records = (records.get("stopTimes") or records.get("stop_times") or
+                                       records.get("results") or [])
+                        if not records:
+                            for value in raw.values():
+                                if isinstance(value, dict):
+                                    records = (value.get("stopTimes") or value.get("stop_times") or
+                                               value.get("results") or [])
+                                    if records:
+                                        break
+                    _store_stop_times_cache(key, records)
+                    cached = _stop_times_cache.get(key)
+                schedules[route_id] = cached.get("records", []) if cached else []
+    except Exception as error:
+        print("[VEHICLE-SESSIONS] timetable lookup failed: " + str(error)[:160])
+
+    def minutes(value):
+        if value is None:
+            return None
+        match = __import__("re").search(r"(\d{1,2}):(\d{2})(?::\d{2})?", str(value).strip())
+        if not match:
+            return None
+        hour, minute = int(match.group(1)), int(match.group(2))
+        return hour * 60 + minute if hour <= 47 and minute <= 59 else None
+
+    for row in rows:
+        service = str(row.get("vehicleService") or "").strip()
+        route_id = str(row.get("routeId") or "")
+        starts = []
+        for item in schedules.get(route_id, []):
+            if not isinstance(item, dict):
+                continue
+            item_service = str(item.get("busServiceName") or item.get("bus_service_name") or
+                               item.get("vehicleService") or item.get("vehicle_service") or "").strip()
+            if item_service != service:
+                continue
+            try:
+                sequence = int(float(item.get("stopSequence", item.get("stop_sequence", 0)) or 0))
+            except (TypeError, ValueError):
+                sequence = 0
+            value = (item.get("departureTime") or item.get("departure_time") or
+                     item.get("arrivalTime") or item.get("arrival_time"))
+            parsed = minutes(value)
+            if parsed is not None:
+                starts.append((sequence, parsed))
+        if starts:
+            first_sequence = min(item[0] for item in starts)
+            first_time = min(item[1] for item in starts if item[0] == first_sequence)
+            row["startedAt"] = "{:02d}:{:02d}".format(first_time // 60, first_time % 60)
+            row["scheduledStartFromZtm"] = True
+        else:
+            row["startedAt"] = "—"
+            row["scheduledStartFromZtm"] = False
+
+    def sort_key(row):
+        start = minutes(row.get("startedAt"))
+        digits = __import__("re").sub(r"\D", "", str(row.get("vehicleCode") or ""))
+        return (start if start is not None else 99999, int(digits or 0),
+                str(row.get("vehicleCode") or ""))
+
+    rows.sort(key=sort_key)
+    return {"date": today, "line": line, "sessions": rows, "source": "ZTM stopTimes + GPS"}
 
 
 @app.get("/api/fleet")
