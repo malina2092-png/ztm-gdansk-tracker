@@ -1690,6 +1690,38 @@ html body #mapVehicleSearchPanel{
   body.mobile-menu-open nav .nav-instagram{padding:8px 8px!important;margin-top:5px!important;font-size:11px!important}
 }
 
+
+#mapTopBar{
+ position:fixed!important;z-index:4305!important;
+ top:env(safe-area-inset-top,0px)!important;left:0!important;right:0!important;
+ width:100%!important;height:56px!important;min-height:56px!important;
+ display:flex!important;align-items:center!important;justify-content:flex-start!important;
+ padding:0 18px 0 62px!important;margin:0!important;transform:none!important;
+ background:#242627!important;background-image:none!important;
+ border:0!important;border-bottom:1px solid #383a3b!important;border-radius:0!important;
+ box-shadow:0 2px 8px #0003!important;visibility:visible!important;opacity:1!important;
+ pointer-events:none!important;
+}
+#mapTopBar .map-brand-logo{
+ position:absolute!important;left:16px!important;top:50%!important;transform:translateY(-50%)!important;
+ display:grid!important;place-items:center!important;width:34px!important;height:34px!important;
+ font-size:25px!important;line-height:1!important;visibility:visible!important;opacity:1!important;
+}
+#mapTopBar strong{
+ position:static!important;left:auto!important;top:auto!important;transform:none!important;
+ display:block!important;margin:0!important;padding:0!important;
+ color:#f4f6f5!important;font-size:19px!important;line-height:1!important;
+ font-weight:800!important;letter-spacing:.2px!important;white-space:nowrap!important;
+}
+:root[data-theme="light"] #mapTopBar{background:#242627!important;border-bottom-color:#383a3b!important}
+:root[data-theme="christmas"] #mapTopBar{background:#123d2b!important;background-image:none!important;border-bottom-color:#285d40!important}
+:root[data-theme="christmas"] #mapTopBar strong{color:#effff2!important}
+@media(max-width:850px){
+ #mapTopBar{top:env(safe-area-inset-top,0px)!important;height:56px!important;min-height:56px!important;padding-left:60px!important}
+ #mapTopBar .map-brand-logo{left:14px!important;width:32px!important;height:32px!important;font-size:24px!important}
+ #mapTopBar strong{font-size:19px!important}
+}
+
 </style>
 </head>
 <body class="menu-closed">
@@ -4006,36 +4038,3 @@ async def get_departures(stop_id: str):
         return {"lastUpdate": last_update, "departures": normalized[:30], "count": len(normalized)}
     except Exception as error:
         return JSONResponse(status_code=502, content={"departures": [], "error": str(error)[:240]})
-
-
-/* Przywrócony górny pasek Transportie — widoczny na telefonie i komputerze. */
-#mapTopBar{
- position:fixed!important;z-index:4305!important;
- top:env(safe-area-inset-top,0px)!important;left:0!important;right:0!important;
- width:100%!important;height:56px!important;min-height:56px!important;
- display:flex!important;align-items:center!important;justify-content:flex-start!important;
- padding:0 18px 0 62px!important;margin:0!important;transform:none!important;
- background:#242627!important;background-image:none!important;
- border:0!important;border-bottom:1px solid #383a3b!important;border-radius:0!important;
- box-shadow:0 2px 8px #0003!important;visibility:visible!important;opacity:1!important;
- pointer-events:none!important;
-}
-#mapTopBar .map-brand-logo{
- position:absolute!important;left:16px!important;top:50%!important;transform:translateY(-50%)!important;
- display:grid!important;place-items:center!important;width:34px!important;height:34px!important;
- font-size:25px!important;line-height:1!important;visibility:visible!important;opacity:1!important;
-}
-#mapTopBar strong{
- position:static!important;left:auto!important;top:auto!important;transform:none!important;
- display:block!important;margin:0!important;padding:0!important;
- color:#f4f6f5!important;font-size:19px!important;line-height:1!important;
- font-weight:800!important;letter-spacing:.2px!important;white-space:nowrap!important;
-}
-:root[data-theme="light"] #mapTopBar{background:#242627!important;border-bottom-color:#383a3b!important}
-:root[data-theme="christmas"] #mapTopBar{background:#123d2b!important;background-image:none!important;border-bottom-color:#285d40!important}
-:root[data-theme="christmas"] #mapTopBar strong{color:#effff2!important}
-@media(max-width:850px){
- #mapTopBar{top:env(safe-area-inset-top,0px)!important;height:56px!important;min-height:56px!important;padding-left:60px!important}
- #mapTopBar .map-brand-logo{left:14px!important;width:32px!important;height:32px!important;font-size:24px!important}
- #mapTopBar strong{font-size:19px!important}
-}
