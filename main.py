@@ -4187,76 +4187,89 @@ async def get_line_schedule(route_id: str):
 @app.get("/api/departures/{stop_id}")
 async def get_departures(stop_id: str):
     """Return normalized live departures for one physical ZTM stop pole."""
-    try:
-        async with httpx.AsyncClient(timeout=httpx.Timeout(25.0, connect=10.0), follow_redirects=True) as client:
-            response = await client.get(
-                DEPARTURES_URL,
-                params={"stopId": stop_id},
-                headers={"Accept": "application/json", "User-Agent": "Transportie-ZTM/1.0"},
-            )
-            response.raise_for_status()
-            data = response.json()
+    if not stop_id or not stop_id.strip():
+        return JSONResponse(status_code=400, content={"departures": [], "error": "Brak identyfikatora słupka przystankowego."})
 
-        # The CKAN2 feed has appeared both as {departures:[...]} and as
-        # date-keyed / nested JSON. Find the actual departure rows instead
-        # of silently returning an empty board for an unfamiliar wrapper.
-        rows = []
-        queue = [data]
-        last_update = None
-        while queue:
-            node = queue.pop(0)
-            if isinstance(node, list):
-                if node and all(isinstance(x, dict) for x in node) and any(
-                    key in x for x in node for key in ("routeId", "routeShortName", "estimatedTime", "theoreticalTime", "vehicleCode")
-                ):
-                    rows.extend(node)
-                else:
-                    queue.extend(x for x in node if isinstance(x, (dict, list)))
-            elif isinstance(node, dict):
-                last_update = last_update or node.get("lastUpdate") or node.get("last_update")
-                found = False
-                for key in ("departures", "departure", "results", "data", "items"):
-                    value = node.get(key)
-                    if isinstance(value, list):
-                        queue.append(value)
-                        found = True
-                    elif isinstance(value, dict):
-                        queue.append(value)
-                        found = True
-                if not found:
-                    queue.extend(value for value in node.values() if isinstance(value, (dict, list)))
+    errors = []
+    async with httpx.AsyncClient(timeout=httpx.Timeout(25.0, connect=10.0), follow_redirects=True) as client:
+        # Prefer the current ZTM feed; fall back to the legacy delays feed.
+        for endpoint in (DEPARTURES_URL, "https://ckan2.multimediagdansk.pl/delays"):
+            try:
+                response = await client.get(
+                    endpoint,
+                    params={"stopId": stop_id.strip()},
+                    headers={"Accept": "application/json", "User-Agent": "Transportie-ZTM/1.0"},
+                )
+                response.raise_for_status()
+                data = response.json()
+                rows = []
+                queue = [data]
+                last_update = None
+                while queue:
+                    node = queue.pop(0)
+                    if isinstance(node, list):
+                        if node and all(isinstance(item, dict) for item in node) and any(
+                            any(key in item for key in (
+                                "routeId", "routeShortName", "route_short_name",
+                                "estimatedTime", "estimated_time", "theoreticalTime",
+                                "theoretical_time", "vehicleCode", "vehicle_code"
+                            )) for item in node
+                        ):
+                            rows.extend(node)
+                        else:
+                            queue.extend(item for item in node if isinstance(item, (dict, list)))
+                    elif isinstance(node, dict):
+                        last_update = last_update or node.get("lastUpdate") or node.get("last_update")
+                        found = False
+                        for key in ("departures", "departure", "delay", "delays", "results", "data", "items"):
+                            value = node.get(key)
+                            if isinstance(value, (list, dict)):
+                                queue.append(value)
+                                found = True
+                        if not found:
+                            queue.extend(value for value in node.values() if isinstance(value, (dict, list)))
 
-        normalized = []
-        seen = set()
-        for row in rows:
-            route = row.get("routeShortName") or row.get("route_short_name") or row.get("route") or row.get("routeId") or row.get("route_id") or ""
-            direction = row.get("headsign") or row.get("direction") or row.get("destination") or row.get("tripHeadsign") or ""
-            vehicle = (row.get("vehicleCode") or row.get("vehicle_code") or row.get("vehicleId") or
-                       row.get("vehicle_id") or row.get("vehicleNumber") or row.get("vehicle_number") or
-                       row.get("fleetNumber") or row.get("vehicleNumber"))
-            estimated = (row.get("estimatedTime") or row.get("estimated_time") or
-                         row.get("estimatedDepartureTime") or row.get("estimated_departure_time") or
-                         row.get("expectedTime") or row.get("plannedDepartureTime") or
-                         row.get("planned_departure_time") or row.get("arrivalTime") or
-                         row.get("arrival_time") or row.get("departureTime") or
-                         row.get("departure_time") or row.get("time"))
-            theoretical = (row.get("theoreticalTime") or row.get("theoretical_time") or
-                          row.get("theoreticalDepartureTime") or row.get("theoretical_departure_time") or
-                          row.get("scheduledTime") or row.get("scheduled_time"))
-            identity = (str(route), str(direction), str(vehicle), str(estimated), str(theoretical))
-            if identity in seen:
-                continue
-            seen.add(identity)
-            normalized.append({
-                **row,
-                "routeShortName": str(route) if route != "" else "—",
-                "headsign": str(direction) if direction else "Kierunek nieznany",
-                "vehicleCode": str(vehicle) if vehicle not in (None, "") else None,
-                "estimatedTime": estimated,
-                "theoreticalTime": theoretical,
-                "delayInSeconds": row.get("delayInSeconds", row.get("delay_in_seconds")),
-            })
-        normalized.sort(key=lambda item: str(item.get("estimatedTime") or item.get("theoreticalTime") or ""))
-        return {"lastUpdate": last_update, "departures": normalized[:30], "count": len(normalized)}
-    except Exception as error:
-        return JSONResponse(status_code=502, content={"departures": [], "error": str(error)[:240]})
+                normalized = []
+                seen = set()
+                for row in rows:
+                    route = (row.get("routeShortName") or row.get("route_short_name") or
+                             row.get("route") or row.get("routeId") or row.get("route_id") or "")
+                    direction = (row.get("headsign") or row.get("direction") or
+                                 row.get("destination") or row.get("tripHeadsign") or "")
+                    vehicle = (row.get("vehicleCode") or row.get("vehicle_code") or
+                               row.get("vehicleId") or row.get("vehicle_id") or
+                               row.get("vehicleNumber") or row.get("vehicle_number") or
+                               row.get("fleetNumber"))
+                    estimated = (row.get("estimatedTime") or row.get("estimated_time") or
+                                 row.get("estimatedDepartureTime") or row.get("estimated_departure_time") or
+                                 row.get("expectedTime") or row.get("plannedDepartureTime") or
+                                 row.get("planned_departure_time") or row.get("arrivalTime") or
+                                 row.get("arrival_time") or row.get("departureTime") or
+                                 row.get("departure_time") or row.get("time"))
+                    theoretical = (row.get("theoreticalTime") or row.get("theoretical_time") or
+                                   row.get("theoreticalDepartureTime") or row.get("theoretical_departure_time") or
+                                   row.get("scheduledTime") or row.get("scheduled_time"))
+                    identity = (str(route), str(direction), str(vehicle), str(estimated), str(theoretical))
+                    if identity in seen:
+                        continue
+                    seen.add(identity)
+                    normalized.append({
+                        **row,
+                        "routeShortName": str(route) if route != "" else "—",
+                        "headsign": str(direction) if direction else "Kierunek nieznany",
+                        "vehicleCode": str(vehicle) if vehicle not in (None, "") else None,
+                        "estimatedTime": estimated,
+                        "theoreticalTime": theoretical,
+                        "delayInSeconds": row.get("delayInSeconds", row.get("delay_in_seconds")),
+                    })
+                if normalized:
+                    normalized.sort(key=lambda item: str(item.get("estimatedTime") or item.get("theoreticalTime") or ""))
+                    return {"lastUpdate": last_update, "departures": normalized[:30], "count": len(normalized)}
+                errors.append(endpoint.rsplit("/", 1)[-1] + ": pusta lista odjazdów")
+            except Exception as error:
+                errors.append(endpoint.rsplit("/", 1)[-1] + ": " + str(error)[:140])
+
+    return JSONResponse(status_code=502, content={
+        "departures": [],
+        "error": "ZTM nie zwrócił teraz danych dla tego słupka. " + " | ".join(errors)
+    })
