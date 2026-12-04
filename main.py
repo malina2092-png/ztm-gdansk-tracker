@@ -2273,7 +2273,9 @@ async function showStopDepartures(id,name){
  try{
   const response=await fetch('/api/departures/'+encodeURIComponent(id),{cache:'no-store'});const data=await response.json();if(!response.ok)throw new Error(data.error||'API odjazdów');
   const rows=Array.isArray(data.departures)?data.departures:[];
-  const html=rows.length?rows.slice(0,20).map(stopDepartureMarkup).join(''):'<div class="empty">Brak najbliższych odjazdów w aktualnym źródle ZTM.</div>';
+  const now=Date.now(),limit=now+60*60*1000;
+  const nextHour=rows.map(item=>({item,time:parseStopTime(item.estimatedTime||item.estimated_time||item.estimatedDepartureTime||item.estimated_departure_time||item.expectedTime||item.plannedDepartureTime||item.planned_departure_time||item.departureTime||item.departure_time||item.arrivalTime||item.arrival_time||item.time||item.theoreticalTime||item.theoretical_time||item.theoreticalDepartureTime||item.theoretical_departure_time||item.scheduledTime||item.scheduled_time)})).filter(entry=>entry.time&&entry.time.getTime()>=now-60000&&entry.time.getTime()<=limit).sort((a,b)=>a.time-b.time).map(entry=>entry.item);
+  const html=nextHour.length?nextHour.map(stopDepartureMarkup).join(''):'<div class="empty">Brak odjazdów w ciągu najbliższej godziny.</div>';
   const panel=box.querySelector('[data-stop-panel="departures"]');
   if(panel)panel.innerHTML='<div class="small-note">Linia · kierunek · numer taborowy · czas przyjazdu</div>'+html;
  }catch(e){const panel=box.querySelector('[data-stop-panel="departures"]');if(panel)panel.innerHTML='<div class="empty">Nie udało się pobrać odjazdów: '+safe(e.message)+'</div>';}
@@ -4436,7 +4438,7 @@ async def get_departures(stop_id: str):
                     })
                 if normalized:
                     normalized.sort(key=lambda item: str(item.get("estimatedTime") or item.get("theoreticalTime") or ""))
-                    result = {"lastUpdate": last_update, "departures": normalized[:30], "count": len(normalized)}
+                    result = {"lastUpdate": last_update, "departures": normalized[:200], "count": len(normalized)}
                     _departures_cache[cache_key] = {"loaded_at": time.time(), "data": result}
                     if len(_departures_cache) > 250:
                         oldest = sorted(_departures_cache, key=lambda key: _departures_cache[key]["loaded_at"])[:50]
