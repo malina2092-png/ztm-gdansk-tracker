@@ -1722,6 +1722,52 @@ html body #mapVehicleSearchPanel{
  #mapTopBar strong{font-size:19px!important}
 }
 
+
+/* Finalne ustawienia: czytelny pasek Transportie i niższe menu. */
+#mapTopBar{
+ position:fixed!important;z-index:9999!important;
+ top:env(safe-area-inset-top,0px)!important;left:0!important;right:0!important;
+ display:flex!important;visibility:visible!important;opacity:1!important;
+ align-items:center!important;justify-content:flex-start!important;
+ width:100%!important;height:54px!important;min-height:54px!important;
+ box-sizing:border-box!important;padding:0 16px 0 58px!important;margin:0!important;
+ transform:none!important;background:#242627!important;background-image:none!important;
+ border:0!important;border-bottom:1px solid #3b4140!important;border-radius:0!important;
+ box-shadow:0 2px 9px #0004!important;pointer-events:none!important;
+}
+#mapTopBar .map-brand-logo{
+ position:absolute!important;left:14px!important;top:50%!important;
+ transform:translateY(-50%)!important;display:grid!important;place-items:center!important;
+ width:32px!important;height:32px!important;font-size:23px!important;line-height:1!important;
+ visibility:visible!important;opacity:1!important;
+}
+#mapTopBar strong{
+ position:static!important;display:block!important;visibility:visible!important;opacity:1!important;
+ margin:0!important;padding:0!important;transform:none!important;
+ color:#f4f6f5!important;font-size:19px!important;line-height:1!important;
+ font-weight:800!important;letter-spacing:.2px!important;white-space:nowrap!important;
+}
+:root[data-theme="light"] #mapTopBar{background:#242627!important;border-bottom-color:#3b4140!important}
+:root[data-theme="light"] #mapTopBar strong{color:#f4f6f5!important}
+:root[data-theme="christmas"] #mapTopBar{background:#123d2b!important;border-bottom-color:#285d40!important}
+:root[data-theme="christmas"] #mapTopBar strong{color:#effff2!important}
+@media(max-width:850px){
+ #mapTopBar{height:54px!important;min-height:54px!important;padding-left:56px!important}
+ #mapTopBar .map-brand-logo{left:12px!important;width:31px!important;height:31px!important}
+ #mapTopBar strong{font-size:19px!important}
+ body.mobile-menu-open nav{
+  top:calc(env(safe-area-inset-top,0px) + 62px)!important;
+  bottom:calc(94px + env(safe-area-inset-bottom))!important;
+  max-height:52vh!important;height:auto!important;
+  padding:8px!important;gap:3px!important;
+ }
+ body.mobile-menu-open nav button,body.mobile-menu-open nav a{
+  min-height:34px!important;padding:7px 9px!important;font-size:12px!important;
+ }
+}
+@media(min-width:851px){
+ body:not(.menu-closed) nav{max-height:76vh!important;overflow-y:auto!important}
+}
 </style>
 </head>
 <body class="menu-closed">
