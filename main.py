@@ -1954,6 +1954,51 @@ html,body{overscroll-behavior-y:auto}
  #odjazdy.active .stop-departure-card{margin-bottom:20px!important}
  #odjazdy.active #stopSearchResults{padding-bottom:8px!important}
 }
+
+/* Wyszukiwarka pojazdów: pole bezpośrednio pod nagłówkiem sekcji, nie przyklejone do mapy. */
+#wyszukiwarka #mapVehicleSearchPanel{
+  position:relative!important;
+  top:auto!important;right:auto!important;bottom:auto!important;left:auto!important;
+  transform:none!important;
+  width:100%!important;max-width:760px!important;
+  margin:0 auto!important;
+  padding:12px!important;
+  z-index:1!important;
+  border-radius:14px!important;
+  box-shadow:0 8px 24px rgba(0,0,0,.18)!important;
+}
+#wyszukiwarka .section-head{
+  display:block!important;
+  margin:8px 0 12px!important;
+}
+#wyszukiwarka .map-search-input-wrap{
+  width:100%!important;
+  min-height:46px!important;
+  padding:0 10px!important;
+  gap:10px!important;
+  border-radius:10px!important;
+}
+#wyszukiwarka .map-search-input-wrap input{
+  min-width:0!important;
+  width:100%!important;
+  height:44px!important;
+  padding:10px 0!important;
+  font-size:15px!important;
+}
+#wyszukiwarka #mapVehicleSearchResults{
+  max-height: min(58vh,560px)!important;
+  overflow-y:auto!important;
+  overscroll-behavior:contain;
+  -webkit-overflow-scrolling:touch;
+}
+@media(max-width:850px){
+  #wyszukiwarka #mapVehicleSearchPanel{
+    width:100%!important;max-width:none!important;
+    margin:0!important;padding:9px!important;
+  }
+  #wyszukiwarka .map-search-input-wrap input{font-size:14px!important}
+}
+
 </style>
 </head>
 <body class="menu-closed">
