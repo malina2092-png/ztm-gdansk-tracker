@@ -1622,8 +1622,10 @@ html body #mapVehicleSearchPanel{
 @media(max-width:850px){
  main{overflow:hidden!important}
  #linia.active{position:absolute!important;inset:0!important;width:100%!important;height:100%!important;max-height:100%!important;margin:0!important;padding:0 0 calc(92px + env(safe-area-inset-bottom))!important;overflow-y:auto!important;overflow-x:hidden!important;-webkit-overflow-scrolling:touch!important;overscroll-behavior-y:contain}
- #linia .section-head{margin:0 0 12px;padding:15px 12px}
- #linia>.vehicle-lines-surface{margin:0 12px 14px;padding:10px!important}
+ /* Nagłówek panelu i tabela mają identyczne boczne krawędzie. */
+ #linia .section-head{width:calc(100% - 24px)!important;box-sizing:border-box!important;margin:0 12px 12px!important;padding:15px 12px}
+ #linia>.vehicle-lines-surface{width:calc(100% - 24px)!important;box-sizing:border-box!important;margin:0 12px 14px!important;padding:10px!important}
+ #linia .vehicle-history-heading,#linia .vehicle-history-table-wrap{width:100%;box-sizing:border-box}
  #linia .vehicle-line-grid{grid-template-columns:repeat(6,minmax(0,1fr))}
  #linia .vehicle-line-choice{min-height:58px}
  #linia .vehicle-history-heading h3{font-size:24px}
