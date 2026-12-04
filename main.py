@@ -1663,6 +1663,32 @@ html body #mapVehicleSearchPanel{
 #mapTopBar .map-brand-logo{position:absolute!important;left:16px!important;top:50%!important;transform:translateY(-50%)!important;display:grid!important;place-items:center!important;width:34px!important;height:34px!important;font-size:25px!important;line-height:1!important;z-index:2!important;pointer-events:none!important}
 #mapTopBar strong{font-weight:850!important;letter-spacing:.35px!important}
 @media(max-width:850px){#mapTopBar .map-brand-logo{left:14px!important;width:32px!important;height:32px!important;font-size:24px!important}}
+
+/* Kompaktowe menu Transportie — mniej szerokie i niższe */
+@media(min-width:851px){
+  nav{width:250px!important;padding:12px!important;gap:5px!important}
+  nav button,nav a{padding:10px 11px!important;font-size:12px!important}
+  .nav-brand{gap:9px!important;padding:6px 7px 12px!important}
+  .nav-brand-icon{width:34px!important;height:34px!important;font-size:19px!important}
+  .nav-brand strong{font-size:15px!important}
+  section:not(#mapa).active{margin-left:278px!important}
+}
+@media(max-width:850px){
+  body.mobile-menu-open nav{
+    left:18px!important;right:18px!important;top:calc(54px + env(safe-area-inset-top))!important;
+    bottom:calc(96px + env(safe-area-inset-bottom))!important;
+    width:auto!important;height:auto!important;max-height:66vh!important;
+    padding:9px!important;gap:4px!important;border-radius:13px!important;
+  }
+  body.mobile-menu-open nav .nav-brand{gap:8px!important;padding:5px 6px 9px!important;margin-bottom:2px!important}
+  body.mobile-menu-open nav .nav-brand-icon{width:32px!important;height:32px!important;font-size:18px!important}
+  body.mobile-menu-open nav .nav-brand strong{font-size:14px!important}
+  body.mobile-menu-open nav .nav-brand small{font-size:9px!important}
+  body.mobile-menu-open nav button,body.mobile-menu-open nav a{
+    min-height:36px!important;padding:8px 10px!important;font-size:12px!important;gap:8px!important;
+  }
+  body.mobile-menu-open nav .nav-instagram{padding:8px 8px!important;margin-top:5px!important;font-size:11px!important}
+}
 </style>
 </head>
 <body class="menu-closed">
