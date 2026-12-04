@@ -48,6 +48,7 @@ _vehicle_sessions = {}
 _vehicle_active_sessions = {}
 _vehicle_sessions_day = None
 _stop_schedule_cache = {}
+_line_schedule_cache = {}
 # Short-lived caches avoid repeating identical requests to slow ZTM endpoints.
 _departures_cache = {}
 _routes_cache = None
@@ -4137,8 +4138,13 @@ async def get_stop_schedule(stop_id: str):
             "partial": False,
             "unavailableRoutes": [],
         }
-        _stop_schedule_cache.clear()
         _stop_schedule_cache[cache_key] = {"loaded_at": time.time(), "data": result}
+        # Keep a small number of recent stop timetables to avoid rebuilding them
+        # when users switch between nearby stops, while protecting Render RAM.
+        if len(_stop_schedule_cache) > 3:
+            oldest_keys = sorted(_stop_schedule_cache, key=lambda key: _stop_schedule_cache[key].get("loaded_at", 0))[:-3]
+            for old_key in oldest_keys:
+                _stop_schedule_cache.pop(old_key, None)
         return result
     except Exception as error:
         return JSONResponse(status_code=502, content={
@@ -4149,10 +4155,14 @@ async def get_stop_schedule(stop_id: str):
 @app.get("/api/line-schedule/{route_id}")
 async def get_line_schedule(route_id: str):
     """Return today's timetable grouped into individual courses for one line."""
-    global _stops_cache, _stops_loaded_at, _stops_in_trips_cache, _stops_in_trips_loaded_at
+    global _stops_cache, _stops_loaded_at, _stops_in_trips_cache, _stops_in_trips_loaded_at, _line_schedule_cache
     try:
         today = datetime.now(ZoneInfo("Europe/Warsaw")).strftime("%Y-%m-%d")
-        async with httpx.AsyncClient(timeout=40, follow_redirects=True) as client:
+        cache_key = today + ":" + str(route_id)
+        cached = _line_schedule_cache.get(cache_key)
+        if cached and time.time() - cached.get("loaded_at", 0) < 60:
+            return {**cached["data"], "cached": True}
+        async with httpx.AsyncClient(timeout=25, follow_redirects=True) as client:
             schedule_response = await client.get("https://ckan2.multimediagdansk.pl/stopTimes",
                                                  params={"date": today, "routeId": route_id})
             schedule_response.raise_for_status()
@@ -4238,7 +4248,13 @@ async def get_line_schedule(route_id: str):
                             "start": next((stop["time"] for stop in stops if stop["time"]), ""),
                             "stops": stops})
         courses.sort(key=lambda item: (item["start"] or "99:99", item["service"], item["order"]))
-        return {"date": today, "courses": courses, "count": len(courses)}
+        result = {"date": today, "courses": courses, "count": len(courses)}
+        _line_schedule_cache[cache_key] = {"loaded_at": time.time(), "data": result}
+        if len(_line_schedule_cache) > 4:
+            oldest_keys = sorted(_line_schedule_cache, key=lambda key: _line_schedule_cache[key].get("loaded_at", 0))[:-4]
+            for old_key in oldest_keys:
+                _line_schedule_cache.pop(old_key, None)
+        return result
     except Exception as error:
         return JSONResponse(status_code=502, content={"courses": [], "error": str(error)})
 
