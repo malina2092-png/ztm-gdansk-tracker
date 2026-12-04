@@ -2390,7 +2390,7 @@ async function showStopDepartures(id,name){
  const selectedStop=(Array.isArray(allStops)?allStops:[]).find(stop=>String(stop.stopId??stop.stop_id??stop.id)===String(id));
  const stopDemandValues=selectedStop?[selectedStop.onDemand,selectedStop.isOnDemand,selectedStop.requestStop,selectedStop.request_stop,selectedStop.stopOnRequest,selectedStop.stop_on_request,selectedStop.stopType,selectedStop.stop_type,selectedStop.noteSymbol,selectedStop.noteDescription]:[];
  const stopDemandText=stopDemandValues.filter(value=>value!==undefined&&value!==null).map(value=>String(value).trim().toLowerCase()).join(' ');
- const stopIsOnDemand=stopDemandValues.some(value=>value===true||/^(1|true|yes|tak)$/i.test(String(value).trim()))||/(n\\s*\\/\\s*[zż]|na\\s+żądanie|na\\s+zadanie|on[\\s-]?demand)/i.test(stopDemandText);
+ const stopIsOnDemand=stopDemandValues.some(value=>value===true||/^(1|true|yes|tak)$/i.test(String(value).trim()))||/(n\s*\/\s*[zż]|na\s+żądanie|na\s+zadanie|on[\s-]?demand)/i.test(stopDemandText);
  overlay.classList.add('open');overlay.setAttribute('aria-hidden','false');document.body.classList.add('stop-departures-open');
  const heading='<div class="stop-card-heading"><div><small>PRZYSTANEK ZTM</small><h3>'+safe(stopName)+(stopIsOnDemand?' <small class="stop-demand-heading">(n/z)</small>':'')+'</h3></div><button type="button" class="stop-card-close" onclick="closeStopDepartures()" aria-label="Zamknij">×</button></div>';
  const tabs='<div class="stop-card-tabs"><button type="button" class="active" data-stop-tab="departures" onclick="selectStopCardTab(&quot;departures&quot;,this)">ODJAZDY</button><button type="button" data-stop-tab="schedule" onclick="selectStopCardTab(&quot;schedule&quot;,this)">ROZKŁAD</button></div>';
