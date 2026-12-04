@@ -2254,6 +2254,7 @@ async function deleteAdminUser(userId,username,button){const session=getSession(
 document.addEventListener('click',e=>{
  const role=e.target.closest('[data-save-role]');if(role)saveUserRole(role.getAttribute('data-save-role'));
  const deleteButton=e.target.closest('[data-delete-user]');if(deleteButton)deleteAdminUser(deleteButton.getAttribute('data-delete-user'),deleteButton.getAttribute('data-delete-username')||'to konto',deleteButton);
+ const changeStop=e.target.closest('[data-stop-change]');if(changeStop){const search=document.getElementById('stopSearch');if(search){search.focus();search.select();searchStops();}return;}
  const stop=e.target.closest('[data-stop-select]');if(stop){if(document.getElementById('odjazdy')?.classList.contains('active'))selectStopForBoard(stop.getAttribute('data-stop-select'),stop.getAttribute('data-stop-name'));else showStopDepartures(stop.getAttribute('data-stop-select'),stop.getAttribute('data-stop-name'));}
  const route=e.target.closest('[data-schedule-route]');if(route)selectScheduleLine(route.getAttribute('data-schedule-route'));
  const fleet=e.target.closest('[data-departure-vehicle]');if(fleet){const code=fleet.getAttribute('data-departure-vehicle');const vehicle=vehicles.find(v=>String(v.vehicleCode)===String(code));if(vehicle)openVehicleDetails(vehicle);}
@@ -2490,7 +2491,7 @@ async function selectStopForBoard(id,name){
  if(!box)return;
  const stopName=name||'Przystanek';
  if(input)input.value=stopName;
- if(results)results.innerHTML='<button type="button" class="stop-board-change" onclick="document.getElementById(\'stopSearch\').focus();searchStops()">Zmień przystanek</button>';
+ if(results)results.innerHTML='<button type="button" class="stop-board-change" data-stop-change>Zmień przystanek</button>';
  box.innerHTML='<div class="stop-board-heading"><div><small>AKTUALNE ODJAZDY ZTM</small><h3>'+safe(stopName)+'</h3></div><span class="stop-board-live"><i></i> Na żywo</span></div><div class="empty">Pobieranie odjazdów…</div>';
  try{
   const response=await fetch('/api/departures/'+encodeURIComponent(id),{cache:'no-store'});
