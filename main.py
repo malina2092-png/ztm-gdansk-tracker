@@ -1909,6 +1909,44 @@ html,body{overscroll-behavior-y:auto}
  #odjazdy.active{padding:14px 10px calc(125px + env(safe-area-inset-bottom,0px))!important}
  #odjazdy .stop-departure-card{padding:12px!important}
 }
+
+/* Naprawa przewijania panelu odjazdów na iOS i Androidzie. */
+#odjazdy.active{
+ display:block!important;
+ position:relative!important;
+ height:auto!important;min-height:100vh!important;max-height:none!important;
+ overflow:visible!important;overflow-x:hidden!important;
+ touch-action:pan-y!important;
+}
+#odjazdy .stop-departure-card,
+#odjazdy .selected-stop-departures,
+#odjazdy .stop-board-list,
+#odjazdy #stopSearchResults{
+ height:auto!important;max-height:none!important;
+ overflow:visible!important;overflow-x:hidden!important;
+ -webkit-overflow-scrolling:touch!important;
+ touch-action:pan-y!important;
+}
+@media(max-width:850px){
+ body:has(#odjazdy.active){overflow:hidden!important}
+ #odjazdy.active{
+  position:fixed!important;
+  top:calc(58px + env(safe-area-inset-top,0px))!important;
+  right:0!important;bottom:calc(66px + env(safe-area-inset-bottom,0px))!important;
+  left:0!important;width:100%!important;
+  height:auto!important;min-height:0!important;max-height:none!important;
+  box-sizing:border-box!important;
+  overflow-y:scroll!important;overflow-x:hidden!important;
+  -webkit-overflow-scrolling:touch!important;
+  overscroll-behavior-y:contain!important;
+  touch-action:pan-y!important;
+  padding:14px 10px 30px!important;
+  z-index:20!important;
+ }
+ #odjazdy.active .section-head{margin-top:0!important}
+ #odjazdy.active .stop-departure-card{margin-bottom:20px!important}
+ #odjazdy.active #stopSearchResults{padding-bottom:8px!important}
+}
 </style>
 </head>
 <body class="menu-closed">
