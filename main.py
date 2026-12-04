@@ -2431,6 +2431,8 @@ async function loadVehicleRouteStops(routeId,tripId,vehicleCode,vehicle){
    return;
   }
   const currentIndex=Number(data.currentIndex||0);
+  const previousBus=box.querySelector('.course-live-bus');
+  const previousBusY=previousBus?parseFloat(previousBus.style.top):NaN;
   const routePoints=stops.filter(stop=>Number.isFinite(Number(stop.lat))&&Number.isFinite(Number(stop.lon))).map(stop=>[Number(stop.lat),Number(stop.lon)]);
   if(vehicleRoutePolyline&&map){map.removeLayer(vehicleRoutePolyline);vehicleRoutePolyline=null;}
   if(map&&routePoints.length>1){vehicleRoutePolyline=L.polyline(routePoints,{color:'#00a56a',weight:5,opacity:.92,lineCap:'round',lineJoin:'round'}).addTo(map);}
@@ -2438,7 +2440,7 @@ async function loadVehicleRouteStops(routeId,tripId,vehicleCode,vehicle){
    const time=stop.estimatedTime&&stop.scheduledTime&&stop.estimatedTime!==stop.scheduledTime
     ?'<span class="course-stop-time"><s>'+safe(stop.scheduledTime)+'</s><strong>'+safe(stop.estimatedTime)+'</strong></span>'
     :'<span class="course-stop-time">'+safe(stop.estimatedTime||stop.scheduledTime||'—')+'</span>';
-   const passed=index<currentIndex?' passed':'';
+   const passed=index<Math.floor(currentIndex)?' passed':'';
    const stopLabel=(stop.name||'Przystanek')+(stop.code&&!String(stop.name||'').endsWith(String(stop.code))?' '+stop.code:'');
    const demandTag=stop.isOnDemand?' <small class="course-stop-demand">(n/z)</small>':'';
    return '<div class="course-stop'+passed+'" data-stop-index="'+index+'"><span class="course-stop-marker" aria-hidden="true"></span><span class="course-stop-name"><b>'+safe(stopLabel)+'</b>'+demandTag+'</span>'+time+'</div>';
@@ -2463,7 +2465,13 @@ async function loadVehicleRouteStops(routeId,tripId,vehicleCode,vehicle){
    box.style.position='relative';
    const bus=document.createElement('span');bus.className='course-live-bus';bus.setAttribute('aria-label',fraction>0.08?'Pojazd pomiędzy przystankami':'Pojazd na przystanku');
    bus.innerHTML='<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 3h14a2 2 0 0 1 2 2v12a2 2 0 0 1-2 2v2h-2v-2H7v2H5v-2a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2zm0 2v7h14V5H5zm2 9a1.5 1.5 0 1 0 0 3 1.5 1.5 0 0 0 0-3zm10 0a1.5 1.5 0 1 0 0 3 1.5 1.5 0 0 0 0-3z"/></svg>';
-   bus.style.left=x+'px';bus.style.top=y+'px';box.appendChild(bus);
+   bus.style.left=x+'px';
+   bus.style.transition='top 14s linear,left 14s linear';
+   bus.style.top=Number.isFinite(previousBusY)?previousBusY+'px':y+'px';
+   box.appendChild(bus);
+   if(Number.isFinite(previousBusY)){
+    requestAnimationFrame(()=>{if(bus.isConnected)bus.style.top=y+'px';});
+   }
   }
 
   if(currentIndex>0){
@@ -2471,14 +2479,16 @@ async function loadVehicleRouteStops(routeId,tripId,vehicleCode,vehicle){
     if(String(selectedVehicleCode)!==String(vehicleCode))return;
     box.querySelectorAll('.course-stop.passed').forEach(row=>row.remove());
     const liveBus=box.querySelector('.course-live-bus');
-    const firstVisible=box.querySelector('.course-stop:not(.passed)');
-    if(liveBus&&firstVisible){
-     const dot=firstVisible.querySelector('.course-stop-marker');
-     if(dot){
-      const br=box.getBoundingClientRect(),dr=dot.getBoundingClientRect();
-      liveBus.style.left=(dr.left-br.left+dr.width/2)+'px';
-      liveBus.style.top=(dr.top-br.top+box.scrollTop+dr.height/2)+'px';
-     }
+    const visibleRows=box.querySelectorAll('.course-stop:not(.passed)');
+    const markerAt=row=>row?.querySelector('.course-stop-marker')?.getBoundingClientRect();
+    const first=markerAt(visibleRows[0]),second=markerAt(visibleRows[1])||first;
+    if(liveBus&&first){
+     const br=box.getBoundingClientRect();
+     const fraction=position-Math.floor(position);
+     const y1=first.top-br.top+box.scrollTop+first.height/2;
+     const y2=second?second.top-br.top+box.scrollTop+second.height/2:y1;
+     liveBus.style.left=(first.left-br.left+first.width/2)+'px';
+     liveBus.style.top=(y1+(y2-y1)*fraction)+'px';
     }
    },700);
   }
@@ -3705,23 +3715,57 @@ async def get_vehicle_route(route_id: str, trip_id: str, lat: float = None, lon:
                 "estimatedTime": estimated_time,
             })
 
-        # Approximate the vehicle's progress using the closest stop on this trip.
-        # If the GPS position is far from the route, keep the complete list.
-        current_index = 0
+        # Project the live GPS position onto each segment between consecutive
+        # stops. The fractional part places the bus between the two stops.
+        # Coordinates are converted to local metres for a stable short-segment projection.
+        current_index = 0.0
         if lat is not None and lon is not None and result:
-            distances = []
-            for index, stop in enumerate(result):
+            earth_radius = 6371000.0
+            reference_lat = math.radians(lat)
+            gps_x, gps_y = 0.0, 0.0
+            projected_stops = []
+            for stop in result:
                 if stop["lat"] is None or stop["lon"] is None:
+                    projected_stops.append(None)
                     continue
-                p1, p2 = math.radians(lat), math.radians(stop["lat"])
-                dp = math.radians(stop["lat"] - lat)
-                dl = math.radians(stop["lon"] - lon)
-                a = math.sin(dp / 2) ** 2 + math.cos(p1) * math.cos(p2) * math.sin(dl / 2) ** 2
-                distances.append((2 * 6371000 * math.asin(min(1, math.sqrt(a))), index))
-            if distances:
-                nearest_distance, nearest_index = min(distances)
-                if nearest_distance <= 1500:
-                    current_index = nearest_index
+                stop_lat = math.radians(float(stop["lat"]))
+                stop_lon = math.radians(float(stop["lon"]))
+                x = earth_radius * math.cos(reference_lat) * (stop_lon - math.radians(lon))
+                y = earth_radius * (stop_lat - reference_lat)
+                projected_stops.append((x, y))
+
+            best_match = None
+            # Find the nearest point on every consecutive stop-to-stop segment.
+            for index in range(len(projected_stops) - 1):
+                a_point, b_point = projected_stops[index], projected_stops[index + 1]
+                if a_point is None or b_point is None:
+                    continue
+                ax, ay = a_point
+                bx, by = b_point
+                dx, dy = bx - ax, by - ay
+                length_squared = dx * dx + dy * dy
+                fraction = 0.0 if length_squared <= 0.01 else max(
+                    0.0, min(1.0, (-(ax * dx + ay * dy)) / length_squared)
+                )
+                nearest_x = ax + fraction * dx
+                nearest_y = ay + fraction * dy
+                distance = math.hypot(nearest_x, nearest_y)
+                if best_match is None or distance < best_match[0]:
+                    best_match = (distance, index + fraction)
+
+            # A single-stop trip (or missing segment coordinates) falls back to
+            # the nearest stop, but never invents movement when GPS is far away.
+            if best_match is not None and best_match[0] <= 1500:
+                current_index = best_match[1]
+            elif best_match is None:
+                nearest = []
+                for index, point in enumerate(projected_stops):
+                    if point is not None:
+                        nearest.append((math.hypot(point[0], point[1]), index))
+                if nearest:
+                    distance, nearest_index = min(nearest)
+                    if distance <= 1500:
+                        current_index = float(nearest_index)
         return {
             "routeId": route_id,
             "tripId": trip_id,
