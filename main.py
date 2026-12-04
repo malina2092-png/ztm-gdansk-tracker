@@ -2447,8 +2447,9 @@ async function loadVehicleRouteStops(routeId,tripId,vehicleCode,vehicle){
   }).join('')+'<div class="course-route-end">KONIEC TRASY</div>';
   // Busik pokazuje bieżącą pozycję: na przystanku albo pomiędzy dwoma przystankami.
   const oldBus=box.querySelector('.course-live-bus');if(oldBus)oldBus.remove();
+  const busPosition=Math.max(0,Math.min(stops.length-1,Number(data.currentIndex)||0));
   if(stops.length){
-   const position=Math.max(0,Math.min(stops.length-1,Number(data.currentIndex)||0));
+   const position=busPosition;
    const lower=Math.floor(position),upper=Math.min(stops.length-1,lower+1),fraction=position-lower;
    const rows=box.querySelectorAll('.course-stop');
    const boxRect=box.getBoundingClientRect();
@@ -2484,7 +2485,7 @@ async function loadVehicleRouteStops(routeId,tripId,vehicleCode,vehicle){
     const first=markerAt(visibleRows[0]),second=markerAt(visibleRows[1])||first;
     if(liveBus&&first){
      const br=box.getBoundingClientRect();
-     const fraction=position-Math.floor(position);
+     const fraction=busPosition-Math.floor(busPosition);
      const y1=first.top-br.top+box.scrollTop+first.height/2;
      const y2=second?second.top-br.top+box.scrollTop+second.height/2:y1;
      liveBus.style.left=(first.left-br.left+first.width/2)+'px';
