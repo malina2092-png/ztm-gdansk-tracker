@@ -2426,12 +2426,19 @@ def _record_vehicle_sessions(vehicles):
         record = _vehicle_sessions.get(key)
         if not record:
             record = {"vehicleCode": code, "line": line, "duty": duty,
-                      "startedAt": scheduled_start or clock, "lastSeenAt": clock, "endedAt": None, "active": True}
+                      "startedAt": scheduled_start or clock,
+                      "scheduledStartFromZtm": bool(scheduled_start),
+                      "lastSeenAt": clock, "endedAt": None, "active": True}
             _vehicle_sessions[key] = record
         else:
-            # Correct older observation-based values whenever ZTM supplies its scheduled start.
-            if scheduled_start:
+            # Keep the earliest scheduled start seen for this duty; the ZTM field can
+            # change when the vehicle moves on to its next trip during the same duty.
+            if scheduled_start and (
+                not record.get("scheduledStartFromZtm")
+                or scheduled_start < (record.get("startedAt") or "99:99")
+            ):
                 record["startedAt"] = scheduled_start
+                record["scheduledStartFromZtm"] = True
             record["lastSeenAt"] = clock
             record["active"] = True
             record["endedAt"] = None
