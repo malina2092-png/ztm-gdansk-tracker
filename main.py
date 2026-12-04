@@ -2364,8 +2364,40 @@ updateVehicles();if(map)loadStops();refreshAccount();setInterval(updateVehicles,
 """
 
 
+def _scheduled_duty_start(vehicle):
+    """Read the scheduled ZTM duty/trip start, not the server's first GPS observation."""
+    value = vehicle.get("scheduledTripStartTime")
+    if value is None or value == "":
+        return None
+    zone = ZoneInfo("Europe/Warsaw")
+    if isinstance(value, (int, float)):
+        try:
+            return datetime.fromtimestamp(float(value), zone).strftime("%H:%M")
+        except (ValueError, OverflowError, OSError):
+            return None
+    value = str(value).strip()
+    # ZTM may provide a time-only value or a full ISO date/time.
+    if len(value) >= 5 and value[0:2].isdigit() and value[2] == ":" and value[3:5].isdigit():
+        return value[:5]
+    try:
+        parsed = datetime.fromisoformat(value.replace("Z", "+00:00"))
+    except ValueError:
+        parsed = None
+        for pattern in ("%Y-%m-%d %H:%M:%S", "%Y-%m-%d %H:%M", "%d.%m.%Y %H:%M"):
+            try:
+                parsed = datetime.strptime(value, pattern)
+                break
+            except ValueError:
+                continue
+    if parsed is None:
+        return None
+    if parsed.tzinfo is None:
+        parsed = parsed.replace(tzinfo=zone)
+    return parsed.astimezone(zone).strftime("%H:%M")
+
+
 def _record_vehicle_sessions(vehicles):
-    """Record first/last GPS observations for each vehicle duty today."""
+    """Record ZTM scheduled duty start and last GPS observations for each vehicle."""
     global _vehicle_sessions, _vehicle_active_sessions, _vehicle_sessions_day
     now = datetime.now(ZoneInfo("Europe/Warsaw"))
     today = now.strftime("%Y-%m-%d")
@@ -2384,6 +2416,7 @@ def _record_vehicle_sessions(vehicles):
         duty = service if service.startswith(line + "-") else (line + "-" + service[-2:] if service else "Linia " + line)
         key = (code, line, service)
         seen.add(key)
+        scheduled_start = _scheduled_duty_start(vehicle)
         previous_key = _vehicle_active_sessions.get(code)
         if previous_key and previous_key != key:
             previous = _vehicle_sessions.get(previous_key)
@@ -2393,9 +2426,12 @@ def _record_vehicle_sessions(vehicles):
         record = _vehicle_sessions.get(key)
         if not record:
             record = {"vehicleCode": code, "line": line, "duty": duty,
-                      "startedAt": clock, "lastSeenAt": clock, "endedAt": None, "active": True}
+                      "startedAt": scheduled_start or clock, "lastSeenAt": clock, "endedAt": None, "active": True}
             _vehicle_sessions[key] = record
         else:
+            # Correct older observation-based values whenever ZTM supplies its scheduled start.
+            if scheduled_start:
+                record["startedAt"] = scheduled_start
             record["lastSeenAt"] = clock
             record["active"] = True
             record["endedAt"] = None
