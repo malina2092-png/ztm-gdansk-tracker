@@ -110,6 +110,7 @@ def home():
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
+<meta name="theme-color" content="#242627">
 <title>Transportie</title>
 <link rel="stylesheet" href="https://unpkg.com/leaflet/dist/leaflet.css">
 <style>
@@ -1815,10 +1816,51 @@ body{background:#242627!important}
   margin-top:3px!important;font-size:10px!important;
  }
 }
+
+/* Pasek marki jako bezpośrednie dziecko body — poza sekcją mapy i jej stacking context. */
+html,body{background:#242627!important}
+#mapTopBar{
+ position:fixed!important;inset:0 0 auto 0!important;
+ z-index:2147483000!important;display:flex!important;
+ align-items:center!important;justify-content:flex-start!important;
+ width:100%!important;height:58px!important;min-height:58px!important;
+ box-sizing:border-box!important;margin:0!important;
+ padding:0 16px 0 58px!important;
+ background:#242627!important;background-image:none!important;
+ border:0!important;border-bottom:1px solid #414746!important;
+ border-radius:0!important;box-shadow:0 2px 10px rgba(0,0,0,.28)!important;
+ transform:none!important;visibility:visible!important;opacity:1!important;
+ pointer-events:none!important;
+}
+#mapTopBar .map-brand-logo{
+ position:absolute!important;left:13px!important;top:50%!important;
+ transform:translateY(-50%)!important;display:grid!important;
+ place-items:center!important;width:32px!important;height:32px!important;
+ font-size:24px!important;line-height:1!important;
+}
+#mapTopBar strong{
+ display:block!important;visibility:visible!important;opacity:1!important;
+ margin:0!important;padding:0!important;color:#f4f6f5!important;
+ font-size:20px!important;font-weight:850!important;line-height:1!important;
+ letter-spacing:.2px!important;white-space:nowrap!important;
+}
+:root[data-theme="christmas"] #mapTopBar{background:#123d2b!important;border-bottom-color:#285d40!important}
+:root[data-theme="christmas"] #mapTopBar strong{color:#effff2!important}
+@media(max-width:850px){
+ html,body{background:#242627!important}
+ #mapTopBar{
+  top:0!important;height:calc(58px + env(safe-area-inset-top,0px))!important;
+  min-height:calc(58px + env(safe-area-inset-top,0px))!important;
+  padding:env(safe-area-inset-top,0px) 16px 0 58px!important;
+ }
+ #mapTopBar .map-brand-logo{top:calc(env(safe-area-inset-top,0px) + 29px)!important}
+ body.mobile-menu-open nav{z-index:2147482000!important;top:calc(env(safe-area-inset-top,0px) + 66px)!important}
+}
 </style>
 </head>
 <body class="menu-closed">
 <div id="holidayDecor" aria-hidden="true"><div class="holiday-lights"></div><div class="holiday-tree">🎄</div></div>
+<div id="mapTopBar" role="banner"><span class="map-brand-logo" aria-hidden="true">🚌</span><strong>Transportie</strong></div>
 <button id="menuToggle" onclick="toggleMenu()" aria-label="Otwórz lub zamknij menu">☰</button>\n
 
 <div id="mapZoom" aria-label="Przybliżenie mapy"><button type="button" onclick="zoomMap(1)" aria-label="Przybliż">+</button><button type="button" onclick="zoomMap(-1)" aria-label="Oddal">−</button></div>
@@ -1852,7 +1894,7 @@ body{background:#242627!important}
 <main>
 <section id="mapa" class="active">
  <div class="section-head"><div><h2>Mapa pojazdów</h2><div class="hint">Pozycje GPS aktualizowane automatycznie</div></div></div>
- <div id="mapTopBar"><span class="map-brand-logo" aria-hidden="true">🚌</span><strong>Transportie</strong></div>
+ 
  <div id="stopDeparturesOverlay" class="stop-departures-overlay" aria-hidden="true"><div class="stop-departures-backdrop" onclick="closeStopDepartures()"></div><article class="stop-departures-card" role="dialog" aria-modal="true" aria-label="Odjazdy z przystanku"><div class="stop-departures-grabber" aria-label="Przeciągnij, aby zmienić wysokość karty"></div><div id="stopDeparturesContent"></div></article></div>
   <div id="vehicleDetailOverlay" class="vehicle-detail-overlay" aria-hidden="true"><div class="vehicle-detail-backdrop" onclick="closeVehicleDetails()"></div><article class="vehicle-detail-card" role="dialog" aria-modal="true" aria-label="Szczegóły pojazdu"><button class="vehicle-detail-close" type="button" onclick="closeVehicleDetails()" aria-label="Zamknij kartę pojazdu">×</button><div class="vehicle-detail-grabber"></div><div id="vehicleDetailContent"></div></article></div>
  <div class="map-layout">
