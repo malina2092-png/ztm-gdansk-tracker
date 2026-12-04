@@ -48,6 +48,12 @@ _vehicle_sessions = {}
 _vehicle_active_sessions = {}
 _vehicle_sessions_day = None
 _stop_schedule_cache = {}
+# Short-lived caches avoid repeating identical requests to slow ZTM endpoints.
+_departures_cache = {}
+_routes_cache = None
+_routes_loaded_at = 0
+_announcements_cache = None
+_announcements_loaded_at = 0
 _gtfs_feed_bytes = None
 _gtfs_feed_loaded_at = 0
 
@@ -3869,6 +3875,9 @@ async def get_vehicle_duty(route_id: str, vehicle_service: str):
 @app.get("/api/routes")
 async def get_routes():
     """Return the current passenger line list from ZTM static data."""
+    global _routes_cache, _routes_loaded_at
+    if _routes_cache is not None and time.time() - _routes_loaded_at < 3600:
+        return {"routes": _routes_cache, "cached": True}
     try:
         async with httpx.AsyncClient(timeout=25, follow_redirects=True) as client:
             response = await client.get("https://ckan.multimediagdansk.pl/dataset/c24aa637-3619-4dc2-a171-a23eec8f2172/resource/22313c56-5acf-41c7-a5fd-dc5dc72b3851/download/routes.json")
@@ -3887,8 +3896,12 @@ async def get_routes():
                   and str(item.get("routeShortName") or "").strip()]
         routes.sort(key=lambda item: (not str(item.get("routeShortName") or "").isdigit(),
                                       str(item.get("routeShortName") or "")))
-        return {"routes": routes}
+        _routes_cache = routes
+        _routes_loaded_at = time.time()
+        return {"routes": routes, "cached": False}
     except Exception as error:
+        if _routes_cache is not None:
+            return {"routes": _routes_cache, "cached": True, "stale": True}
         return JSONResponse(status_code=502, content={"routes": [], "error": str(error)})
 
 
@@ -3896,6 +3909,9 @@ async def get_routes():
 @app.get("/api/announcements")
 async def get_announcements():
     """Return currently published ZTM service announcements from the official BSK feed."""
+    global _announcements_cache, _announcements_loaded_at
+    if _announcements_cache is not None and time.time() - _announcements_loaded_at < 120:
+        return {**_announcements_cache, "cached": True}
     try:
         async with httpx.AsyncClient(timeout=httpx.Timeout(20.0, connect=8.0), follow_redirects=True) as client:
             response = await client.get(ANNOUNCEMENTS_URL, headers={"Accept": "application/json", "User-Agent": "Transportie-ZTM/1.0"})
@@ -3948,10 +3964,15 @@ async def get_announcements():
                 "publishTo": str(end or ""),
             })
         announcements.sort(key=lambda item: item.get("publishFrom") or "", reverse=True)
-        return {"generationDate": metadata.get("generationDate") or raw.get("data_wygenerowania") or "",
-                "count": len(announcements), "announcements": announcements,
-                "source": "ZTM Gdańsk — bsk.json?v=2"}
+        result = {"generationDate": metadata.get("generationDate") or raw.get("data_wygenerowania") or "",
+                  "count": len(announcements), "announcements": announcements,
+                  "source": "ZTM Gdańsk — bsk.json?v=2"}
+        _announcements_cache = result
+        _announcements_loaded_at = time.time()
+        return {**result, "cached": False}
     except Exception as error:
+        if _announcements_cache is not None:
+            return {**_announcements_cache, "cached": True, "stale": True}
         return JSONResponse(status_code=502, content={"announcements": [], "count": 0,
             "error": "Nie udało się pobrać komunikatów ZTM: " + str(error)[:200]})
 
@@ -4228,8 +4249,13 @@ async def get_departures(stop_id: str):
     if not stop_id or not stop_id.strip():
         return JSONResponse(status_code=400, content={"departures": [], "error": "Brak identyfikatora słupka przystankowego."})
 
+    cache_key = stop_id.strip()
+    cached = _departures_cache.get(cache_key)
+    if cached and time.time() - cached["loaded_at"] < 8:
+        return {**cached["data"], "cached": True}
+
     errors = []
-    async with httpx.AsyncClient(timeout=httpx.Timeout(25.0, connect=10.0), follow_redirects=True) as client:
+    async with httpx.AsyncClient(timeout=httpx.Timeout(12.0, connect=5.0), follow_redirects=True) as client:
         # Prefer the current ZTM feed; fall back to the legacy delays feed.
         for endpoint in (DEPARTURES_URL, "https://ckan2.multimediagdansk.pl/delays"):
             try:
@@ -4243,8 +4269,10 @@ async def get_departures(stop_id: str):
                 rows = []
                 queue = [data]
                 last_update = None
-                while queue:
-                    node = queue.pop(0)
+                queue_index = 0
+                while queue_index < len(queue):
+                    node = queue[queue_index]
+                    queue_index += 1
                     if isinstance(node, list):
                         if node and all(isinstance(item, dict) for item in node) and any(
                             any(key in item for key in (
@@ -4302,11 +4330,20 @@ async def get_departures(stop_id: str):
                     })
                 if normalized:
                     normalized.sort(key=lambda item: str(item.get("estimatedTime") or item.get("theoreticalTime") or ""))
-                    return {"lastUpdate": last_update, "departures": normalized[:30], "count": len(normalized)}
+                    result = {"lastUpdate": last_update, "departures": normalized[:30], "count": len(normalized)}
+                    _departures_cache[cache_key] = {"loaded_at": time.time(), "data": result}
+                    if len(_departures_cache) > 250:
+                        oldest = sorted(_departures_cache, key=lambda key: _departures_cache[key]["loaded_at"])[:50]
+                        for old_key in oldest:
+                            _departures_cache.pop(old_key, None)
+                    return result
                 errors.append(endpoint.rsplit("/", 1)[-1] + ": pusta lista odjazdów")
             except Exception as error:
                 errors.append(endpoint.rsplit("/", 1)[-1] + ": " + str(error)[:140])
 
+    # If ZTM is temporarily slow, show the last successful result instead of an empty panel.
+    if cached and time.time() - cached["loaded_at"] < 90:
+        return {**cached["data"], "cached": True, "stale": True}
     return JSONResponse(status_code=502, content={
         "departures": [],
         "error": "ZTM nie zwrócił teraz danych dla tego słupka. " + " | ".join(errors)
