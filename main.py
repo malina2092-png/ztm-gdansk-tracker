@@ -1689,6 +1689,26 @@ html body #mapVehicleSearchPanel{
   }
   body.mobile-menu-open nav .nav-instagram{padding:8px 8px!important;margin-top:5px!important;font-size:11px!important}
 }
+
+/* Logo marki Transportie — wymuszone widoczne na pasku w każdym motywie. */
+#mapTopBar .map-brand-logo{
+  position:absolute!important;left:14px!important;top:50%!important;
+  transform:translateY(-50%)!important;display:grid!important;place-items:center!important;
+  width:38px!important;height:38px!important;z-index:5!important;
+  opacity:1!important;visibility:visible!important;
+}
+#mapTopBar .map-brand-logo svg{display:block!important;width:100%!important;height:100%!important;overflow:visible}
+#mapTopBar strong{margin-left:48px!important}
+:root[data-theme="christmas"] #mapTopBar strong{
+  position:static!important;left:auto!important;top:auto!important;transform:none!important;
+  margin-left:48px!important;padding:0!important;background:transparent!important;
+}
+@media(max-width:850px){
+  #mapTopBar .map-brand-logo{left:12px!important;width:36px!important;height:36px!important}
+  #mapTopBar strong{margin-left:46px!important}
+  :root[data-theme="christmas"] #mapTopBar strong{margin-left:46px!important}
+}
+
 </style>
 </head>
 <body class="menu-closed">
@@ -1726,7 +1746,7 @@ html body #mapVehicleSearchPanel{
 <main>
 <section id="mapa" class="active">
  <div class="section-head"><div><h2>Mapa pojazdów</h2><div class="hint">Pozycje GPS aktualizowane automatycznie</div></div></div>
- <div id="mapTopBar"><span class="map-brand-logo" aria-hidden="true">🚌</span><strong>Transportie</strong></div>
+ <div id="mapTopBar"><span class="map-brand-logo" aria-hidden="true"><svg viewBox="0 0 48 48" role="img" focusable="false"><defs><linearGradient id="transportieLogoGradient" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#35b978"/><stop offset="1" stop-color="#12633f"/></linearGradient></defs><rect x="1" y="1" width="46" height="46" rx="13" fill="url(#transportieLogoGradient)"/><path d="M12 14.5A4.5 4.5 0 0 1 16.5 10h15a4.5 4.5 0 0 1 4.5 4.5V31H12V14.5Z" fill="#fff"/><path d="M15.5 14h17v10h-17z" fill="#176b46"/><path d="M12 27h24v4H12z" fill="#fff"/><circle cx="18" cy="33" r="3" fill="#173d2b" stroke="#fff" stroke-width="1.5"/><circle cx="30" cy="33" r="3" fill="#173d2b" stroke="#fff" stroke-width="1.5"/><path d="M18 18h12" stroke="#fff" stroke-width="1.5" stroke-linecap="round"/></svg></span><strong>Transportie</strong></div>
  <div id="stopDeparturesOverlay" class="stop-departures-overlay" aria-hidden="true"><div class="stop-departures-backdrop" onclick="closeStopDepartures()"></div><article class="stop-departures-card" role="dialog" aria-modal="true" aria-label="Odjazdy z przystanku"><div class="stop-departures-grabber" aria-label="Przeciągnij, aby zmienić wysokość karty"></div><div id="stopDeparturesContent"></div></article></div>
   <div id="vehicleDetailOverlay" class="vehicle-detail-overlay" aria-hidden="true"><div class="vehicle-detail-backdrop" onclick="closeVehicleDetails()"></div><article class="vehicle-detail-card" role="dialog" aria-modal="true" aria-label="Szczegóły pojazdu"><button class="vehicle-detail-close" type="button" onclick="closeVehicleDetails()" aria-label="Zamknij kartę pojazdu">×</button><div class="vehicle-detail-grabber"></div><div id="vehicleDetailContent"></div></article></div>
  <div class="map-layout">
