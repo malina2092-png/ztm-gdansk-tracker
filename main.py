@@ -2195,10 +2195,16 @@ function initMap(){
 function loadMapLibrary(){
  if(window.L){initMap();if(typeof updateVehicles==='function')updateVehicles();if(typeof loadStops==='function')loadStops();return;}
  const script=document.createElement('script');
- script.src='https://unpkg.com/leaflet/dist/leaflet.js';
+ script.src='https://unpkg.com/leaflet@1.9.4/dist/leaflet.js';
+ script.crossOrigin='anonymous';
  script.async=true;
  script.onload=()=>{initMap();if(typeof updateVehicles==='function')updateVehicles();if(typeof loadStops==='function')loadStops();};
- script.onerror=()=>console.warn('Mapa niedostępna — pozostałe funkcje działają dalej.');
+ script.onerror=()=>{
+  console.error('Nie udało się pobrać biblioteki Leaflet.');
+  const box=document.getElementById('appError');
+  const out=document.getElementById('appErrorText');
+  if(box&&out){box.style.display='block';out.textContent='Nie udało się załadować mapy (Leaflet). Sprawdź połączenie z internetem i odśwież stronę.';}
+ };
  document.head.appendChild(script);
 }
 const markers={};let stopMarkers={};let vehicles=[];let userLocationMarker=null;
