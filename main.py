@@ -117,37 +117,21 @@ def _store_stop_times_cache(cache_key, records):
 
 
 
-TRANSPORTIE_ICON_SVG = """<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512">
-<rect width="512" height="512" rx="112" fill="#063d28"/>
-<g fill="none" stroke="#fff" stroke-width="12" stroke-linecap="round" stroke-linejoin="round">
-<path d="M75 194 283 130q18-6 39-5l91 5q22 1 26 23l8 40 0 156-185 27-187-31z"/>
-<path d="m75 194 187-49q17-5 35-5l106 5q18 1 21 19l5 31-160 3-194 48z"/>
-<path d="m264 145 0 225M424 165l1 178M279 147l-1 214"/>
-<path d="M90 204v125l49 9V191M151 187v153l34 6V178M205 173v176M225 167v188"/>
-<path d="M284 153h129q14 1 15 16l2 67-146 2z"/>
-<path d="M284 254h146v83l-146 20z"/>
-<path d="M282 372 450 349l-7 27-161 26z"/>
-<path d="m74 326 185 34v38L74 366z"/>
-<path d="m74 366 185 32M284 391l158-24"/>
-<path d="M284 402v-28M439 375v-25"/>
-<path d="M103 182l-1-24q0-13 13-17l15-4M399 128l1-17q0-9 10-9l23 1q12 1 14 13l4 25"/>
-<path d="M432 134q24 2 25 23v27M399 128l-1-18"/>
-<path d="M78 192 59 203v24M455 192l16 8v22"/>
-<path d="M108 399v-20M225 421v-23M306 430v-24M417 411v-39"/>
-</g>
-<g fill="#063d28" stroke="#fff" stroke-width="10">
-<circle cx="145" cy="388" r="25"/><circle cx="365" cy="391" r="25"/>
-</g>
-<g fill="#fff">
-<path d="M302 366q7-11 20-12h92l-4 14-108 15z"/>
-<circle cx="302" cy="368" r="5"/><circle cx="323" cy="365" r="5"/><circle cx="344" cy="362" r="5"/>
-<circle cx="414" cy="358" r="5"/><circle cx="432" cy="355" r="5"/>
-</g>
-</svg>""";
-
 @app.get("/icon.svg")
 def transportie_icon_svg():
-    return Response(content=TRANSPORTIE_ICON_SVG, media_type="image/svg+xml", headers={"Cache-Control":"public, max-age=86400"})
+    # Keep the SVG endpoint compatible, while displaying the same finished PNG artwork.
+    return Response(content=(
+        '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512">'
+        '<image href="/transportie-icon.png" width="512" height="512"/>'
+        '</svg>'
+    ), media_type="image/svg+xml", headers={"Cache-Control":"public, max-age=86400"})
+
+@app.get("/transportie-icon.png")
+def transportie_icon_png():
+    icon_path = os.path.join(os.path.dirname(__file__), "transportie-icon.png")
+    with open(icon_path, "rb") as icon_file:
+        return Response(content=icon_file.read(), media_type="image/png",
+                        headers={"Cache-Control":"public, max-age=31536000, immutable"})
 
 @app.get("/manifest.webmanifest")
 def transportie_manifest():
@@ -157,77 +141,19 @@ def transportie_manifest():
         "start_url":"/",
         "scope":"/",
         "display":"standalone",
-        "background_color":"#063d28",
-        "theme_color":"#063d28",
-        "icons":[{"src":"/icon.svg","sizes":"any","type":"image/svg+xml","purpose":"any maskable"}]
-    }, headers={"Cache-Control":"public, max-age=86400"})
-
-def _transportie_png_icon():
-    width = height = 180
-    pixels = bytearray([6, 61, 40] * width * height)
-    white = (255, 255, 255)
-
-    def put(x, y, color=white):
-        if 0 <= x < width and 0 <= y < height:
-            i = (y * width + x) * 3
-            pixels[i:i+3] = bytes(color)
-
-    def line(a, b, thickness=3):
-        x0, y0 = a
-        x1, y1 = b
-        dx, dy = x1-x0, y1-y0
-        steps = max(abs(dx), abs(dy), 1)
-        radius = max(0, thickness//2)
-        for n in range(steps+1):
-            x = round(x0 + dx*n/steps)
-            y = round(y0 + dy*n/steps)
-            for yy in range(y-radius, y+radius+1):
-                for xx in range(x-radius, x+radius+1):
-                    put(xx, yy)
-
-    def circle(cx, cy, radius, thickness=3):
-        for y in range(cy-radius, cy+radius+1):
-            for x in range(cx-radius, cx+radius+1):
-                d = math.hypot(x-cx, y-cy)
-                if radius-thickness <= d <= radius+1:
-                    put(x, y)
-
-    # Side and front silhouette of a Solaris-style city bus.
-    outline = [(19,77),(85,56),(111,48),(145,49),(157,56),(160,67),
-               (164,73),(164,119),(111,136),(20,119),(19,77)]
-    for a,b in zip(outline, outline[1:]):
-        line(a,b,3)
-    for a,b in [
-        ((20,77),(111,58)),((111,58),(145,59)),((145,59),(153,66)),
-        ((153,66),(154,87)),((154,87),(111,91)),
-        ((111,91),(111,130)),((20,105),(111,125)),((111,125),(160,111)),
-        ((31,74),(31,119)),((48,69),(48,123)),((69,63),(69,127)),
-        ((88,58),(88,131)),((20,105),(111,91)),
-        ((111,91),(111,58)),((154,87),(154,116)),
-        ((26,70),(25,59)),((25,59),(36,54)),((36,54),(51,50)),
-        ((132,49),(132,44)),((132,44),(145,44)),((145,44),(151,55)),
-        ((153,66),(163,70)),((163,70),(165,82))
-    ]:
-        line(a,b,3)
-    circle(48,126,9,3)
-    circle(132,130,9,3)
-    # Solaris-style front badge and headlamp details.
-    line((118,120),(145,114),2)
-    circle(119,119,2,2)
-    circle(126,117,2,2)
-    circle(133,115,2,2)
-    raw = b"".join(b"\x00" + bytes(pixels[y*width*3:(y+1)*width*3]) for y in range(height))
-    def chunk(kind, data):
-        return struct.pack(">I", len(data)) + kind + data + struct.pack(">I", zlib.crc32(kind+data) & 0xffffffff)
-    return (b"\x89PNG\r\n\x1a\n" +
-            chunk(b"IHDR", struct.pack(">2I5B", width, height, 8, 2, 0, 0, 0)) +
-            chunk(b"IDAT", zlib.compress(raw, 9)) +
-            chunk(b"IEND", b""))
+        "background_color":"#033919",
+        "theme_color":"#033919",
+        "icons":[
+            {"src":"/transportie-icon.png","sizes":"512x512","type":"image/png","purpose":"any"}
+        ]
+    }, headers={"Cache-Control":"no-cache"})
 
 @app.get("/apple-touch-icon.png")
 def transportie_apple_icon():
-    return Response(content=_transportie_png_icon(), media_type="image/png",
-                    headers={"Cache-Control":"public, max-age=86400"})
+    icon_path = os.path.join(os.path.dirname(__file__), "transportie-icon.png")
+    with open(icon_path, "rb") as icon_file:
+        return Response(content=icon_file.read(), media_type="image/png",
+                        headers={"Cache-Control":"public, max-age=31536000, immutable"})
 
 
 @app.get("/", response_class=HTMLResponse)
@@ -240,8 +166,8 @@ def home():
 <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
 <meta name="theme-color" content="#063d28">
 <link rel="manifest" href="/manifest.webmanifest">
-<link rel="icon" type="image/svg+xml" href="/icon.svg">
-<link rel="apple-touch-icon" href="/apple-touch-icon.png">
+<link rel="icon" type="image/png" href="/transportie-icon.png">
+<link rel="apple-touch-icon" sizes="512x512" href="/apple-touch-icon.png">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
 <title>Transportie</title>
