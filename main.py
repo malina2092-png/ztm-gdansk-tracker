@@ -1657,6 +1657,12 @@ html body #mapVehicleSearchPanel{
 }
 
 
+
+/* Logo Transportie na górnym pasku mapy */
+#mapTopBar{position:relative!important}
+#mapTopBar .map-brand-logo{position:absolute!important;left:16px!important;top:50%!important;transform:translateY(-50%)!important;display:grid!important;place-items:center!important;width:34px!important;height:34px!important;font-size:25px!important;line-height:1!important;z-index:2!important;pointer-events:none!important}
+#mapTopBar strong{font-weight:850!important;letter-spacing:.35px!important}
+@media(max-width:850px){#mapTopBar .map-brand-logo{left:14px!important;width:32px!important;height:32px!important;font-size:24px!important}}
 </style>
 </head>
 <body class="menu-closed">
@@ -1694,7 +1700,7 @@ html body #mapVehicleSearchPanel{
 <main>
 <section id="mapa" class="active">
  <div class="section-head"><div><h2>Mapa pojazdów</h2><div class="hint">Pozycje GPS aktualizowane automatycznie</div></div></div>
- <div id="mapTopBar"><strong>Transportie</strong></div>
+ <div id="mapTopBar"><span class="map-brand-logo" aria-hidden="true">🚌</span><strong>Transportie</strong></div>
  <div id="stopDeparturesOverlay" class="stop-departures-overlay" aria-hidden="true"><div class="stop-departures-backdrop" onclick="closeStopDepartures()"></div><article class="stop-departures-card" role="dialog" aria-modal="true" aria-label="Odjazdy z przystanku"><div class="stop-departures-grabber" aria-label="Przeciągnij, aby zmienić wysokość karty"></div><div id="stopDeparturesContent"></div></article></div>
   <div id="vehicleDetailOverlay" class="vehicle-detail-overlay" aria-hidden="true"><div class="vehicle-detail-backdrop" onclick="closeVehicleDetails()"></div><article class="vehicle-detail-card" role="dialog" aria-modal="true" aria-label="Szczegóły pojazdu"><button class="vehicle-detail-close" type="button" onclick="closeVehicleDetails()" aria-label="Zamknij kartę pojazdu">×</button><div class="vehicle-detail-grabber"></div><div id="vehicleDetailContent"></div></article></div>
  <div class="map-layout">
