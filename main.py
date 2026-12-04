@@ -10,7 +10,12 @@ import math
 from datetime import datetime, timedelta
 from zoneinfo import ZoneInfo
 
-app = FastAPI(title="Transportie")
+app = FastAPI(
+    title="Transportie",
+    # Disable optional OpenTelemetry hooks: the deployed OpenTelemetry API
+    # exposes a get_logger() signature incompatible with FastAPI telemetry.
+    telemetry={"tracing": False, "metrics": False, "logs": False},
+)
 
 GPS_URL = "https://ckan2.multimediagdansk.pl/gpsPositions?v=2"
 VEHICLE_DB_URL = "https://files.cloudgdansk.pl/d/otwarte-dane/ztm/baza-pojazdow.json?v=2"
