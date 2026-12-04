@@ -156,6 +156,21 @@ def transportie_apple_icon():
                         headers={"Cache-Control":"public, max-age=31536000, immutable"})
 
 
+@app.get("/apple-touch-icon-precomposed.png")
+def transportie_apple_icon_precomposed():
+    icon_path = os.path.join(os.path.dirname(__file__), "transportie-icon.png")
+    with open(icon_path, "rb") as icon_file:
+        return Response(content=icon_file.read(), media_type="image/png",
+                        headers={"Cache-Control":"public, max-age=31536000, immutable"})
+
+@app.get("/favicon.ico")
+def transportie_favicon():
+    icon_path = os.path.join(os.path.dirname(__file__), "transportie-icon.png")
+    with open(icon_path, "rb") as icon_file:
+        return Response(content=icon_file.read(), media_type="image/png",
+                        headers={"Cache-Control":"public, max-age=31536000, immutable"})
+
+
 @app.get("/", response_class=HTMLResponse)
 def home():
     return """
@@ -166,7 +181,7 @@ def home():
 <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
 <meta name="theme-color" content="#063d28">
 <link rel="manifest" href="/manifest.webmanifest">
-<link rel="icon" type="image/png" href="/transportie-icon.png">
+<link rel="icon" type="image/png" href="/favicon.ico">
 <link rel="apple-touch-icon" sizes="512x512" href="/apple-touch-icon.png">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
