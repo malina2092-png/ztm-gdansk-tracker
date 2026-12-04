@@ -1,8 +1,9 @@
 from fastapi import FastAPI, Header
 from fastapi.responses import HTMLResponse, JSONResponse, Response
-from PIL import Image, ImageDraw
 import httpx
 import io
+import struct
+import zlib
 import csv
 import zipfile
 import time
@@ -161,34 +162,72 @@ def transportie_manifest():
         "icons":[{"src":"/icon.svg","sizes":"any","type":"image/svg+xml","purpose":"any maskable"}]
     }, headers={"Cache-Control":"public, max-age=86400"})
 
+def _transportie_png_icon():
+    width = height = 180
+    pixels = bytearray([6, 61, 40] * width * height)
+    white = (255, 255, 255)
+
+    def put(x, y, color=white):
+        if 0 <= x < width and 0 <= y < height:
+            i = (y * width + x) * 3
+            pixels[i:i+3] = bytes(color)
+
+    def line(a, b, thickness=3):
+        x0, y0 = a
+        x1, y1 = b
+        dx, dy = x1-x0, y1-y0
+        steps = max(abs(dx), abs(dy), 1)
+        radius = max(0, thickness//2)
+        for n in range(steps+1):
+            x = round(x0 + dx*n/steps)
+            y = round(y0 + dy*n/steps)
+            for yy in range(y-radius, y+radius+1):
+                for xx in range(x-radius, x+radius+1):
+                    put(xx, yy)
+
+    def circle(cx, cy, radius, thickness=3):
+        for y in range(cy-radius, cy+radius+1):
+            for x in range(cx-radius, cx+radius+1):
+                d = math.hypot(x-cx, y-cy)
+                if radius-thickness <= d <= radius+1:
+                    put(x, y)
+
+    # Side and front silhouette of a Solaris-style city bus.
+    outline = [(19,77),(85,56),(111,48),(145,49),(157,56),(160,67),
+               (164,73),(164,119),(111,136),(20,119),(19,77)]
+    for a,b in zip(outline, outline[1:]):
+        line(a,b,3)
+    for a,b in [
+        ((20,77),(111,58)),((111,58),(145,59)),((145,59),(153,66)),
+        ((153,66),(154,87)),((154,87),(111,91)),
+        ((111,91),(111,130)),((20,105),(111,125)),((111,125),(160,111)),
+        ((31,74),(31,119)),((48,69),(48,123)),((69,63),(69,127)),
+        ((88,58),(88,131)),((20,105),(111,91)),
+        ((111,91),(111,58)),((154,87),(154,116)),
+        ((26,70),(25,59)),((25,59),(36,54)),((36,54),(51,50)),
+        ((132,49),(132,44)),((132,44),(145,44)),((145,44),(151,55)),
+        ((153,66),(163,70)),((163,70),(165,82))
+    ]:
+        line(a,b,3)
+    circle(48,126,9,3)
+    circle(132,130,9,3)
+    # Solaris-style front badge and headlamp details.
+    line((118,120),(145,114),2)
+    circle(119,119,2,2)
+    circle(126,117,2,2)
+    circle(133,115,2,2)
+    raw = b"".join(b"\x00" + bytes(pixels[y*width*3:(y+1)*width*3]) for y in range(height))
+    def chunk(kind, data):
+        return struct.pack(">I", len(data)) + kind + data + struct.pack(">I", zlib.crc32(kind+data) & 0xffffffff)
+    return (b"\x89PNG\r\n\x1a\n" +
+            chunk(b"IHDR", struct.pack(">2I5B", width, height, 8, 2, 0, 0, 0)) +
+            chunk(b"IDAT", zlib.compress(raw, 9)) +
+            chunk(b"IEND", b""))
+
 @app.get("/apple-touch-icon.png")
 def transportie_apple_icon():
-    image = Image.new("RGB", (180, 180), "#063d28")
-    draw = ImageDraw.Draw(image)
-    # Clean white outline of a city bus, optimized for the iOS home-screen tile.
-    w = 4
-    draw.rounded_rectangle((2,2,177,177), radius=37, fill="#063d28")
-    draw.line([(19,78),(90,53),(142,54),(155,62),(158,121),(111,135),(20,119),(19,78)], fill="white", width=w, joint="curve")
-    draw.line([(20,78),(91,58),(141,59),(150,66),(151,86),(20,106)], fill="white", width=w, joint="curve")
-    draw.line([(105,59),(105,130)], fill="white", width=w)
-    draw.line([(151,67),(152,116)], fill="white", width=w)
-    draw.line([(31,76),(31,119),(47,122),(47,72)], fill="white", width=w)
-    draw.line([(58,69),(58,124),(73,127),(73,65)], fill="white", width=w)
-    draw.line([(83,63),(83,129)], fill="white", width=w)
-    draw.line([(110,64),(143,65),(146,86),(110,87)], fill="white", width=w)
-    draw.line([(110,93),(152,92),(152,116),(110,125)], fill="white", width=w)
-    draw.line([(20,120),(105,137),(155,124)], fill="white", width=w)
-    draw.line([(22,109),(105,126),(151,116)], fill="white", width=w)
-    draw.line([(19,78),(14,83),(14,93)], fill="white", width=w)
-    draw.line([(156,72),(164,76),(165,88)], fill="white", width=w)
-    draw.ellipse((41,117,60,136), outline="white", width=w)
-    draw.ellipse((119,122,138,141), outline="white", width=w)
-    draw.line([(27,70),(25,57),(36,52),(52,48)], fill="white", width=w)
-    draw.line([(132,54),(132,46),(145,46),(151,55)], fill="white", width=w)
-    draw.line([(151,55),(161,58),(163,70)], fill="white", width=w)
-    out = io.BytesIO()
-    image.save(out, format="PNG", optimize=True)
-    return Response(content=out.getvalue(), media_type="image/png", headers={"Cache-Control":"public, max-age=31536000, immutable"})
+    return Response(content=_transportie_png_icon(), media_type="image/png",
+                    headers={"Cache-Control":"public, max-age=86400"})
 
 
 @app.get("/", response_class=HTMLResponse)
