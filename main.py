@@ -1768,6 +1768,53 @@ html body #mapVehicleSearchPanel{
 @media(min-width:851px){
  body:not(.menu-closed) nav{max-height:76vh!important;overflow-y:auto!important}
 }
+
+/* Naprawa górnej strefy i mobilnego menu: nadpisanie reguł menu-closed. */
+html{background:#242627!important;min-height:100%!important}
+body{background:#242627!important}
+@media(max-width:850px){
+ html,body{background:#242627!important}
+ #mapTopBar{
+  top:0!important;left:0!important;right:0!important;
+  height:calc(54px + env(safe-area-inset-top,0px))!important;
+  min-height:calc(54px + env(safe-area-inset-top,0px))!important;
+  padding:env(safe-area-inset-top,0px) 16px 0 56px!important;
+  background:#242627!important;background-image:none!important;
+  z-index:99999!important;display:flex!important;visibility:visible!important;opacity:1!important;
+ }
+ #mapTopBar .map-brand-logo{top:calc(env(safe-area-inset-top,0px) + 27px)!important}
+ #mapTopBar strong{display:block!important;visibility:visible!important;color:#f4f6f5!important}
+ body.mobile-menu-open nav{
+  display:flex!important;visibility:visible!important;opacity:1!important;
+  transform:none!important;pointer-events:auto!important;
+  position:fixed!important;z-index:99990!important;
+  left:10px!important;right:10px!important;
+  top:calc(env(safe-area-inset-top,0px) + 64px)!important;
+  bottom:calc(82px + env(safe-area-inset-bottom,0px))!important;
+  width:auto!important;height:auto!important;
+  max-height:calc(100dvh - env(safe-area-inset-top,0px) - env(safe-area-inset-bottom,0px) - 154px)!important;
+  min-height:0!important;overflow-y:auto!important;overflow-x:hidden!important;
+  padding:8px!important;gap:3px!important;flex-direction:column!important;
+  border-radius:12px!important;background:rgba(25,27,28,.98)!important;
+ }
+ body.mobile-menu-open nav .nav-brand{
+  display:flex!important;flex:0 0 auto!important;
+  padding:3px 6px 7px!important;margin:0 0 2px!important;gap:7px!important;
+ }
+ body.mobile-menu-open nav .nav-brand-icon{width:28px!important;height:28px!important;font-size:16px!important}
+ body.mobile-menu-open nav .nav-brand strong{font-size:13px!important}
+ body.mobile-menu-open nav .nav-brand small{font-size:9px!important}
+ body.mobile-menu-open nav button,body.mobile-menu-open nav a{
+  display:flex!important;flex:0 0 auto!important;width:100%!important;
+  min-height:30px!important;height:30px!important;
+  padding:5px 8px!important;font-size:11px!important;line-height:1.15!important;
+  gap:7px!important;white-space:normal!important;
+ }
+ body.mobile-menu-open nav .nav-instagram{
+  min-height:29px!important;height:29px!important;padding:5px 8px!important;
+  margin-top:3px!important;font-size:10px!important;
+ }
+}
 </style>
 </head>
 <body class="menu-closed">
