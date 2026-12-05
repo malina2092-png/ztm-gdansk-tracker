@@ -144,7 +144,7 @@ def transportie_manifest():
         "background_color":"#033919",
         "theme_color":"#033919",
         "icons":[
-            {"src":"/transportie-icon.png","sizes":"512x512","type":"image/png","purpose":"any"}
+            {"src":"/transportie-icon.png","sizes":"128x128","type":"image/png","purpose":"any"}
         ]
     }, headers={"Cache-Control":"no-cache"})
 
@@ -181,11 +181,18 @@ def home():
 <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
 <meta name="theme-color" content="#063d28">
 <link rel="manifest" href="/manifest.webmanifest">
-<link rel="icon" type="image/png" href="/favicon.ico">
-<link rel="apple-touch-icon" sizes="512x512" href="/apple-touch-icon.png">
+<link rel="icon" type="image/png" href="/favicon.ico?v=4">
+<link rel="apple-touch-icon" sizes="180x180" href="/apple-touch-icon.png?v=4">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
-<title>Transportie</title>
+<title>Transportie – mapa komunikacji miejskiej Gdańska</title>
+<meta name="description" content="Śledź na żywo autobusy i tramwaje ZTM Gdańsk w Transportie.">
+<meta property="og:type" content="website">
+<meta property="og:title" content="Transportie – komunikacja miejska Gdańska">
+<meta property="og:description" content="Mapa na żywo autobusów i tramwajów ZTM Gdańsk.">
+<meta property="og:url" content="https://ztm-gdansk-tracker.onrender.com/">
+<meta property="og:image" content="https://ztm-gdansk-tracker.onrender.com/transportie-icon.png?v=4">
+<meta name="twitter:card" content="summary">
 <link rel="stylesheet" href="https://unpkg.com/leaflet/dist/leaflet.css">
 <style>
 :root{--bg:#f4f7fb;--surface:rgba(255,255,255,.88);--ink:#17243a;--muted:#718096;--line:#e7edf5;--blue:#3978e8;--blue-soft:#eaf1ff;--shadow:0 12px 34px rgba(34,55,91,.08)}
@@ -2066,21 +2073,21 @@ html,body{overscroll-behavior-y:auto}
   #wyszukiwarka .map-search-input-wrap input{font-size:14px!important}
 }
 
-</style>
+\n/* Spójne, właściwe logo Transportie zamiast emoji. */\n.transportie-logo-img{display:block;width:100%;height:100%;object-fit:contain;border-radius:10px}\n#mapTopBar .map-brand-logo{width:36px!important;height:36px!important;font-size:0!important;overflow:hidden;border-radius:9px}\n#mapTopBar .map-brand-logo .transportie-logo-img{width:100%;height:100%;object-fit:cover}\nheader .logo{background:none!important;box-shadow:none!important}\nheader .logo .transportie-logo-img{width:46px;height:46px;object-fit:cover;border-radius:15px}\nnav .nav-brand-icon{background:transparent!important}\nnav .nav-brand-icon .transportie-logo-img{width:39px;height:39px;object-fit:cover;border-radius:11px}\n</style>
 </head>
 <body class="menu-closed">
 <div id="holidayDecor" aria-hidden="true"><div class="holiday-lights"></div><div class="holiday-tree">🎄</div></div>
-<div id="mapTopBar" role="banner"><span class="map-brand-logo" aria-hidden="true">🚌</span><strong>Transportie</strong></div>
+<div id="mapTopBar" role="banner"><span class="map-brand-logo" aria-hidden="true"><img class="transportie-logo-img" src="/transportie-icon.png?v=4" alt=""></span><strong>Transportie</strong></div>
 <button id="menuToggle" onclick="toggleMenu()" aria-label="Otwórz lub zamknij menu">☰</button>\n
 
 <div id="mapZoom" aria-label="Przybliżenie mapy"><button type="button" onclick="zoomMap(1)" aria-label="Przybliż">+</button><button type="button" onclick="zoomMap(-1)" aria-label="Oddal">−</button></div>
 <button id="myLocation" onclick="locateUser()" aria-label="Pokaż moją lokalizację"><span class="loc-icon" aria-hidden="true"><svg viewBox="0 0 32 32" width="27" height="27" fill="none" xmlns="http://www.w3.org/2000/svg"><circle cx="16" cy="16" r="9" stroke="currentColor" stroke-width="2.2"/><circle cx="16" cy="16" r="3.2" fill="currentColor"/><path d="M16 2.5v6M16 23.5v6M2.5 16h6M23.5 16h6" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"/></svg></span></button>
 <header>
- <div class="brand"><div class="logo">🚌</div><div><h1>Transportie</h1><div class="subtitle">Gdańsk · tracker komunikacji miejskiej</div></div></div>
+ <div class="brand"><div class="logo"><img class="transportie-logo-img" src="/transportie-icon.png?v=4" alt="Transportie"></div><div><h1>Transportie</h1><div class="subtitle">Gdańsk · tracker komunikacji miejskiej</div></div></div>
  <div class="live-pill"><span class="dot"></span><span id="connection">Łączenie z GPS</span></div>
 </header>
 <nav>
- <div class="nav-brand"><div class="nav-brand-icon">🚌</div><div><strong>Transportie</strong><small>Gdańsk · komunikacja miejska</small></div></div>
+ <div class="nav-brand"><div class="nav-brand-icon"><img class="transportie-logo-img" src="/transportie-icon.png?v=4" alt=""></div><div><strong>Transportie</strong><small>Gdańsk · komunikacja miejska</small></div></div>
  <button class="active" onclick="showSection('mapa',this)">▦ Mapa</button>
  <button onclick="showSection('ulubione',this)">⭐ Ulubione</button>
  <button onclick="showSection('wyjechalo',this)">🚌 Co wyjechało</button>
@@ -2193,7 +2200,7 @@ html,body{overscroll-behavior-y:auto}
   const out=document.getElementById('appErrorText');
   if(box&&out){box.style.display='block';out.textContent=String(message||'Nieznany błąd');}
  }
- window.addEventListener('error',function(e){report((e.message||'Błąd JavaScript')+(e.filename?' · '+e.filename.split('/').pop():'')+(e.lineno?':'+e.lineno:''));});
+ window.addEventListener('error',function(e){const message=e.message||'Błąd JavaScript';if(message==='Script error.'&&!e.filename&&!e.lineno){console.warn('Safari ukrył szczegóły błędu skryptu z innego źródła.');return;}report(message+(e.filename?' · '+e.filename.split('/').pop():'')+(e.lineno?':'+e.lineno:''));});
  window.addEventListener('unhandledrejection',function(e){report('Promise: '+(e.reason&&e.reason.message||e.reason||'błąd'));});
 })();
 </script>
