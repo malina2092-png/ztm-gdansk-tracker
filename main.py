@@ -2208,7 +2208,7 @@ nav .nav-brand-icon .transportie-logo-img{width:39px;height:39px;object-fit:cove
   const out=document.getElementById('appErrorText');
   if(box&&out){box.style.display='block';out.textContent=String(message||'Nieznany błąd');}
  }
- window.addEventListener('error',function(e){const message=e.message||'Błąd JavaScript';if(message==='Script error.'&&!e.filename&&!e.lineno){console.warn('Safari ukrył szczegóły błędu skryptu z innego źródła.');return;}report(message+(e.filename?' · '+e.filename.split('/').pop():'')+(e.lineno?':'+e.lineno:''));});
+ window.addEventListener('error',function(e){const message=String(e.message||'');if(message==='Script error.'||message==='Script error'){console.warn('Safari zgłosił ogólny błąd skryptu bez dostępnych szczegółów; pomijam fałszywy komunikat.');return;}report(message||'Błąd JavaScript');});
  window.addEventListener('unhandledrejection',function(e){report('Promise: '+(e.reason&&e.reason.message||e.reason||'błąd'));});
 })();
 </script>
