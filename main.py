@@ -2096,11 +2096,16 @@ nav .nav-brand-icon .transportie-logo-img{width:39px;height:39px;object-fit:cove
   padding:env(safe-area-inset-top,0px) 16px 0 58px!important;
   overflow:visible!important;isolation:isolate!important;
  }
+ :root[data-theme="christmas"] #mapTopBar{
+  display:flex!important;flex-direction:row!important;
+  align-items:center!important;justify-content:flex-start!important;
+  padding-left:13px!important;
+ }
  :root[data-theme="christmas"] #mapTopBar .map-brand-logo{
-  position:absolute!important;left:13px!important;
-  top:calc(env(safe-area-inset-top,0px) + 29px)!important;
-  transform:translateY(-50%)!important;
-  width:34px!important;height:34px!important;
+  position:relative!important;left:auto!important;right:auto!important;
+  top:auto!important;bottom:auto!important;transform:none!important;
+  flex:0 0 34px!important;width:34px!important;height:34px!important;
+  margin:0 11px 0 0!important;
   display:grid!important;place-items:center!important;
   z-index:2147483001!important;visibility:visible!important;opacity:1!important;
  }
