@@ -2086,6 +2086,29 @@ header .logo{background:none!important;box-shadow:none!important}
 header .logo .transportie-logo-img{width:46px;height:46px;object-fit:cover;border-radius:15px}
 nav .nav-brand-icon{background:transparent!important}
 nav .nav-brand-icon .transportie-logo-img{width:39px;height:39px;object-fit:cover;border-radius:11px}
+/* Motyw świąteczny: logo pozostaje na wierzchu zielonego paska, nie pod nim. */
+@media(max-width:850px){
+ :root[data-theme="christmas"] #mapTopBar{
+  position:fixed!important;top:0!important;left:0!important;right:0!important;
+  height:calc(64px + env(safe-area-inset-top,0px))!important;
+  min-height:calc(64px + env(safe-area-inset-top,0px))!important;
+  padding:env(safe-area-inset-top,0px) 16px 0 58px!important;
+  overflow:visible!important;isolation:isolate!important;
+ }
+ :root[data-theme="christmas"] #mapTopBar .map-brand-logo{
+  position:absolute!important;left:13px!important;
+  top:calc(env(safe-area-inset-top,0px) + 32px)!important;
+  transform:translateY(-50%)!important;
+  width:34px!important;height:34px!important;
+  display:grid!important;place-items:center!important;
+  z-index:2147483001!important;visibility:visible!important;opacity:1!important;
+ }
+ :root[data-theme="christmas"] #mapTopBar .map-brand-logo .transportie-logo-img{
+  display:block!important;width:100%!important;height:100%!important;
+  object-fit:cover!important;visibility:visible!important;opacity:1!important;
+ }
+}
+
 </style>
 </head>
 <body class="menu-closed">
