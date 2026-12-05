@@ -2097,7 +2097,7 @@ nav .nav-brand-icon .transportie-logo-img{width:39px;height:39px;object-fit:cove
  }
  :root[data-theme="christmas"] #mapTopBar .map-brand-logo{
   position:absolute!important;left:13px!important;
-  top:calc(env(safe-area-inset-top,0px) + 32px)!important;
+  top:50%!important;
   transform:translateY(-50%)!important;
   width:34px!important;height:34px!important;
   display:grid!important;place-items:center!important;
