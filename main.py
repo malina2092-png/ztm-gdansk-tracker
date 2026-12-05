@@ -2090,14 +2090,15 @@ nav .nav-brand-icon .transportie-logo-img{width:39px;height:39px;object-fit:cove
 @media(max-width:850px){
  :root[data-theme="christmas"] #mapTopBar{
   position:fixed!important;top:0!important;left:0!important;right:0!important;
-  height:calc(64px + env(safe-area-inset-top,0px))!important;
-  min-height:calc(64px + env(safe-area-inset-top,0px))!important;
+  box-sizing:border-box!important;
+  height:calc(58px + env(safe-area-inset-top,0px))!important;
+  min-height:calc(58px + env(safe-area-inset-top,0px))!important;
   padding:env(safe-area-inset-top,0px) 16px 0 58px!important;
   overflow:visible!important;isolation:isolate!important;
  }
  :root[data-theme="christmas"] #mapTopBar .map-brand-logo{
   position:absolute!important;left:13px!important;
-  top:50%!important;
+  top:calc(env(safe-area-inset-top,0px) + 29px)!important;
   transform:translateY(-50%)!important;
   width:34px!important;height:34px!important;
   display:grid!important;place-items:center!important;
