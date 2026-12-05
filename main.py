@@ -2073,7 +2073,15 @@ html,body{overscroll-behavior-y:auto}
   #wyszukiwarka .map-search-input-wrap input{font-size:14px!important}
 }
 
-\n/* Spójne, właściwe logo Transportie zamiast emoji. */\n.transportie-logo-img{display:block;width:100%;height:100%;object-fit:contain;border-radius:10px}\n#mapTopBar .map-brand-logo{width:36px!important;height:36px!important;font-size:0!important;overflow:hidden;border-radius:9px}\n#mapTopBar .map-brand-logo .transportie-logo-img{width:100%;height:100%;object-fit:cover}\nheader .logo{background:none!important;box-shadow:none!important}\nheader .logo .transportie-logo-img{width:46px;height:46px;object-fit:cover;border-radius:15px}\nnav .nav-brand-icon{background:transparent!important}\nnav .nav-brand-icon .transportie-logo-img{width:39px;height:39px;object-fit:cover;border-radius:11px}\n</style>
+/* Spójne, właściwe logo Transportie zamiast emoji. */
+.transportie-logo-img{display:block;width:100%;height:100%;object-fit:contain;border-radius:10px}
+#mapTopBar .map-brand-logo{width:36px!important;height:36px!important;font-size:0!important;overflow:hidden;border-radius:9px}
+#mapTopBar .map-brand-logo .transportie-logo-img{width:100%;height:100%;object-fit:cover}
+header .logo{background:none!important;box-shadow:none!important}
+header .logo .transportie-logo-img{width:46px;height:46px;object-fit:cover;border-radius:15px}
+nav .nav-brand-icon{background:transparent!important}
+nav .nav-brand-icon .transportie-logo-img{width:39px;height:39px;object-fit:cover;border-radius:11px}
+</style>
 </head>
 <body class="menu-closed">
 <div id="holidayDecor" aria-hidden="true"><div class="holiday-lights"></div><div class="holiday-tree">🎄</div></div>
