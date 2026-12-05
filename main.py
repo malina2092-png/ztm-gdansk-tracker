@@ -1918,6 +1918,11 @@ html,body{background:#242627!important}
  transform:translateY(-50%)!important;display:grid!important;
  place-items:center!important;width:32px!important;height:32px!important;
  font-size:24px!important;line-height:1!important;
+ z-index:10!important;overflow:visible!important;
+}
+#mapTopBar .map-brand-logo .transportie-logo-img{
+ position:relative!important;z-index:11!important;display:block!important;
+ width:100%!important;height:100%!important;object-fit:cover!important;
 }
 #mapTopBar strong{
  display:block!important;visibility:visible!important;opacity:1!important;
