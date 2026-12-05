@@ -2115,6 +2115,27 @@ nav .nav-brand-icon .transportie-logo-img{width:39px;height:39px;object-fit:cove
  }
 }
 
+
+/* FIX: w motywie świątecznym logo obrazkowe ma być POD górnym paskiem,
+   a nie przyklejone do samej górnej krawędzi i zasłonięte przez safe-area iOS. */
+@media(max-width:850px){
+ :root[data-theme="christmas"] #mapTopBar .map-brand-logo{
+  position:fixed!important;
+  top:calc(env(safe-area-inset-top,0px) + 62px)!important;
+  left:14px!important;right:auto!important;bottom:auto!important;
+  transform:none!important;
+  width:36px!important;height:36px!important;flex:0 0 36px!important;
+  margin:0!important;padding:0!important;
+  display:grid!important;place-items:center!important;
+  z-index:2147483001!important;
+  visibility:visible!important;opacity:1!important;overflow:hidden!important;
+ }
+ :root[data-theme="christmas"] #mapTopBar .map-brand-logo .transportie-logo-img{
+  display:block!important;width:100%!important;height:100%!important;
+  object-fit:cover!important;visibility:visible!important;opacity:1!important;
+ }
+}
+
 </style>
 </head>
 <body class="menu-closed">
