@@ -144,7 +144,7 @@ def transportie_manifest():
         "background_color":"#033919",
         "theme_color":"#033919",
         "icons":[
-            {"src":"/transportie-icon.png?v=5","sizes":"180x180","type":"image/png","purpose":"any"}
+            {"src":"/transportie-icon.png?v=6","sizes":"180x180","type":"image/png","purpose":"any"}
         ]
     }, headers={"Cache-Control":"no-cache"})
 
@@ -181,8 +181,8 @@ def home():
 <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
 <meta name="theme-color" content="#063d28">
 <link rel="manifest" href="/manifest.webmanifest">
-<link rel="icon" type="image/png" href="/favicon.ico?v=5">
-<link rel="apple-touch-icon" sizes="180x180" href="/apple-touch-icon.png?v=5">
+<link rel="icon" type="image/png" href="/favicon.ico?v=6">
+<link rel="apple-touch-icon" sizes="180x180" href="/apple-touch-icon.png?v=6">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
 <title>Transportie – mapa komunikacji miejskiej Gdańska</title>
@@ -191,7 +191,7 @@ def home():
 <meta property="og:title" content="Transportie – komunikacja miejska Gdańska">
 <meta property="og:description" content="Mapa na żywo autobusów i tramwajów ZTM Gdańsk.">
 <meta property="og:url" content="https://ztm-gdansk-tracker.onrender.com/">
-<meta property="og:image" content="https://ztm-gdansk-tracker.onrender.com/transportie-icon.png?v=5">
+<meta property="og:image" content="https://ztm-gdansk-tracker.onrender.com/transportie-icon.png?v=6">
 <meta name="twitter:card" content="summary">
 <link rel="stylesheet" href="https://unpkg.com/leaflet/dist/leaflet.css">
 <style>
@@ -2085,17 +2085,17 @@ nav .nav-brand-icon .transportie-logo-img{width:39px;height:39px;object-fit:cove
 </head>
 <body class="menu-closed">
 <div id="holidayDecor" aria-hidden="true"><div class="holiday-lights"></div><div class="holiday-tree">🎄</div></div>
-<div id="mapTopBar" role="banner"><span class="map-brand-logo" aria-hidden="true"><img class="transportie-logo-img" src="/transportie-icon.png?v=5" alt=""></span><strong>Transportie</strong></div>
+<div id="mapTopBar" role="banner"><span class="map-brand-logo" aria-hidden="true"><img class="transportie-logo-img" src="/transportie-icon.png?v=6" alt=""></span><strong>Transportie</strong></div>
 <button id="menuToggle" onclick="toggleMenu()" aria-label="Otwórz lub zamknij menu">☰</button>\n
 
 <div id="mapZoom" aria-label="Przybliżenie mapy"><button type="button" onclick="zoomMap(1)" aria-label="Przybliż">+</button><button type="button" onclick="zoomMap(-1)" aria-label="Oddal">−</button></div>
 <button id="myLocation" onclick="locateUser()" aria-label="Pokaż moją lokalizację"><span class="loc-icon" aria-hidden="true"><svg viewBox="0 0 32 32" width="27" height="27" fill="none" xmlns="http://www.w3.org/2000/svg"><circle cx="16" cy="16" r="9" stroke="currentColor" stroke-width="2.2"/><circle cx="16" cy="16" r="3.2" fill="currentColor"/><path d="M16 2.5v6M16 23.5v6M2.5 16h6M23.5 16h6" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"/></svg></span></button>
 <header>
- <div class="brand"><div class="logo"><img class="transportie-logo-img" src="/transportie-icon.png?v=5" alt="Transportie"></div><div><h1>Transportie</h1><div class="subtitle">Gdańsk · tracker komunikacji miejskiej</div></div></div>
+ <div class="brand"><div class="logo"><img class="transportie-logo-img" src="/transportie-icon.png?v=6" alt="Transportie"></div><div><h1>Transportie</h1><div class="subtitle">Gdańsk · tracker komunikacji miejskiej</div></div></div>
  <div class="live-pill"><span class="dot"></span><span id="connection">Łączenie z GPS</span></div>
 </header>
 <nav>
- <div class="nav-brand"><div class="nav-brand-icon"><img class="transportie-logo-img" src="/transportie-icon.png?v=5" alt=""></div><div><strong>Transportie</strong><small>Gdańsk · komunikacja miejska</small></div></div>
+ <div class="nav-brand"><div class="nav-brand-icon"><img class="transportie-logo-img" src="/transportie-icon.png?v=6" alt=""></div><div><strong>Transportie</strong><small>Gdańsk · komunikacja miejska</small></div></div>
  <button class="active" onclick="showSection('mapa',this)">▦ Mapa</button>
  <button onclick="showSection('ulubione',this)">⭐ Ulubione</button>
  <button onclick="showSection('wyjechalo',this)">🚌 Co wyjechało</button>
