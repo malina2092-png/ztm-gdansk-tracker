@@ -2625,8 +2625,8 @@ async function loadVehicleRouteStops(routeId,tripId,vehicleCode,vehicle){
    return;
   }
   const currentIndex=Number(data.currentIndex||0);
-  const previousBus=box.querySelector('.course-live-bus');
-  const previousBusY=previousBus?parseFloat(previousBus.style.top):NaN;
+  // Pozycję busika wyliczamy od nowa względem aktualnego układu karty.
+  // Stara współrzędna px po odświeżeniu lub przewinięciu listy powodowała uciekanie ikonki.
   const routePoints=stops.filter(stop=>Number.isFinite(Number(stop.lat))&&Number.isFinite(Number(stop.lon))).map(stop=>[Number(stop.lat),Number(stop.lon)]);
   if(vehicleRoutePolyline&&map){map.removeLayer(vehicleRoutePolyline);vehicleRoutePolyline=null;}
   if(map&&routePoints.length>1){vehicleRoutePolyline=L.polyline(routePoints,{color:'#00a56a',weight:5,opacity:.92,lineCap:'round',lineJoin:'round'}).addTo(map);}
@@ -2661,12 +2661,9 @@ async function loadVehicleRouteStops(routeId,tripId,vehicleCode,vehicle){
    const bus=document.createElement('span');bus.className='course-live-bus';bus.setAttribute('aria-label',fraction>0.08?'Pojazd pomiędzy przystankami':'Pojazd na przystanku');
    bus.innerHTML='<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 3h14a2 2 0 0 1 2 2v12a2 2 0 0 1-2 2v2h-2v-2H7v2H5v-2a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2zm0 2v7h14V5H5zm2 9a1.5 1.5 0 1 0 0 3 1.5 1.5 0 0 0 0-3zm10 0a1.5 1.5 0 1 0 0 3 1.5 1.5 0 0 0 0-3z"/></svg>';
    bus.style.left=x+'px';
-   bus.style.transition='top 14s linear,left 14s linear';
-   bus.style.top=Number.isFinite(previousBusY)?previousBusY+'px':y+'px';
+   bus.style.transition='top .7s ease-out,left .7s ease-out';
+   bus.style.top=y+'px';
    box.appendChild(bus);
-   if(Number.isFinite(previousBusY)){
-    requestAnimationFrame(()=>{if(bus.isConnected)bus.style.top=y+'px';});
-   }
   }
 
   if(currentIndex>0){
