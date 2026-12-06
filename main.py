@@ -2661,9 +2661,23 @@ async function loadVehicleRouteStops(routeId,tripId,vehicleCode,vehicle){
    const bus=document.createElement('span');bus.className='course-live-bus';bus.setAttribute('aria-label',fraction>0.08?'Pojazd pomiędzy przystankami':'Pojazd na przystanku');
    bus.innerHTML='<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 3h14a2 2 0 0 1 2 2v12a2 2 0 0 1-2 2v2h-2v-2H7v2H5v-2a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2zm0 2v7h14V5H5zm2 9a1.5 1.5 0 1 0 0 3 1.5 1.5 0 0 0 0-3zm10 0a1.5 1.5 0 1 0 0 3 1.5 1.5 0 0 0 0-3z"/></svg>';
    bus.style.left=x+'px';
-   bus.style.transition='top .7s ease-out,left .7s ease-out';
-   bus.style.top=y+'px';
+   // Animacja zawsze rozpoczyna się przy pierwszym (górnym) przystanku
+   // i jedzie w dół listy do aktualnej pozycji pojazdu.
+   const firstMarker=markerCenter(0);
+   const startY=firstMarker?firstMarker.y:y;
+   bus.style.transition='none';
+   bus.style.top=startY+'px';
    box.appendChild(bus);
+   if(y>startY+1){
+    requestAnimationFrame(()=>requestAnimationFrame(()=>{
+     if(bus.isConnected){
+      bus.style.transition='top 2.2s cubic-bezier(.22,.7,.25,1)';
+      bus.style.top=y+'px';
+     }
+    }));
+   }else{
+    bus.style.top=y+'px';
+   }
   }
 
   if(currentIndex>0){
