@@ -4452,7 +4452,7 @@ async def get_stop_schedule(stop_id: str):
 @app.get("/api/line-schedule/{route_id}")
 async def get_line_schedule(route_id: str, date: str = ""):
     """Return today's timetable grouped into individual courses for one line."""
-    global _stops_cache, _stops_loaded_at, _stops_in_trips_cache, _stops_in_trips_loaded_at, _line_schedule_cache
+    global _stops_cache, _stops_loaded_at, _line_schedule_cache
     try:
         today = datetime.now(ZoneInfo("Europe/Warsaw")).strftime("%Y-%m-%d")
         if date:
@@ -4495,20 +4495,6 @@ async def get_line_schedule(route_id: str, date: str = ""):
                             stop_rows = sorted(dated, key=lambda item: item[0])[-1][1]
                 _stops_cache = _trim_records_in_place(stop_rows, _STOPS_FIELDS)
                 _stops_loaded_at = time.time()
-            if not _stops_in_trips_cache or time.time() - _stops_in_trips_loaded_at > 86400:
-                trips_response = await client.get(STOPS_IN_TRIPS_URL)
-                trips_response.raise_for_status()
-                raw_trips = trips_response.json()
-                trip_rows = raw_trips if isinstance(raw_trips, list) else []
-                if isinstance(raw_trips, dict):
-                    trip_rows = raw_trips.get("stopsInTrip") or raw_trips.get("results") or raw_trips.get("data") or []
-                    if not trip_rows:
-                        dated = [(key, value.get("stopsInTrip")) for key, value in raw_trips.items()
-                                 if isinstance(value, dict) and isinstance(value.get("stopsInTrip"), list)]
-                        if dated:
-                            trip_rows = sorted(dated, key=lambda item: item[0])[-1][1]
-                _stops_in_trips_cache = _trim_records_in_place(trip_rows, _STOPS_IN_TRIPS_FIELDS)
-                _stops_in_trips_loaded_at = time.time()
 
         stop_lookup = {}
         for item in _stops_cache:
@@ -4517,11 +4503,6 @@ async def get_line_schedule(route_id: str, date: str = ""):
             sid = item.get("stopId", item.get("stop_id", item.get("id")))
             if sid is not None:
                 stop_lookup[str(sid)] = item.get("stopName") or item.get("stopDesc") or item.get("stop_name") or "Przystanek"
-        trip_stops = {}
-        for item in _stops_in_trips_cache:
-            if not isinstance(item, dict) or str(item.get("routeId")) != str(route_id):
-                continue
-            trip_stops.setdefault(str(item.get("tripId")), []).append(item)
         grouped = {}
         for row in rows if isinstance(rows, list) else []:
             if not isinstance(row, dict):
@@ -4542,20 +4523,15 @@ async def get_line_schedule(route_id: str, date: str = ""):
             if not stops:
                 continue
             last_name = ""
-            ordered_trip_stops = sorted(trip_stops.get(trip_id, []), key=lambda item: int(item.get("stopSequence") or 0))
-            if ordered_trip_stops:
-                last_name = stop_lookup.get(str(ordered_trip_stops[-1].get("stopId")), "")
             courses.append({"tripId": trip_id, "service": service, "order": order,
                             "direction": last_name or stops[-1]["name"],
                             "start": next((stop["time"] for stop in stops if stop["time"]), ""),
                             "stops": stops})
         courses.sort(key=lambda item: (item["start"] or "99:99", item["service"], item["order"]))
         result = {"date": today, "courses": courses, "count": len(courses)}
+        # Retain only the most recently opened line timetable to cap RAM use.
+        _line_schedule_cache.clear()
         _line_schedule_cache[cache_key] = {"loaded_at": time.time(), "data": result}
-        if len(_line_schedule_cache) > 4:
-            oldest_keys = sorted(_line_schedule_cache, key=lambda key: _line_schedule_cache[key].get("loaded_at", 0))[:-4]
-            for old_key in oldest_keys:
-                _line_schedule_cache.pop(old_key, None)
         return result
     except Exception as error:
         return JSONResponse(status_code=502, content={"courses": [], "error": str(error)})
