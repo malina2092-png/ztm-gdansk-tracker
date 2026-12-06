@@ -3789,6 +3789,8 @@ async def get_vehicle_route(route_id: str, trip_id: str, lat: float = None, lon:
         # Match timetable to the live vehicle, tolerating different tripId formats.
         scheduled_by_stop = {}
         scheduled_by_sequence = {}
+        demand_by_stop = {}
+        demand_by_sequence = {}
         schedule_row_count = 0
         schedule_match = "none"
         schedule_diagnostics = {
