@@ -2143,6 +2143,14 @@ nav .nav-brand-icon .transportie-logo-img{width:39px;height:39px;object-fit:cove
 
 /* Rozkłady jazdy — przeglądarka linii w stylu tablic ZTM */
 .schedule-browser{padding:clamp(12px,2vw,22px);overflow:visible}.schedule-toolbar{display:grid;grid-template-columns:minmax(150px,220px) minmax(180px,1fr);gap:14px;align-items:end;margin-bottom:18px}.schedule-toolbar input{width:100%;min-height:44px;margin-top:6px}.schedule-line-groups{display:grid;gap:22px}.schedule-line-group h3{display:flex;align-items:center;gap:10px;font-size:18px;margin:0 0 12px}.schedule-type-icon{width:38px;height:38px;border-radius:50%;display:grid;place-items:center;background:#2563a6;color:#fff;font-size:11px;font-weight:900;flex:none}.schedule-type-icon.tram{border-radius:7px;background:#b91c1c}.schedule-line-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(68px,1fr));gap:9px}.schedule-line-button{min-height:62px;border:1px solid var(--line);border-radius:9px;background:var(--surface);color:var(--ink);font-size:19px;font-weight:650;cursor:pointer;transition:border-color .15s,background .15s}.schedule-line-button:hover,.schedule-line-button.selected{border:2px solid var(--blue);background:var(--blue-soft)}.schedule-line-button.has-alert{border:2px solid #c51616}.schedule-line-button.has-alert.selected{border-color:#c51616}.schedule-line-button small{display:block;font-size:9px;color:var(--muted);font-weight:600;margin-top:2px}.schedule-back{border:0;background:transparent;color:var(--blue);font:inherit;font-weight:700;padding:8px 0;cursor:pointer}.schedule-line-title{display:flex;align-items:center;gap:12px;flex-wrap:wrap;margin:14px 0}.schedule-line-title h3{font-size:24px;margin:0}.schedule-date-label{color:var(--muted);font-size:12px}.schedule-direction{padding:14px 0;border-top:1px solid var(--line)}.schedule-direction h4{font-size:17px;margin:0 0 10px}.schedule-course{border:1px solid var(--line);border-radius:9px;margin:8px 0;overflow:hidden}.schedule-course summary{padding:12px 14px;background:var(--surface);cursor:pointer}.schedule-course[open] summary{border-bottom:1px solid var(--line)}.schedule-stop-list{padding:8px 14px}.schedule-stop-row{font-size:14px;padding:9px 0}@media(max-width:600px){.schedule-toolbar{grid-template-columns:1fr 1fr;gap:8px}.schedule-line-grid{grid-template-columns:repeat(4,minmax(0,1fr));gap:7px}.schedule-line-button{min-height:58px}.schedule-browser{padding:12px}.schedule-line-title h3{font-size:21px}}
+
+/* Rozkłady: niezależne przewijanie w mobilnym układzie aplikacji */
+@media(max-width:850px){
+ #rozklady.active{display:block!important;position:absolute!important;inset:0!important;width:100%!important;height:100%!important;min-height:0!important;max-height:none!important;margin:0!important;padding:calc(16px + env(safe-area-inset-top,0px)) 12px calc(105px + env(safe-area-inset-bottom,0px))!important;box-sizing:border-box!important;overflow-y:auto!important;overflow-x:hidden!important;-webkit-overflow-scrolling:touch!important;overscroll-behavior-y:contain!important;touch-action:pan-y!important;}
+ #rozklady .schedule-browser{overflow:visible!important;min-height:min-content!important;margin-bottom:12px;}
+ #rozklady #routeSearchResults,#rozklady #selectedLineSchedule{overflow:visible!important;max-height:none!important;}
+ #rozklady .schedule-line-groups{padding-bottom:10px;}
+}
 </style>
 </head>
 <body class="menu-closed">
@@ -2815,8 +2823,8 @@ function filterScheduleLines(){
  const box=document.getElementById('routeSearchResults');if(!box)return;
  const q=(document.getElementById('routeSearch')?.value||'').trim().toLowerCase();
  const matches=scheduleRoutes.filter(r=>normalizeSearchText(String(r.routeShortName||'')+' '+String(r.routeLongName||'')).includes(normalizeSearchText(q)));
- const trams=matches.filter(r=>/^(2|3|5|6|7|8|9|10|11|12)$/.test(String(r.routeShortName||'')));
- const buses=matches.filter(r=>!trams.includes(r));
+ const trams=matches.filter(r=>/^(2|3|5|6|7|8|9|10|11|12)$/.test(String(r.routeShortName||''))).sort((a,b)=>Number(a.routeShortName)-Number(b.routeShortName));
+ const buses=matches.filter(r=>!trams.includes(r)).sort((a,b)=>String(a.routeShortName||'').localeCompare(String(b.routeShortName||''),'pl',{numeric:true,sensitivity:'base'}));
  const group=(title,icon,items,tram)=>items.length?'<div class="schedule-line-group"><h3><span class="schedule-type-icon '+(tram?'tram':'')+'">'+icon+'</span>'+title+'</h3><div class="schedule-line-grid">'+items.map(r=>'<button type="button" class="schedule-line-button '+(scheduleRouteHasAlert(r)?'has-alert':'')+'" data-schedule-route="'+safe(r.routeId)+'">'+safe(r.routeShortName)+(scheduleRouteHasAlert(r)?'<small>Komunikat ZTM</small>':'')+'</button>').join('')+'</div></div>':'';
  box.innerHTML=group('Tramwaje','TRAM',trams,true)+group('Autobusy','BUS',buses,false);
  if(!box.innerHTML)box.innerHTML='<div class="empty">Nie znaleziono linii.</div>';
