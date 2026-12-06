@@ -2140,6 +2140,9 @@ nav .nav-brand-icon .transportie-logo-img{width:39px;height:39px;object-fit:cove
  }
 }
 
+
+/* Rozkłady jazdy — przeglądarka linii w stylu tablic ZTM */
+.schedule-browser{padding:clamp(12px,2vw,22px);overflow:visible}.schedule-toolbar{display:grid;grid-template-columns:minmax(150px,220px) minmax(180px,1fr);gap:14px;align-items:end;margin-bottom:18px}.schedule-toolbar input{width:100%;min-height:44px;margin-top:6px}.schedule-line-groups{display:grid;gap:22px}.schedule-line-group h3{display:flex;align-items:center;gap:10px;font-size:18px;margin:0 0 12px}.schedule-type-icon{width:38px;height:38px;border-radius:50%;display:grid;place-items:center;background:#2563a6;color:#fff;font-size:11px;font-weight:900;flex:none}.schedule-type-icon.tram{border-radius:7px;background:#b91c1c}.schedule-line-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(68px,1fr));gap:9px}.schedule-line-button{min-height:62px;border:1px solid var(--line);border-radius:9px;background:var(--surface);color:var(--ink);font-size:19px;font-weight:650;cursor:pointer;transition:border-color .15s,background .15s}.schedule-line-button:hover,.schedule-line-button.selected{border:2px solid var(--blue);background:var(--blue-soft)}.schedule-line-button.has-alert{border:2px solid #c51616}.schedule-line-button.has-alert.selected{border-color:#c51616}.schedule-line-button small{display:block;font-size:9px;color:var(--muted);font-weight:600;margin-top:2px}.schedule-back{border:0;background:transparent;color:var(--blue);font:inherit;font-weight:700;padding:8px 0;cursor:pointer}.schedule-line-title{display:flex;align-items:center;gap:12px;flex-wrap:wrap;margin:14px 0}.schedule-line-title h3{font-size:24px;margin:0}.schedule-date-label{color:var(--muted);font-size:12px}.schedule-direction{padding:14px 0;border-top:1px solid var(--line)}.schedule-direction h4{font-size:17px;margin:0 0 10px}.schedule-course{border:1px solid var(--line);border-radius:9px;margin:8px 0;overflow:hidden}.schedule-course summary{padding:12px 14px;background:var(--surface);cursor:pointer}.schedule-course[open] summary{border-bottom:1px solid var(--line)}.schedule-stop-list{padding:8px 14px}.schedule-stop-row{font-size:14px;padding:9px 0}@media(max-width:600px){.schedule-toolbar{grid-template-columns:1fr 1fr;gap:8px}.schedule-line-grid{grid-template-columns:repeat(4,minmax(0,1fr));gap:7px}.schedule-line-button{min-height:58px}.schedule-browser{padding:12px}.schedule-line-title h3{font-size:21px}}
 </style>
 </head>
 <body class="menu-closed">
@@ -2226,11 +2229,10 @@ nav .nav-brand-icon .transportie-logo-img{width:39px;height:39px;object-fit:cove
  </div>
 </section>
 <section id="rozklady">
- <div class="section-head"><div><h2>Rozkłady jazdy</h2><div class="hint">Pełne kursy ZTM według linii, kierunku i przystanków</div></div></div>
- <div class="surface departures-card">
-  <label class="small-note" for="routeSearch">Wyszukaj linię</label>
-  <input id="routeSearch" type="search" placeholder="Numer linii, np. 167" oninput="filterScheduleLines()">
-  <div id="routeSearchResults" class="stop-search-results"><div class="empty">Ładowanie listy linii…</div></div>
+ <div class="section-head"><div><h2>Rozkłady jazdy</h2><div class="hint">Wybierz rodzaj transportu, linię, kierunek i dzień</div></div></div>
+ <div class="surface schedule-browser">
+  <div class="schedule-toolbar"><div><label class="small-note" for="scheduleDate">Rozkład jazdy na</label><input id="scheduleDate" type="date" onchange="reloadSelectedScheduleDate()"></div><label class="schedule-search"><span class="small-note">Szukaj linii</span><input id="routeSearch" type="search" placeholder="Numer lub kierunek…" oninput="filterScheduleLines()"></label></div>
+  <div id="routeSearchResults" class="schedule-line-groups"><div class="empty">Ładowanie listy linii ZTM…</div></div>
   <div id="selectedLineSchedule" class="departures-list"></div>
  </div>
 </section>
@@ -2310,7 +2312,7 @@ if(window.matchMedia){const themeMedia=window.matchMedia('(prefers-color-scheme:
 applyTheme();
 let fleetDatabaseRows=[];
 async function loadFleetDatabase(force){const status=document.getElementById('fleetDatabaseStatus'),box=document.getElementById('fleetDatabaseTable');if(!status||!box)return;status.textContent='Pobieranie oficjalnej bazy pojazdów ZTM…';if(force)box.innerHTML='';try{const response=await fetch('/api/fleet',{cache:force?'no-store':'default'});const data=await response.json();if(!response.ok||data.error)throw new Error(data.error||'Błąd pobierania bazy');fleetDatabaseRows=Array.isArray(data.vehicles)?data.vehicles:[];status.textContent='Pojazdy w bazie: '+fleetDatabaseRows.length+' · Źródło: '+(data.source||'ZTM Gdańsk')+' · Aktualizacja: '+(data.lastUpdate||'brak informacji');renderFleetDatabase();}catch(error){status.textContent='Nie udało się pobrać bazy pojazdów: '+error.message;box.innerHTML='<div class="empty">Dane źródłowe są chwilowo niedostępne. Spróbuj ponownie później.</div>';}}
-function renderFleetDatabase(){const box=document.getElementById('fleetDatabaseTable');if(!box)return;const q=(document.getElementById('fleetDatabaseSearch')?.value||'').trim().toLowerCase();const rows=fleetDatabaseRows.filter(v=>Object.values(v).some(x=>x!=null&&String(x).toLowerCase().includes(q)));if(!rows.length){box.innerHTML='<div class="empty">Brak pojazdów pasujących do wyszukiwania.</div>';return;}const val=(v,keys)=>{for(const k of keys){if(v[k]!=null&&String(v[k]).trim()!=='')return String(v[k]);}return '—';};box.innerHTML='<div class="table-wrap"><table><thead><tr><th>Nr taborowy</th><th>Marka / model</th><th>Przewoźnik</th><th>Typ</th><th>Rok</th></tr></thead><tbody>'+rows.map(v=>'<tr><td><b>#'+safe(val(v,['vehicleCode','fleetNumber','fleet','number']))+'</b></td><td>'+safe([val(v,['brand','make','manufacturer']) ,val(v,['model','vehicleModel'])].filter(x=>x!=='—').join(' ')||'—')+'</td><td>'+safe(val(v,['carrier','carrirer','operator']))+'</td><td>'+safe(val(v,['vehicleType','type','category']))+'</td><td>'+safe(val(v,['productionYear','year','manufactureYear']))+'</td></tr>').join('')+'</tbody></table></div>';}function showSection(id,button){document.body.classList.toggle('map-controls-hidden',id!=='mapa');document.querySelectorAll('main section').forEach(s=>s.classList.remove('active'));document.querySelectorAll('nav button').forEach(b=>b.classList.remove('active'));document.getElementById(id).classList.add('active');if(button)button.classList.add('active');if(window.innerWidth<=850){document.body.classList.add('menu-closed');document.body.classList.remove('mobile-menu-open');document.querySelectorAll('#bottomNav button').forEach(b=>b.classList.toggle('active',b.getAttribute('onclick')&&b.getAttribute('onclick').includes("'"+id+"'")));}if(id==='mapa'&&map)setTimeout(()=>map.invalidateSize(),180);if(id==='ulubione')renderFavorites();if(id==='wyjechalo')renderActiveTable();if(id==='komunikaty')loadAnnouncements();if(id==='baza')loadFleetDatabase(false);if(id==='konto')refreshAccount();if(id==='rozklady'){loadScheduleRoutes();}if(id==='linia'){loadVehicleLines();}if(id==='odjazdy'){if(!allStops.length)loadStops();}}
+function renderFleetDatabase(){const box=document.getElementById('fleetDatabaseTable');if(!box)return;const q=(document.getElementById('fleetDatabaseSearch')?.value||'').trim().toLowerCase();const rows=fleetDatabaseRows.filter(v=>Object.values(v).some(x=>x!=null&&String(x).toLowerCase().includes(q)));if(!rows.length){box.innerHTML='<div class="empty">Brak pojazdów pasujących do wyszukiwania.</div>';return;}const val=(v,keys)=>{for(const k of keys){if(v[k]!=null&&String(v[k]).trim()!=='')return String(v[k]);}return '—';};box.innerHTML='<div class="table-wrap"><table><thead><tr><th>Nr taborowy</th><th>Marka / model</th><th>Przewoźnik</th><th>Typ</th><th>Rok</th></tr></thead><tbody>'+rows.map(v=>'<tr><td><b>#'+safe(val(v,['vehicleCode','fleetNumber','fleet','number']))+'</b></td><td>'+safe([val(v,['brand','make','manufacturer']) ,val(v,['model','vehicleModel'])].filter(x=>x!=='—').join(' ')||'—')+'</td><td>'+safe(val(v,['carrier','carrirer','operator']))+'</td><td>'+safe(val(v,['vehicleType','type','category']))+'</td><td>'+safe(val(v,['productionYear','year','manufactureYear']))+'</td></tr>').join('')+'</tbody></table></div>';}function showSection(id,button){document.body.classList.toggle('map-controls-hidden',id!=='mapa');document.querySelectorAll('main section').forEach(s=>s.classList.remove('active'));document.querySelectorAll('nav button').forEach(b=>b.classList.remove('active'));document.getElementById(id).classList.add('active');if(button)button.classList.add('active');if(window.innerWidth<=850){document.body.classList.add('menu-closed');document.body.classList.remove('mobile-menu-open');document.querySelectorAll('#bottomNav button').forEach(b=>b.classList.toggle('active',b.getAttribute('onclick')&&b.getAttribute('onclick').includes("'"+id+"'")));}if(id==='mapa'&&map)setTimeout(()=>map.invalidateSize(),180);if(id==='ulubione')renderFavorites();if(id==='wyjechalo')renderActiveTable();if(id==='komunikaty')loadAnnouncements();if(id==='baza')loadFleetDatabase(false);if(id==='konto')refreshAccount();if(id==='rozklady'){const picker=document.getElementById('scheduleDate');if(picker&&!picker.value)picker.value=new Date().toLocaleDateString('en-CA',{timeZone:'Europe/Warsaw'});loadScheduleAlerts();loadScheduleRoutes();}if(id==='linia'){loadVehicleLines();}if(id==='odjazdy'){if(!allStops.length)loadStops();}}
  window.showSection=showSection;
 function toggleMenu(){if(window.innerWidth<=850){document.body.classList.toggle('mobile-menu-open');}else{document.body.classList.toggle('menu-closed');}if(map)setTimeout(()=>map.invalidateSize(),260);}
 function showBottomSection(id,button){showSection(id,button);document.querySelectorAll('#bottomNav button').forEach(b=>b.classList.toggle('active',b===button));}
@@ -2804,27 +2806,39 @@ async function loadScheduleRoutes(force=false){
  if(scheduleRoutes.length&&!force){filterScheduleLines();return;}
  box.innerHTML='<div class="empty">Pobieranie listy linii ZTM…</div>';
  try{const response=await fetch('/api/routes');const data=await response.json();if(!response.ok)throw new Error(data.error||'Błąd listy linii');scheduleRoutes=Array.isArray(data.routes)?data.routes:[];filterScheduleLines();}
- catch(error){box.innerHTML='<div class="empty">Nie udało się pobrać listy linii ZTM.</div>';console.warn('Linie:',error);}
+ catch(error){box.innerHTML='<div class="empty">Nie udało się pobrać listy linii ZTM. Spróbuj ponownie.</div>';console.warn('Linie:',error);}
 }
+let scheduleAlerts=[];
+async function loadScheduleAlerts(){try{const r=await fetch('/api/announcements');const d=await r.json();scheduleAlerts=Array.isArray(d.announcements)?d.announcements:[];}catch(e){scheduleAlerts=[];}}
+function scheduleRouteHasAlert(route){const n=String(route.routeShortName||'').trim().toLowerCase();return scheduleAlerts.some(a=>Array.isArray(a.lineNumbers)?a.lineNumbers.some(x=>String(x).trim().toLowerCase()===n):String(a.lineNumbers||'').split(/[,;\\s]+/).some(x=>x.trim().toLowerCase()===n));}
 function filterScheduleLines(){
  const box=document.getElementById('routeSearchResults');if(!box)return;
  const q=(document.getElementById('routeSearch')?.value||'').trim().toLowerCase();
- const matches=scheduleRoutes.filter(r=>normalizeSearchText(String(r.routeShortName||'')+' '+String(r.routeLongName||'')).includes(normalizeSearchText(q))).slice(0,80);
- box.innerHTML=matches.length?matches.map(r=>'<button type="button" data-schedule-route="'+safe(r.routeId)+'"><b>Linia '+safe(r.routeShortName)+'</b><br><small>'+safe(r.routeLongName||'Rozkład ZTM')+'</small></button>').join(''):'<div class="empty">Nie znaleziono linii.</div>';
+ const matches=scheduleRoutes.filter(r=>normalizeSearchText(String(r.routeShortName||'')+' '+String(r.routeLongName||'')).includes(normalizeSearchText(q)));
+ const trams=matches.filter(r=>/^(2|3|5|6|7|8|9|10|11|12)$/.test(String(r.routeShortName||'')));
+ const buses=matches.filter(r=>!trams.includes(r));
+ const group=(title,icon,items,tram)=>items.length?'<div class="schedule-line-group"><h3><span class="schedule-type-icon '+(tram?'tram':'')+'">'+icon+'</span>'+title+'</h3><div class="schedule-line-grid">'+items.map(r=>'<button type="button" class="schedule-line-button '+(scheduleRouteHasAlert(r)?'has-alert':'')+'" data-schedule-route="'+safe(r.routeId)+'">'+safe(r.routeShortName)+(scheduleRouteHasAlert(r)?'<small>Komunikat ZTM</small>':'')+'</button>').join('')+'</div></div>':'';
+ box.innerHTML=group('Tramwaje','TRAM',trams,true)+group('Autobusy','BUS',buses,false);
+ if(!box.innerHTML)box.innerHTML='<div class="empty">Nie znaleziono linii.</div>';
 }
+async function reloadSelectedScheduleDate(){if(window.selectedScheduleRouteId)await selectScheduleLine(window.selectedScheduleRouteId);}
 async function selectScheduleLine(routeId){
  const route=scheduleRoutes.find(r=>String(r.routeId)===String(routeId));if(!route)return;
+ window.selectedScheduleRouteId=String(routeId);
  const box=document.getElementById('selectedLineSchedule');if(!box)return;
+ document.querySelectorAll('.schedule-line-button').forEach(b=>b.classList.toggle('selected',b.getAttribute('data-schedule-route')===String(routeId)));
+ const date=document.getElementById('scheduleDate')?.value||'';
  box.innerHTML='<div class="empty">Pobieranie rozkładu linii '+safe(route.routeShortName)+'…</div>';
  try{
-  const response=await fetch('/api/line-schedule/'+encodeURIComponent(routeId));const data=await response.json();if(!response.ok)throw new Error(data.error||'Błąd rozkładu');
+  const response=await fetch('/api/line-schedule/'+encodeURIComponent(routeId)+(date?'?date='+encodeURIComponent(date):''));const data=await response.json();if(!response.ok)throw new Error(data.error||'Błąd rozkładu');
   const courses=Array.isArray(data.courses)?data.courses:[];
-  if(!courses.length){box.innerHTML='<h3>Linia '+safe(route.routeShortName)+'</h3><div class="empty">Brak kursów w rozkładzie na '+safe(data.date||'dzisiaj')+'.</div>';return;}
   const directions={};courses.forEach(c=>{const key=c.direction||'Kierunek nieznany';(directions[key]||(directions[key]=[])).push(c);});
-  box.innerHTML='<div class="schedule-head"><h3>Linia '+safe(route.routeShortName)+'</h3><small>Rozkład na '+safe(data.date||'dzisiaj')+' · '+courses.length+' kursów</small></div>'+Object.entries(directions).map(([direction,list])=>'<section class="schedule-direction"><h4>Kierunek: '+safe(direction)+'</h4>'+list.map(c=>'<details class="schedule-course"><summary><b>'+safe(c.start||'—')+'</b><span>'+safe(c.service?'Brygada '+c.service:'Kurs')+'</span><small>'+c.stops.length+' przystanków</small></summary><div class="schedule-stop-list">'+c.stops.map(st=>'<div class="schedule-stop-row"><span>'+safe(st.name)+(st.note?' <small>'+safe(st.note)+'</small>':'')+'</span><b>'+safe(st.time||'—')+'</b></div>').join('')+'</div></details>').join('')+'</section>').join('');
- }catch(error){box.innerHTML='<div class="empty">Nie udało się pobrać rozkładu tej linii.</div>';console.warn('Rozkład linii:',error);}
+  box.innerHTML='<button type="button" class="schedule-back" onclick="closeSelectedSchedule()">← Wróć do listy linii</button><div class="schedule-line-title"><h3>Linia '+safe(route.routeShortName)+'</h3><span class="schedule-date-label">Rozkład na '+safe(data.date||date||'dzisiaj')+' · '+courses.length+' kursów</span></div>'+
+   (courses.length?Object.entries(directions).map(([direction,list])=>'<section class="schedule-direction"><h4>Kierunek: '+safe(direction)+'</h4>'+list.map(c=>'<details class="schedule-course"><summary><b>'+safe(c.start||c.startTime||'—')+'</b>　'+safe(c.service?'Brygada '+c.service:'Kurs')+'　<small>'+c.stops.length+' przystanków</small></summary><div class="schedule-stop-list">'+c.stops.map(st=>'<div class="schedule-stop-row"><span>'+safe(st.name)+(st.note?' <small>'+safe(st.note)+'</small>':'')+'</span><b>'+safe(st.time||'—')+'</b></div>').join('')+'</div></details>').join('')+'</section>').join(''):'<div class="empty">Brak kursów w rozkładzie na wybrany dzień.</div>');
+  box.scrollIntoView({behavior:'smooth',block:'start'});
+ }catch(error){box.innerHTML='<button type="button" class="schedule-back" onclick="closeSelectedSchedule()">← Wróć do listy linii</button><div class="empty">Nie udało się pobrać rozkładu: '+safe(error.message)+'</div>';console.warn('Rozkład linii:',error);}
 }
-
+function closeSelectedSchedule(){window.selectedScheduleRouteId=null;const box=document.getElementById('selectedLineSchedule');if(box)box.innerHTML='';document.querySelectorAll('.schedule-line-button').forEach(b=>b.classList.remove('selected'));}
 const mapSearchInput=document.getElementById("mapVehicleSearch");if(mapSearchInput){mapSearchInput.addEventListener("focus",()=>document.body.classList.add("map-search-active"));mapSearchInput.addEventListener("blur",()=>{if(!mapSearchInput.value.trim())document.body.classList.remove("map-search-active");});}
 
 function openVehicleSearch(){
@@ -4420,11 +4434,16 @@ async def get_stop_schedule(stop_id: str):
         })
 
 @app.get("/api/line-schedule/{route_id}")
-async def get_line_schedule(route_id: str):
+async def get_line_schedule(route_id: str, date: str = ""):
     """Return today's timetable grouped into individual courses for one line."""
     global _stops_cache, _stops_loaded_at, _stops_in_trips_cache, _stops_in_trips_loaded_at, _line_schedule_cache
     try:
         today = datetime.now(ZoneInfo("Europe/Warsaw")).strftime("%Y-%m-%d")
+        if date:
+            try:
+                today = datetime.strptime(date, "%Y-%m-%d").strftime("%Y-%m-%d")
+            except ValueError:
+                return JSONResponse(status_code=400, content={"error": "Nieprawidłowa data rozkładu."})
         cache_key = today + ":" + str(route_id)
         cached = _line_schedule_cache.get(cache_key)
         if cached and time.time() - cached.get("loaded_at", 0) < 600:
