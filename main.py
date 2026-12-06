@@ -1,6 +1,7 @@
 from fastapi import FastAPI, Header
 from fastapi.responses import HTMLResponse, JSONResponse, Response
 import httpx
+import asyncio
 import io
 import struct
 import zlib
@@ -45,6 +46,7 @@ _stops_cache = []
 _stops_loaded_at = 0
 _gdansk_stops_cache = []
 _gdansk_stops_loaded_at = 0
+_gdansk_stops_lock = asyncio.Lock()
 _stops_in_trips_cache = []
 _stops_in_trips_loaded_at = 0
 _stop_times_cache = {}
@@ -3519,109 +3521,120 @@ async def admin_set_role(user_id: str, payload: dict, authorization: str = Heade
 
 @app.get("/api/stops")
 async def get_stops(refresh: bool = False):
+    """Serve the stop map quickly, refresh once in the background of concurrent requests."""
     global _gdansk_stops_cache, _gdansk_stops_loaded_at
-    if not refresh and _gdansk_stops_cache and time.time() - _gdansk_stops_loaded_at < 86400:
+
+    # A cached copy is much faster than downloading and decoding the large CKAN file.
+    cache_age = time.time() - _gdansk_stops_loaded_at
+    if _gdansk_stops_cache and not refresh and cache_age < 43200:
         return {"stops": _gdansk_stops_cache, "cached": True, "source": "official-stopsingdansk.json"}
 
-    try:
-        async with httpx.AsyncClient(timeout=httpx.Timeout(90.0, connect=20.0), follow_redirects=True) as client:
-            response = await client.get(STOPS_GDANSK_URL, headers={"Accept": "application/json", "User-Agent": "Transportie-ZTM/1.0"})
-            response.raise_for_status()
-            raw = response.json()
+    async with _gdansk_stops_lock:
+        # Another request may have refreshed the feed while this one waited.
+        cache_age = time.time() - _gdansk_stops_loaded_at
+        if _gdansk_stops_cache and not refresh and cache_age < 43200:
+            return {"stops": _gdansk_stops_cache, "cached": True, "source": "official-stopsingdansk.json"}
 
-        # ZTM publikuje dane jako listę albo jako obiekt z kluczem daty,
-        # wewnątrz którego znajduje się tablica "stops".
-        records = []
-        queue = [raw]
-        queue_index = 0
-        while queue_index < len(queue):
-            node = queue[queue_index]
-            queue_index += 1
-            if isinstance(node, list):
-                if node and all(isinstance(x, dict) for x in node):
-                    # Tablica rekordów przystanków.
-                    if any(("stopId" in x or "stop_id" in x) for x in node):
-                        records.extend(node)
+        try:
+            async with httpx.AsyncClient(
+                timeout=httpx.Timeout(25.0, connect=6.0),
+                follow_redirects=True,
+            ) as client:
+                response = await client.get(
+                    STOPS_GDANSK_URL,
+                    headers={"Accept": "application/json", "User-Agent": "Transportie-ZTM/1.0"},
+                )
+                response.raise_for_status()
+                raw = response.json()
+
+            records = []
+            queue = [raw]
+            queue_index = 0
+            while queue_index < len(queue):
+                node = queue[queue_index]
+                queue_index += 1
+                if isinstance(node, list):
+                    if node and all(isinstance(x, dict) for x in node):
+                        if any(("stopId" in x or "stop_id" in x) for x in node):
+                            records.extend(node)
+                        else:
+                            queue.extend(node)
                     else:
-                        queue.extend(node)
-                else:
-                    queue.extend(x for x in node if isinstance(x, (dict, list)))
-            elif isinstance(node, dict):
-                stops_list = node.get("stops")
-                if isinstance(stops_list, list):
-                    queue.append(stops_list)
-                else:
-                    for key in ("results", "data", "items", "records"):
-                        value = node.get(key)
-                        if isinstance(value, (dict, list)):
-                            queue.append(value)
-                    if not any(isinstance(node.get(k), (dict, list)) for k in ("stops", "results", "data", "items", "records")):
-                        for value in node.values():
+                        queue.extend(x for x in node if isinstance(x, (dict, list)))
+                elif isinstance(node, dict):
+                    stops_list = node.get("stops")
+                    if isinstance(stops_list, list):
+                        queue.append(stops_list)
+                    else:
+                        for key in ("results", "data", "items", "records"):
+                            value = node.get(key)
                             if isinstance(value, (dict, list)):
                                 queue.append(value)
+                        if not any(isinstance(node.get(k), (dict, list)) for k in ("stops", "results", "data", "items", "records")):
+                            queue.extend(value for value in node.values() if isinstance(value, (dict, list)))
 
-        normalized = []
-        used = set()
-        for item in records:
-            sid = item.get("stopId", item.get("stop_id", item.get("id")))
-            lat = item.get("stopLat", item.get("stop_lat", item.get("lat", item.get("latitude"))))
-            lon = item.get("stopLon", item.get("stop_lon", item.get("lon", item.get("longitude"))))
-            try:
-                lat, lon = float(lat), float(lon)
-            except (TypeError, ValueError):
-                continue
-            if sid is None or not (53.8 <= lat <= 54.8 and 18.0 <= lon <= 19.2):
-                continue
-            # Korzystamy z dedykowanego, oficjalnego zasobu stopsingdansk.json,
-            # więc nie odrzucamy słupków na podstawie opcjonalnego zoneName.
-            sid = str(sid)
-            if sid in used:
-                continue
-            used.add(sid)
-            # Zachowaj metadane przystanku — wcześniejsza normalizacja
-            # usuwała pola opisujące przystanki na żądanie.
+            normalized = []
+            used = set()
             demand_fields = (
                 "onDemand", "isOnDemand", "requestStop", "request_stop",
                 "stopOnRequest", "stop_on_request", "stopType", "stop_type",
                 "noteSymbol", "noteDescription",
             )
-            demand_values = [
-                item.get(field) for field in demand_fields
-                if item.get(field) is not None
-            ]
-            demand_text = " ".join(str(value).strip().lower() for value in demand_values)
-            is_on_demand = any(
-                value is True or str(value).strip().lower() in ("1", "true", "yes", "tak")
-                for value in demand_values
-            ) or any(marker in demand_text for marker in (
-                "n/ż", "n/z", "na żądanie", "na zadanie", "on demand", "on-demand"
-            ))
-            normalized_stop = {
-                "stopId": sid,
-                "stopName": str(item.get("stopName") or item.get("stopDesc") or item.get("stop_name") or item.get("name") or "Przystanek"),
-                "stopCode": str(item.get("stopCode") or item.get("stop_code") or ""),
-                "subName": str(item.get("subName") or item.get("sub_name") or ""),
-                "lat": lat,
-                "lon": lon,
-                "isOnDemand": is_on_demand,
-            }
-            for field in demand_fields:
-                if item.get(field) is not None:
-                    normalized_stop[field] = item.get(field)
-            normalized.append(normalized_stop)
+            for item in records:
+                sid = item.get("stopId", item.get("stop_id", item.get("id")))
+                lat = item.get("stopLat", item.get("stop_lat", item.get("lat", item.get("latitude"))))
+                lon = item.get("stopLon", item.get("stop_lon", item.get("lon", item.get("longitude"))))
+                try:
+                    lat, lon = float(lat), float(lon)
+                except (TypeError, ValueError):
+                    continue
+                if sid is None or not (53.8 <= lat <= 54.8 and 18.0 <= lon <= 19.2):
+                    continue
+                sid = str(sid)
+                if sid in used:
+                    continue
+                used.add(sid)
+                demand_values = [item.get(field) for field in demand_fields if item.get(field) is not None]
+                demand_text = " ".join(str(value).strip().lower() for value in demand_values)
+                is_on_demand = any(
+                    value is True or str(value).strip().lower() in ("1", "true", "yes", "tak")
+                    for value in demand_values
+                ) or any(marker in demand_text for marker in (
+                    "n/ż", "n/z", "na żądanie", "na zadanie", "on demand", "on-demand"
+                ))
+                normalized_stop = {
+                    "stopId": sid,
+                    "stopName": str(item.get("stopName") or item.get("stopDesc") or item.get("stop_name") or item.get("name") or "Przystanek"),
+                    "stopCode": str(item.get("stopCode") or item.get("stop_code") or ""),
+                    "subName": str(item.get("subName") or item.get("sub_name") or ""),
+                    "lat": lat,
+                    "lon": lon,
+                    "isOnDemand": is_on_demand,
+                }
+                for field in demand_fields:
+                    if item.get(field) is not None:
+                        normalized_stop[field] = item.get(field)
+                normalized.append(normalized_stop)
 
-        if not normalized:
+            if not normalized:
+                raise ValueError("Oficjalny zasób ZTM nie zwrócił rozpoznawalnych przystanków Gdańska.")
+
+            _gdansk_stops_cache = normalized
+            _gdansk_stops_loaded_at = time.time()
+            return {"stops": _gdansk_stops_cache, "cached": False, "source": "official-stopsingdansk.json"}
+        except Exception as error:
+            # Never replace a valid map with an empty list because CKAN timed out.
+            if _gdansk_stops_cache:
+                return {
+                    "stops": _gdansk_stops_cache,
+                    "cached": True,
+                    "stale": True,
+                    "warning": "ZTM chwilowo nie odpowiada; wyświetlam ostatnie zapisane przystanki.",
+                    "source": "official-stopsingdansk.json",
+                }
             return JSONResponse(status_code=502, content={
-                "stops": [], "error": "Oficjalny zasób stops.json nie zwrócił rozpoznawalnych przystanków Gdańska.",
-                "source_type": type(raw).__name__,
-                "top_level_keys": list(raw.keys())[:30] if isinstance(raw, dict) else [],
-                "records_found": len(records)
+                "stops": [], "error": str(error)[:250], "source": "official-stopsingdansk.json"
             })
-        _gdansk_stops_cache = normalized
-        _gdansk_stops_loaded_at = time.time()
-        return {"stops": normalized, "cached": False, "source": "official-stopsingdansk.json"}
-    except Exception as error:
-        return JSONResponse(status_code=502, content={"stops": [], "error": str(error), "source": "official-stops.json"})
 
 
 @app.get("/api/vehicle-route/{route_id}/{trip_id}")
