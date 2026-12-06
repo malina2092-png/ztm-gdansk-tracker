@@ -2809,7 +2809,7 @@ async function loadScheduleRoutes(force=false){
  catch(error){box.innerHTML='<div class="empty">Nie udało się pobrać listy linii ZTM. Spróbuj ponownie.</div>';console.warn('Linie:',error);}
 }
 let scheduleAlerts=[];
-async function loadScheduleAlerts(){try{const r=await fetch('/api/announcements');const d=await r.json();scheduleAlerts=Array.isArray(d.announcements)?d.announcements:[];}catch(e){scheduleAlerts=[];}}
+async function loadScheduleAlerts(){try{const r=await fetch('/api/announcements');const d=await r.json();scheduleAlerts=Array.isArray(d.announcements)?d.announcements:[];if(scheduleRoutes.length)filterScheduleLines();}catch(e){scheduleAlerts=[];}}
 function scheduleRouteHasAlert(route){const n=String(route.routeShortName||'').trim().toLowerCase();return scheduleAlerts.some(a=>Array.isArray(a.lineNumbers)?a.lineNumbers.some(x=>String(x).trim().toLowerCase()===n):String(a.lineNumbers||'').split(/[,;\\s]+/).some(x=>x.trim().toLowerCase()===n));}
 function filterScheduleLines(){
  const box=document.getElementById('routeSearchResults');if(!box)return;
