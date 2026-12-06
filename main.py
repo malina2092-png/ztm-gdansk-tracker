@@ -66,6 +66,7 @@ _announcements_cache = None
 _announcements_loaded_at = 0
 _gtfs_feed_bytes = None
 _gtfs_feed_loaded_at = 0
+_gtfs_feed_lock = asyncio.Lock()
 
 # Keep exactly one timetable in RAM on the 512 MB Render instance.
 # The public API returns wide records; only these fields are used by the app.
@@ -4260,24 +4261,28 @@ async def get_stop_schedule(stop_id: str):
         return list(iter_csv(zf, filename))
 
     cached = _stop_schedule_cache.get(cache_key)
-    if cached and time.time() - cached.get("loaded_at", 0) < 300:
-        return cached["data"]
+    if cached and time.time() - cached.get("loaded_at", 0) < 21600:
+        return {**cached["data"], "cached": True}
 
     try:
         # GTFS zawiera pełną listę linii, kursów i przystanków na kolejne dni.
         # Nie wyznaczamy już linii z stopsInTrip, bo ten zbiór potrafi pomijać
         # część wariantów i przez to usuwać całe linie z listy przystanku.
         if not _gtfs_feed_bytes or time.time() - _gtfs_feed_loaded_at > 21600:
-            async with httpx.AsyncClient(timeout=httpx.Timeout(45.0, connect=12.0),
-                                         follow_redirects=True) as client:
-                feed_response = await client.get(
-                    "https://ckan.multimediagdansk.pl/dataset/c24aa637-3619-4dc2-a171-a23eec8f2172/resource/30e783e4-2bec-4a7d-bb22-ee3e3b26ca96/download/gtfsgoogle.zip"
-                )
-                feed_response.raise_for_status()
-                if not feed_response.content.startswith(b"PK"):
-                    raise ValueError("ZTM nie zwrócił prawidłowego pliku GTFS.")
-                _gtfs_feed_bytes = feed_response.content
-                _gtfs_feed_loaded_at = time.time()
+            async with _gtfs_feed_lock:
+                # Double-check after acquiring the lock: another request may
+                # already have downloaded the daily GTFS feed.
+                if not _gtfs_feed_bytes or time.time() - _gtfs_feed_loaded_at > 21600:
+                    async with httpx.AsyncClient(timeout=httpx.Timeout(45.0, connect=12.0),
+                                                 follow_redirects=True) as client:
+                        feed_response = await client.get(
+                            "https://ckan.multimediagdansk.pl/dataset/c24aa637-3619-4dc2-a171-a23eec8f2172/resource/30e783e4-2bec-4a7d-bb22-ee3e3b26ca96/download/gtfsgoogle.zip"
+                        )
+                        feed_response.raise_for_status()
+                        if not feed_response.content.startswith(b"PK"):
+                            raise ValueError("ZTM nie zwrócił prawidłowego pliku GTFS.")
+                        _gtfs_feed_bytes = feed_response.content
+                        _gtfs_feed_loaded_at = time.time()
 
         with zipfile.ZipFile(io.BytesIO(_gtfs_feed_bytes)) as zf:
             required = ("stop_times.txt", "trips.txt", "routes.txt")
@@ -4392,8 +4397,8 @@ async def get_stop_schedule(stop_id: str):
         _stop_schedule_cache[cache_key] = {"loaded_at": time.time(), "data": result}
         # Keep a small number of recent stop timetables to avoid rebuilding them
         # when users switch between nearby stops, while protecting Render RAM.
-        if len(_stop_schedule_cache) > 3:
-            oldest_keys = sorted(_stop_schedule_cache, key=lambda key: _stop_schedule_cache[key].get("loaded_at", 0))[:-3]
+        if len(_stop_schedule_cache) > 25:
+            oldest_keys = sorted(_stop_schedule_cache, key=lambda key: _stop_schedule_cache[key].get("loaded_at", 0))[:-25]
             for old_key in oldest_keys:
                 _stop_schedule_cache.pop(old_key, None)
         return result
@@ -4411,7 +4416,7 @@ async def get_line_schedule(route_id: str):
         today = datetime.now(ZoneInfo("Europe/Warsaw")).strftime("%Y-%m-%d")
         cache_key = today + ":" + str(route_id)
         cached = _line_schedule_cache.get(cache_key)
-        if cached and time.time() - cached.get("loaded_at", 0) < 60:
+        if cached and time.time() - cached.get("loaded_at", 0) < 600:
             return {**cached["data"], "cached": True}
         async with httpx.AsyncClient(timeout=25, follow_redirects=True) as client:
             schedule_response = await client.get("https://ckan2.multimediagdansk.pl/stopTimes",
