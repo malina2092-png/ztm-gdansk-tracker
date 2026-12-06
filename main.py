@@ -2140,7 +2140,7 @@ nav .nav-brand-icon .transportie-logo-img{width:39px;height:39px;object-fit:cove
 </style>
 </head>
 <body class="menu-closed">
-<div id="holidayDecor" aria-hidden="true"><div class="holiday-lights"></div><div class="holiday-tree">🎄</div></div>
+
 <div id="mapTopBar" role="banner"><span class="map-brand-logo" aria-hidden="true"><img class="transportie-logo-img" src="/transportie-icon.png?v=6" alt=""></span><strong>Transportie</strong></div>
 <button id="menuToggle" onclick="toggleMenu()" aria-label="Otwórz lub zamknij menu">☰</button>\n
 
@@ -2237,7 +2237,7 @@ nav .nav-brand-icon .transportie-logo-img{width:39px;height:39px;object-fit:cove
   <label class="check"><input type="checkbox" id="showLine" checked onchange="saveLabelSettings()"> Numer linii</label>
   <label class="check"><input type="checkbox" id="showBrigade" onchange="saveLabelSettings()"> Numer brygady</label>
   <label class="check"><input type="checkbox" id="showFleet" checked onchange="saveLabelSettings()"> Numer taborowy</label>
- </div><p class="small-note">Widoczne będą wyłącznie dane potwierdzone w źródłach ZTM.</p><div class="theme-setting"><h3>Wygląd aplikacji</h3><p class="small-note">Wybierz motyw Transportie.</p><div class="theme-options"><button type="button" id="themeLight" onclick="setTheme('light')" aria-pressed="false">☀️ Jasny</button><button type="button" id="themeDark" onclick="setTheme('dark')" aria-pressed="false">🌙 Ciemny</button><button type="button" id="themeSystem" onclick="setTheme('system')" aria-pressed="false">⚙️ Systemowy</button><button type="button" id="themeChristmas" onclick="setTheme('christmas')" aria-pressed="false">🎄 Świąteczny</button></div></div><div class="small-note" id="mapLabelSummary">Etykiety: —</div><div class="small-note" id="dataStatus">Połączenie z danymi: oczekiwanie…</div><div class="small-note" id="lastUpdateSettings">Ostatnia aktualizacja: —</div><div class="small-note" id="vehicleCountSettings">Widoczne pojazdy: —</div></div>
+ </div><p class="small-note">Widoczne będą wyłącznie dane potwierdzone w źródłach ZTM.</p><div class="theme-setting"><h3>Wygląd aplikacji</h3><p class="small-note">Wybierz motyw Transportie.</p><div class="theme-options"><button type="button" id="themeLight" onclick="setTheme('light')" aria-pressed="false">☀️ Jasny</button><button type="button" id="themeDark" onclick="setTheme('dark')" aria-pressed="false">🌙 Ciemny</button><button type="button" id="themeSystem" onclick="setTheme('system')" aria-pressed="false">⚙️ Systemowy</button></div></div><div class="small-note" id="mapLabelSummary">Etykiety: —</div><div class="small-note" id="dataStatus">Połączenie z danymi: oczekiwanie…</div><div class="small-note" id="lastUpdateSettings">Ostatnia aktualizacja: —</div><div class="small-note" id="vehicleCountSettings">Widoczne pojazdy: —</div></div>
 </section>
 <section id="baza">
  <div class="section-head"><div><h2>Baza pojazdów ZTM</h2><div class="hint">Katalog pojazdów na podstawie danych źródłowych ZTM Gdańsk</div></div></div>
@@ -2300,9 +2300,9 @@ try{const saved=JSON.parse(localStorage.getItem('transportie-labels')||'null');i
 document.getElementById('showLine').checked=labelSettings.line;
 document.getElementById('showBrigade').checked=labelSettings.brigade;
 document.getElementById('showFleet').checked=labelSettings.fleet;
-function getThemePreference(){try{return localStorage.getItem('transportie-theme')||'system';}catch(e){return 'system';}}
-function applyTheme(){const pref=getThemePreference(),christmas=pref==='christmas',dark=pref==='dark'||(pref==='system'&&window.matchMedia&&window.matchMedia('(prefers-color-scheme: dark)').matches);document.documentElement.dataset.theme=christmas?'christmas':(dark?'dark':'light');['light','dark','system','christmas'].forEach(name=>{const el=document.getElementById('theme'+name.charAt(0).toUpperCase()+name.slice(1));if(el){el.setAttribute('aria-pressed',String(pref===name));el.classList.toggle('selected',pref===name);}});}
-function setTheme(theme){if(!['light','dark','system','christmas'].includes(theme))return;try{localStorage.setItem('transportie-theme',theme);}catch(e){}applyTheme();}
+function getThemePreference(){try{const saved=localStorage.getItem('transportie-theme');return ['light','dark','system'].includes(saved)?saved:'system';}catch(e){return 'system';}}
+function applyTheme(){const pref=getThemePreference(),dark=pref==='dark'||(pref==='system'&&window.matchMedia&&window.matchMedia('(prefers-color-scheme: dark)').matches);document.documentElement.dataset.theme=dark?'dark':'light';['light','dark','system'].forEach(name=>{const el=document.getElementById('theme'+name.charAt(0).toUpperCase()+name.slice(1));if(el){el.setAttribute('aria-pressed',String(pref===name));el.classList.toggle('selected',pref===name);}});}
+function setTheme(theme){if(!['light','dark','system'].includes(theme))return;try{localStorage.setItem('transportie-theme',theme);}catch(e){}applyTheme();}
 if(window.matchMedia){const themeMedia=window.matchMedia('(prefers-color-scheme: dark)');if(themeMedia.addEventListener)themeMedia.addEventListener('change',()=>{if(getThemePreference()==='system')applyTheme();});}
 applyTheme();
 let fleetDatabaseRows=[];
