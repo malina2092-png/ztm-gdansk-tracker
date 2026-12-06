@@ -2828,10 +2828,18 @@ function filterScheduleLines(){
  const group=(title,icon,items,tram)=>items.length?'<div class="schedule-line-group"><h3><span class="schedule-type-icon '+(tram?'tram':'')+'">'+icon+'</span>'+title+'</h3><div class="schedule-line-grid">'+items.map(r=>'<button type="button" class="schedule-line-button '+(scheduleRouteHasAlert(r)?'has-alert':'')+'" data-schedule-route="'+safe(r.routeId)+'">'+safe(r.routeShortName)+(scheduleRouteHasAlert(r)?'<small>Komunikat ZTM</small>':'')+'</button>').join('')+'</div></div>':'';
  box.innerHTML=group('Tramwaje','TRAM',trams,true)+group('Autobusy','BUS',buses,false);
  if(!box.innerHTML)box.innerHTML='<div class="empty">Nie znaleziono linii.</div>';
+ // Bind directly after rendering so taps on iOS Safari always open the selected line.
+ box.querySelectorAll('[data-schedule-route]').forEach(button=>{
+  button.addEventListener('click',event=>{
+   event.preventDefault();event.stopPropagation();
+   const id=button.getAttribute('data-schedule-route');
+   if(id)selectScheduleLine(id);
+  },{passive:false});
+ });
 }
 async function reloadSelectedScheduleDate(){if(window.selectedScheduleRouteId)await selectScheduleLine(window.selectedScheduleRouteId);}
 async function selectScheduleLine(routeId){
- const route=scheduleRoutes.find(r=>String(r.routeId)===String(routeId));if(!route)return;
+ const route=scheduleRoutes.find(r=>String(r.routeId??r.route_id??r.id)===String(routeId));if(!route){console.warn('Nie znaleziono linii dla routeId:',routeId);return;}
  window.selectedScheduleRouteId=String(routeId);
  const box=document.getElementById('selectedLineSchedule');if(!box)return;
  document.querySelectorAll('.schedule-line-button').forEach(b=>b.classList.toggle('selected',b.getAttribute('data-schedule-route')===String(routeId)));
@@ -2842,7 +2850,7 @@ async function selectScheduleLine(routeId){
   const courses=Array.isArray(data.courses)?data.courses:[];
   const directions={};courses.forEach(c=>{const key=c.direction||'Kierunek nieznany';(directions[key]||(directions[key]=[])).push(c);});
   box.innerHTML='<button type="button" class="schedule-back" onclick="closeSelectedSchedule()">← Wróć do listy linii</button><div class="schedule-line-title"><h3>Linia '+safe(route.routeShortName)+'</h3><span class="schedule-date-label">Rozkład na '+safe(data.date||date||'dzisiaj')+' · '+courses.length+' kursów</span></div>'+
-   (courses.length?Object.entries(directions).map(([direction,list])=>'<section class="schedule-direction"><h4>Kierunek: '+safe(direction)+'</h4>'+list.map(c=>'<details class="schedule-course"><summary><b>'+safe(c.start||c.startTime||'—')+'</b>　'+safe(c.service?'Brygada '+c.service:'Kurs')+'　<small>'+c.stops.length+' przystanków</small></summary><div class="schedule-stop-list">'+c.stops.map(st=>'<div class="schedule-stop-row"><span>'+safe(st.name)+(st.note?' <small>'+safe(st.note)+'</small>':'')+'</span><b>'+safe(st.time||'—')+'</b></div>').join('')+'</div></details>').join('')+'</section>').join(''):'<div class="empty">Brak kursów w rozkładzie na wybrany dzień.</div>');
+   (courses.length?Object.entries(directions).map(([direction,list])=>'<section class="schedule-direction"><h4>Kierunek: '+safe(direction)+'</h4>'+list.map(c=>'<details class="schedule-course"><summary><b>'+safe(c.start||c.startTime||c.departureTime||'—')+'</b>　'+safe(c.service?'Brygada '+c.service:'Kurs')+'　<small>'+c.stops.length+' przystanków</small></summary><div class="schedule-stop-list">'+(Array.isArray(c.stops)?c.stops:[]).map(st=>'<div class="schedule-stop-row"><span>'+safe(st.name)+(st.note?' <small>'+safe(st.note)+'</small>':'')+'</span><b>'+safe(st.time||'—')+'</b></div>').join('')+'</div></details>').join('')+'</section>').join(''):'<div class="empty">Brak kursów w rozkładzie na wybrany dzień.</div>');
   box.scrollIntoView({behavior:'smooth',block:'start'});
  }catch(error){box.innerHTML='<button type="button" class="schedule-back" onclick="closeSelectedSchedule()">← Wróć do listy linii</button><div class="empty">Nie udało się pobrać rozkładu: '+safe(error.message)+'</div>';console.warn('Rozkład linii:',error);}
 }
