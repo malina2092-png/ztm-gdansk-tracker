@@ -110,6 +110,29 @@ def _trim_records_in_place(records, allowed_fields):
     return records
 
 
+def _is_on_demand_stop(record):
+    """Read the request-stop flag from the actual timetable row when available."""
+    if not isinstance(record, dict):
+        return False
+    boolean_fields = (
+        "onDemand", "isOnDemand", "requestStop", "request_stop",
+        "stopOnRequest", "stop_on_request",
+    )
+    for field in boolean_fields:
+        value = record.get(field)
+        if value is True or str(value).strip().lower() in ("1", "true", "yes", "tak"):
+            return True
+    text_fields = (
+        "stopType", "stop_type", "noteSymbol", "noteDescription",
+        "pickupType", "pickup_type", "dropOffType", "drop_off_type",
+    )
+    text = " ".join(str(record.get(field) or "").strip().lower() for field in text_fields)
+    return any(marker in text for marker in (
+        "n/ż", "n/z", "n-ż", "na żądanie", "na zadanie",
+        "na wezwanie", "on demand", "on-demand", "request stop",
+    ))
+
+
 def _store_stop_times_cache(cache_key, records):
     records = _trim_records_in_place(records, _STOP_TIME_FIELDS)
     _stop_times_cache.clear()
@@ -3909,6 +3932,8 @@ async def get_vehicle_route(route_id: str, trip_id: str, lat: float = None, lon:
                         trip_schedule = best
                         schedule_match = "bestStopSequence"
             schedule_diagnostics["tripIds"] = sorted({norm_id(item.get("tripId") or item.get("trip_id")) for item in route_schedule if norm_id(item.get("tripId") or item.get("trip_id"))})[:8]
+            demand_by_stop = {}
+            demand_by_sequence = {}
             for item in trip_schedule:
                 sid = norm_id(item.get("stopId") or item.get("stop_id"))
                 value = (item.get("departureTime") or item.get("arrivalTime") or
@@ -3919,6 +3944,12 @@ async def get_vehicle_route(route_id: str, trip_id: str, lat: float = None, lon:
                 sequence = norm_id(item.get("stopSequence") or item.get("stop_sequence"))
                 if sequence and value:
                     scheduled_by_sequence[sequence] = value
+                # ZTM's stopTimes notes are trip-specific; use them instead of
+                # relying only on the global stop catalogue (which misses night lines).
+                if sid:
+                    demand_by_stop[sid] = _is_on_demand_stop(item)
+                if sequence:
+                    demand_by_sequence[sequence] = _is_on_demand_stop(item)
         except Exception as schedule_error:
             scheduled_by_stop = {}
             scheduled_by_sequence = {}
@@ -3959,7 +3990,7 @@ async def get_vehicle_route(route_id: str, trip_id: str, lat: float = None, lon:
                 "sequence": row.get("stopSequence"),
                 "lat": stop["lat"],
                 "lon": stop["lon"],
-                "isOnDemand": stop.get("isOnDemand", False),
+                "isOnDemand": (demand_by_stop.get(str(sid).strip().replace(".0", ""), False) or demand_by_sequence.get(sequence_key, False) or stop.get("isOnDemand", False)),
                 "scheduledTime": scheduled_time,
                 "estimatedTime": estimated_time,
             })
@@ -4140,7 +4171,7 @@ async def get_vehicle_duty(route_id: str, vehicle_service: str):
                     "code": info.get("code") or "",
                     "sequence": item.get("stopSequence") or item.get("stop_sequence"),
                     "time": clock,
-                    "isOnDemand": info.get("isOnDemand", False),
+                    "isOnDemand": (_is_on_demand_stop(item) or info.get("isOnDemand", False)),
                 })
             if passenger_stops:
                 courses.append({
