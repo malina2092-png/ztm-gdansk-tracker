@@ -2182,7 +2182,7 @@ nav .nav-brand-icon .transportie-logo-img{width:39px;height:39px;object-fit:cove
   z-index:20!important;
  }
  #rozklady .section-head{position:fixed!important;top:calc(58px + env(safe-area-inset-top,0px))!important;left:0!important;right:0!important;width:auto!important;z-index:80!important;background:var(--bg)!important;margin:0!important;padding:14px 12px 12px!important;min-height:0!important;box-sizing:border-box!important;box-shadow:0 2px 8px rgba(0,0,0,.12)!important;}
- #rozklady .schedule-toolbar{position:sticky!important;top:72px!important;z-index:45!important;background:var(--surface)!important;padding:8px 0 10px!important;margin:0 0 10px!important;border-bottom:1px solid var(--line)!important;}
+ #rozklady .schedule-toolbar{position:static!important;top:auto!important;z-index:auto!important;align-items:start!important;background:transparent!important;padding:0!important;margin:0 0 14px!important;border:0!important;}
  #rozklady .schedule-toolbar.schedule-view-hidden{display:grid!important;grid-template-columns:minmax(0,1fr)!important;}
  #rozklady .schedule-toolbar.schedule-view-hidden .schedule-search{display:none!important;}
  #rozklady .schedule-toolbar input{min-width:0!important;}
