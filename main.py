@@ -2191,6 +2191,12 @@ nav .nav-brand-icon .transportie-logo-img{width:39px;height:39px;object-fit:cove
  #rozklady.active{display:block!important;position:fixed!important;top:58px!important;right:0!important;bottom:0!important;left:0!important;overflow-y:auto!important;overflow-x:hidden!important;padding:18px 24px 28px!important;box-sizing:border-box!important;}
 }
 
+/* Naprawa: karty kierunków są elementami section, więc nadpisujemy globalne section{display:none}. */
+#rozklady .schedule-direction-card{display:block!important;visibility:visible!important;position:relative!important;pointer-events:auto!important;}
+#rozklady .schedule-stop-buttons{position:relative!important;z-index:2!important;}
+#rozklady .schedule-stop-choice{display:block!important;position:relative!important;z-index:3!important;pointer-events:auto!important;touch-action:manipulation!important;cursor:pointer!important;}
+#rozklady .schedule-line-button{pointer-events:auto!important;touch-action:manipulation!important;cursor:pointer!important;}
+
 /* Rozkład minutowy: dwa kierunki, lista przystanków i godziny z minutami ZTM. */
 .schedule-directions-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:14px;align-items:start}
 .schedule-direction-card{min-width:0;padding:13px;border:1px solid var(--line);border-radius:10px;background:var(--surface)}
