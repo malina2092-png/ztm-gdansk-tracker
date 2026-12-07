@@ -2167,12 +2167,28 @@ nav .nav-brand-icon .transportie-logo-img{width:39px;height:39px;object-fit:cove
 /* Rozkłady jazdy — przeglądarka linii w stylu tablic ZTM */
 .schedule-browser{padding:clamp(12px,2vw,22px);overflow:visible}.schedule-toolbar{display:grid;grid-template-columns:minmax(150px,220px) minmax(180px,1fr);gap:14px;align-items:end;margin-bottom:18px}.schedule-toolbar input{width:100%;min-height:44px;margin-top:6px}.schedule-line-groups{display:grid;gap:22px}.schedule-line-group h3{display:flex;align-items:center;gap:10px;font-size:18px;margin:0 0 12px}.schedule-type-icon{width:38px;height:38px;border-radius:50%;display:grid;place-items:center;background:#2563a6;color:#fff;font-size:11px;font-weight:900;flex:none}.schedule-type-icon.tram{border-radius:7px;background:#b91c1c}.schedule-line-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(68px,1fr));gap:9px}.schedule-line-button{min-height:62px;border:1px solid var(--line);border-radius:9px;background:var(--surface);color:var(--ink);font-size:19px;font-weight:650;cursor:pointer;transition:border-color .15s,background .15s}.schedule-line-button:hover,.schedule-line-button.selected{border:2px solid var(--blue);background:var(--blue-soft)}.schedule-line-button.has-alert{border:2px solid #c51616}.schedule-line-button.has-alert.selected{border-color:#c51616}.schedule-line-button small{display:block;font-size:9px;color:var(--muted);font-weight:600;margin-top:2px}.schedule-back{border:0;background:transparent;color:var(--blue);font:inherit;font-weight:700;padding:8px 0;cursor:pointer}.schedule-line-title{display:flex;align-items:center;gap:12px;flex-wrap:wrap;margin:14px 0}.schedule-line-title h3{font-size:24px;margin:0}.schedule-date-label{color:var(--muted);font-size:12px}.schedule-direction{padding:14px 0;border-top:1px solid var(--line)}.schedule-direction h4{font-size:17px;margin:0 0 10px}.schedule-course{border:1px solid var(--line);border-radius:9px;margin:8px 0;overflow:hidden}.schedule-course summary{padding:12px 14px;background:var(--surface);cursor:pointer}.schedule-course[open] summary{border-bottom:1px solid var(--line)}.schedule-stop-list{padding:8px 14px}.schedule-stop-row{font-size:14px;padding:9px 0}@media(max-width:600px){.schedule-toolbar{grid-template-columns:1fr 1fr;gap:8px}.schedule-line-grid{grid-template-columns:repeat(4,minmax(0,1fr));gap:7px}.schedule-line-button{min-height:58px}.schedule-browser{padding:12px}.schedule-line-title h3{font-size:21px}}
 
-/* Rozkłady: niezależne przewijanie w mobilnym układzie aplikacji */
+/* Rozkłady: przewijanie całego panelu niezależnie od mapy i dolnego menu */
 @media(max-width:850px){
- #rozklady.active{display:block!important;position:absolute!important;inset:0!important;width:100%!important;height:100%!important;min-height:0!important;max-height:none!important;margin:0!important;padding:calc(16px + env(safe-area-inset-top,0px)) 12px calc(105px + env(safe-area-inset-bottom,0px))!important;box-sizing:border-box!important;overflow-y:auto!important;overflow-x:hidden!important;-webkit-overflow-scrolling:touch!important;overscroll-behavior-y:contain!important;touch-action:pan-y!important;}
- #rozklady .schedule-browser{overflow:visible!important;min-height:min-content!important;margin-bottom:12px;}
- #rozklady #routeSearchResults,#rozklady #selectedLineSchedule{overflow:visible!important;max-height:none!important;}
- #rozklady .schedule-line-groups{padding-bottom:10px;}
+ body:has(#rozklady.active){overflow:hidden!important;height:100dvh!important;}
+ #rozklady.active{
+  display:block!important;position:fixed!important;
+  top:calc(58px + env(safe-area-inset-top,0px))!important;
+  right:0!important;bottom:calc(66px + env(safe-area-inset-bottom,0px))!important;left:0!important;
+  width:100%!important;height:auto!important;min-height:0!important;max-height:none!important;
+  margin:0!important;padding:12px 12px 28px!important;box-sizing:border-box!important;
+  overflow-x:hidden!important;overflow-y:scroll!important;
+  -webkit-overflow-scrolling:touch!important;overscroll-behavior-y:contain!important;
+  touch-action:pan-y!important;scrollbar-width:thin!important;
+  z-index:20!important;
+ }
+ #rozklady .section-head{position:sticky!important;top:-12px!important;z-index:5!important;background:var(--bg)!important;padding:8px 0 10px!important;}
+ #rozklady .schedule-browser{display:block!important;overflow:visible!important;height:auto!important;min-height:0!important;margin:0 0 16px!important;}
+ #rozklady #routeSearchResults,#rozklady #selectedLineSchedule{display:block!important;overflow:visible!important;height:auto!important;max-height:none!important;min-height:0!important;}
+ #rozklady .schedule-line-groups{padding-bottom:18px!important;}
+ #rozklady .schedule-line-button{position:relative!important;z-index:2!important;pointer-events:auto!important;touch-action:manipulation!important;}
+}
+@media(min-width:851px){
+ #rozklady.active{display:block!important;position:fixed!important;top:58px!important;right:0!important;bottom:0!important;left:0!important;overflow-y:auto!important;overflow-x:hidden!important;padding:18px 24px 28px!important;box-sizing:border-box!important;}
 }
 
 /* Rozkład minutowy: dwa kierunki, lista przystanków i godziny z minutami ZTM. */
@@ -2950,6 +2966,7 @@ async function selectScheduleLine(routeId){
  }
 }
 function closeSelectedSchedule(){window.selectedScheduleRouteId=null;const box=document.getElementById('selectedLineSchedule');if(box)box.innerHTML='';document.querySelectorAll('.schedule-line-button').forEach(b=>b.classList.remove('selected'));}
+window.selectScheduleLine=selectScheduleLine;
 const mapSearchInput=document.getElementById("mapVehicleSearch");if(mapSearchInput){mapSearchInput.addEventListener("focus",()=>document.body.classList.add("map-search-active"));mapSearchInput.addEventListener("blur",()=>{if(!mapSearchInput.value.trim())document.body.classList.remove("map-search-active");});}
 
 function openVehicleSearch(){
