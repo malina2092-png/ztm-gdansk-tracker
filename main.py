@@ -2930,7 +2930,7 @@ async function selectScheduleLine(routeId){
    if(!stop)return;
    box.querySelectorAll('.schedule-stop-choice').forEach(item=>item.classList.toggle('selected',item===button));
    const times=Array.from(new Set(stop.times)).map(value=>{
-    const match=value.match(/^(\\d{1,2}):(\\d{2})/);
+    const match=value.match(/^(\d{1,2}):(\d{2})/);
     return match?{hour:match[1].padStart(2,'0'),minute:match[2],sort:Number(match[1])*60+Number(match[2])}:null;
    }).filter(Boolean).sort((x,y)=>x.sort-y.sort);
    const hours=new Map();
