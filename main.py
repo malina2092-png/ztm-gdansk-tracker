@@ -4684,7 +4684,7 @@ async def get_line_schedule(route_id: str, date: str = ""):
                 # but they are not passenger stops and should not be shown in
                 # the public line itinerary.
                 normalized_stop_name = str(stop_name).strip().casefold()
-                if re.search(r"\\bzajezdnia\\b|\\bzajezd\\.|\\bbaza postojowa\\b|\\bpętla techniczna\\b",
+                if re.search(r"\bzajezdnia\b|\bzajezd\.|\bbaza postojowa\b|\bpętla techniczna\b",
                              normalized_stop_name):
                     continue
                 departure = str(row.get("departureTime") or row.get("arrivalTime") or "")
