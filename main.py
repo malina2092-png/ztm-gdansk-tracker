@@ -2175,13 +2175,13 @@ nav .nav-brand-icon .transportie-logo-img{width:39px;height:39px;object-fit:cove
   top:calc(58px + env(safe-area-inset-top,0px))!important;
   right:0!important;bottom:calc(66px + env(safe-area-inset-bottom,0px))!important;left:0!important;
   width:100%!important;height:auto!important;min-height:0!important;max-height:none!important;
-  margin:0!important;padding:12px 12px 28px!important;box-sizing:border-box!important;
+  margin:0!important;padding:104px 12px 28px!important;box-sizing:border-box!important;
   overflow-x:hidden!important;overflow-y:scroll!important;
   -webkit-overflow-scrolling:touch!important;overscroll-behavior-y:contain!important;
   touch-action:pan-y!important;scrollbar-width:thin!important;
   z-index:20!important;
  }
- #rozklady .section-head{position:sticky!important;top:0!important;z-index:50!important;background:var(--bg)!important;margin:0 -12px 12px!important;padding:12px 12px 10px!important;min-height:0!important;box-shadow:0 2px 8px rgba(0,0,0,.06)!important;}
+ #rozklady .section-head{position:fixed!important;top:calc(58px + env(safe-area-inset-top,0px))!important;left:0!important;right:0!important;width:auto!important;z-index:80!important;background:var(--bg)!important;margin:0!important;padding:14px 12px 12px!important;min-height:0!important;box-sizing:border-box!important;box-shadow:0 2px 8px rgba(0,0,0,.12)!important;}
  #rozklady .schedule-toolbar{position:sticky!important;top:72px!important;z-index:45!important;background:var(--surface)!important;padding:8px 0 10px!important;margin:0 0 10px!important;border-bottom:1px solid var(--line)!important;}
  #rozklady .schedule-toolbar.schedule-view-hidden{display:grid!important;grid-template-columns:minmax(0,1fr)!important;}
  #rozklady .schedule-toolbar.schedule-view-hidden .schedule-search{display:none!important;}
