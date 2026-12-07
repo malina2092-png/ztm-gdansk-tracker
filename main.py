@@ -2197,6 +2197,10 @@ nav .nav-brand-icon .transportie-logo-img{width:39px;height:39px;object-fit:cove
 #rozklady .schedule-stop-choice{display:block!important;position:relative!important;z-index:3!important;pointer-events:auto!important;touch-action:manipulation!important;cursor:pointer!important;}
 #rozklady .schedule-line-button{pointer-events:auto!important;touch-action:manipulation!important;cursor:pointer!important;}
 
+/* Osobne ekrany rozkładów: linie → przystanki → godziny. */
+#rozklady .schedule-toolbar.schedule-view-hidden,
+#rozklady #routeSearchResults.schedule-view-hidden{display:none!important;}
+#rozklady #selectedLineSchedule{display:block;min-height:0;}
 /* Rozkład minutowy: dwa kierunki, lista przystanków i godziny z minutami ZTM. */
 .schedule-directions-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:14px;align-items:start}
 .schedule-direction-card{min-width:0;padding:13px;border:1px solid var(--line);border-radius:10px;background:var(--surface)}
@@ -2904,6 +2908,55 @@ function filterScheduleLines(){
 }
 async function reloadSelectedScheduleDate(){if(window.selectedScheduleRouteId)await selectScheduleLine(window.selectedScheduleRouteId);}
 let selectedScheduleStopGroups=[];
+let selectedScheduleRoute=null;
+let selectedScheduleDateLabel='';
+let selectedScheduleCourseCount=0;
+function setScheduleView(view){
+ const toolbar=document.querySelector('#rozklady .schedule-toolbar');
+ const lines=document.getElementById('routeSearchResults');
+ const detail=document.getElementById('selectedLineSchedule');
+ if(toolbar)toolbar.classList.toggle('schedule-view-hidden',view!=='lines');
+ if(lines)lines.classList.toggle('schedule-view-hidden',view!=='lines');
+ if(detail)detail.style.display=view==='lines'?'none':'block';
+}
+function renderSelectedScheduleStops(){
+ const box=document.getElementById('selectedLineSchedule');
+ if(!box||!selectedScheduleRoute)return;
+ setScheduleView('stops');
+ const directionMarkup=selectedScheduleStopGroups.map((direction,directionIndex)=>
+  '<div class="schedule-direction-card"><h4>Kierunek: '+safe(direction.name)+'</h4><div class="schedule-stop-buttons">'+direction.stops.map((stop,stopIndex)=>
+   '<button type="button" class="schedule-stop-choice" data-schedule-stop-direction="'+directionIndex+'" data-schedule-stop-index="'+stopIndex+'">'+safe(stop.name)+'</button>'
+  ).join('')+'</div></div>'
+ ).join('');
+ box.innerHTML='<button type="button" class="schedule-back" onclick="closeSelectedSchedule()">← Wróć do listy linii</button>'+
+  '<div class="schedule-line-title"><h3>Linia '+safe(selectedScheduleRoute.routeShortName)+'</h3><span class="schedule-date-label">Rozkład na '+safe(selectedScheduleDateLabel)+' · '+selectedScheduleCourseCount+' kursów</span></div>'+
+  (selectedScheduleStopGroups.length?'<div class="schedule-directions-grid">'+directionMarkup+'</div>':'<div class="empty">Brak kursów w rozkładzie na wybrany dzień.</div>');
+ box.querySelectorAll('[data-schedule-stop-direction]').forEach(button=>button.addEventListener('click',()=>{
+  const directionIndex=Number(button.getAttribute('data-schedule-stop-direction'));
+  const stopIndex=Number(button.getAttribute('data-schedule-stop-index'));
+  const direction=selectedScheduleStopGroups[directionIndex];
+  const stop=direction&&direction.stops[stopIndex];
+  if(stop)renderScheduleStopTimes(direction,stop);
+ }));
+}
+function renderScheduleStopTimes(direction,stop){
+ const box=document.getElementById('selectedLineSchedule');
+ if(!box)return;
+ const times=Array.from(new Set(stop.times)).map(value=>{
+  const match=value.match(/^(\d{1,2}):(\d{2})/);
+  return match?{hour:match[1].padStart(2,'0'),minute:match[2],sort:Number(match[1])*60+Number(match[2])}:null;
+ }).filter(Boolean).sort((x,y)=>x.sort-y.sort);
+ const hours=new Map();
+ times.forEach(item=>{if(!hours.has(item.hour))hours.set(item.hour,[]);hours.get(item.hour).push(item.minute);});
+ const minutesMarkup=[...hours.entries()].map(([hour,minutes])=>
+  '<div class="schedule-hour-row"><strong class="schedule-hour">'+safe(hour)+'</strong><div class="schedule-minute-list">'+minutes.map(minute=>'<span class="schedule-minute">'+safe(minute)+'</span>').join('')+'</div></div>'
+ ).join('');
+ setScheduleView('times');
+ box.innerHTML='<button type="button" class="schedule-back" onclick="renderSelectedScheduleStops()">← Wróć do wyboru przystanku</button>'+
+  '<div class="schedule-line-title"><h3>Linia '+safe(selectedScheduleRoute?.routeShortName||'')+'</h3><span class="schedule-date-label">Rozkład na '+safe(selectedScheduleDateLabel)+'</span></div>'+
+  '<div class="schedule-stop-minutes"><div class="schedule-stop-heading"><div><small>ROZKŁAD PRZYSTANKU</small><h4>'+safe(stop.name)+'</h4><span>'+safe(direction.name)+'</span></div><b>'+times.length+' odjazdów</b></div>'+
+  (times.length?'<div class="schedule-minute-board">'+minutesMarkup+'</div>':'<div class="empty">Brak godzin odjazdów dla tego przystanku w wybranym dniu.</div>')+'</div>';
+}
 async function selectScheduleLine(routeId){
  const route=scheduleRoutes.find(r=>String(r.routeId??r.route_id??r.id)===String(routeId));
  if(!route){console.warn('Nie znaleziono linii dla routeId:',routeId);return;}
@@ -2911,6 +2964,7 @@ async function selectScheduleLine(routeId){
  const box=document.getElementById('selectedLineSchedule');if(!box)return;
  document.querySelectorAll('.schedule-line-button').forEach(button=>button.classList.toggle('selected',button.getAttribute('data-schedule-route')===String(routeId)));
  const date=document.getElementById('scheduleDate')?.value||'';
+ setScheduleView('stops');
  box.innerHTML='<div class="empty">Pobieranie rozkładu linii '+safe(route.routeShortName)+'…</div>';
  try{
   const response=await fetch('/api/line-schedule/'+encodeURIComponent(routeId)+(date?'?date='+encodeURIComponent(date):''));
@@ -2936,34 +2990,10 @@ async function selectScheduleLine(routeId){
    name:direction.name,
    stops:[...direction.stops.values()].sort((x,y)=>x.sequence-y.sequence||x.name.localeCompare(y.name,'pl'))
   }));
-  const directionMarkup=selectedScheduleStopGroups.map((direction,directionIndex)=>
-   '<section class="schedule-direction-card"><h4>Kierunek: '+safe(direction.name)+'</h4><div class="schedule-stop-buttons">'+direction.stops.map((stop,stopIndex)=>
-    '<button type="button" class="schedule-stop-choice" data-schedule-stop-direction="'+directionIndex+'" data-schedule-stop-index="'+stopIndex+'">'+safe(stop.name)+'</button>'
-   ).join('')+'</div></section>'
-  ).join('');
-  box.innerHTML='<button type="button" class="schedule-back" onclick="closeSelectedSchedule()">← Wróć do listy linii</button>'+
-   '<div class="schedule-line-title"><h3>Linia '+safe(route.routeShortName)+'</h3><span class="schedule-date-label">Rozkład na '+safe(data.date||date||'dzisiaj')+' · '+courses.length+' kursów</span></div>'+
-   (selectedScheduleStopGroups.length?'<div class="schedule-directions-grid">'+directionMarkup+'</div><div id="scheduleStopMinutes" class="schedule-stop-minutes"><div class="empty">Wybierz przystanek, aby zobaczyć godziny odjazdów.</div></div>':'<div class="empty">Brak kursów w rozkładzie na wybrany dzień.</div>');
-  box.querySelectorAll('[data-schedule-stop-direction]').forEach(button=>button.addEventListener('click',()=>{
-   const directionIndex=Number(button.getAttribute('data-schedule-stop-direction'));
-   const stopIndex=Number(button.getAttribute('data-schedule-stop-index'));
-   const direction=selectedScheduleStopGroups[directionIndex];
-   const stop=direction&&direction.stops[stopIndex];
-   if(!stop)return;
-   box.querySelectorAll('.schedule-stop-choice').forEach(item=>item.classList.toggle('selected',item===button));
-   const times=Array.from(new Set(stop.times)).map(value=>{
-    const match=value.match(/^(\d{1,2}):(\d{2})/);
-    return match?{hour:match[1].padStart(2,'0'),minute:match[2],sort:Number(match[1])*60+Number(match[2])}:null;
-   }).filter(Boolean).sort((x,y)=>x.sort-y.sort);
-   const hours=new Map();
-   times.forEach(item=>{if(!hours.has(item.hour))hours.set(item.hour,[]);hours.get(item.hour).push(item.minute);});
-   const minutesMarkup=[...hours.entries()].map(([hour,minutes])=>
-    '<div class="schedule-hour-row"><strong class="schedule-hour">'+safe(hour)+'</strong><div class="schedule-minute-list">'+minutes.map(minute=>'<span class="schedule-minute">'+safe(minute)+'</span>').join('')+'</div></div>'
-   ).join('');
-   const panel=box.querySelector('#scheduleStopMinutes');
-   if(panel)panel.innerHTML='<div class="schedule-stop-heading"><div><small>ROZKŁAD PRZYSTANKU</small><h4>'+safe(stop.name)+'</h4><span>'+safe(direction.name)+'</span></div><b>'+times.length+' odjazdów</b></div>'+
-    (times.length?'<div class="schedule-minute-board">'+minutesMarkup+'</div>':'<div class="empty">Brak godzin odjazdów dla tego przystanku w wybranym dniu.</div>');
-  }));
+  selectedScheduleRoute=route;
+  selectedScheduleDateLabel=data.date||date||'dzisiaj';
+  selectedScheduleCourseCount=courses.length;
+  renderSelectedScheduleStops();
   box.scrollIntoView({behavior:'smooth',block:'start'});
  }catch(error){
   selectedScheduleStopGroups=[];
@@ -2971,7 +3001,7 @@ async function selectScheduleLine(routeId){
   console.warn('Rozkład linii:',error);
  }
 }
-function closeSelectedSchedule(){window.selectedScheduleRouteId=null;const box=document.getElementById('selectedLineSchedule');if(box)box.innerHTML='';document.querySelectorAll('.schedule-line-button').forEach(b=>b.classList.remove('selected'));}
+function closeSelectedSchedule(){window.selectedScheduleRouteId=null;selectedScheduleRoute=null;selectedScheduleStopGroups=[];const box=document.getElementById('selectedLineSchedule');if(box)box.innerHTML='';setScheduleView('lines');document.querySelectorAll('.schedule-line-button').forEach(b=>b.classList.remove('selected'));}
 window.selectScheduleLine=selectScheduleLine;
 const mapSearchInput=document.getElementById("mapVehicleSearch");if(mapSearchInput){mapSearchInput.addEventListener("focus",()=>document.body.classList.add("map-search-active"));mapSearchInput.addEventListener("blur",()=>{if(!mapSearchInput.value.trim())document.body.classList.remove("map-search-active");});}
 
