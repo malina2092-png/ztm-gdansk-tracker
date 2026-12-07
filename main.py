@@ -4626,7 +4626,7 @@ async def get_line_schedule(route_id: str, date: str = ""):
                 return JSONResponse(status_code=400, content={"error": "Nieprawidłowa data rozkładu."})
         cache_key = today + ":" + str(route_id)
         cached = _line_schedule_cache.get(cache_key)
-        if cached and time.time() - cached.get("loaded_at", 0) < 600:
+        if cached and time.time() - cached.get("loaded_at", 0) < 1800:
             return {**cached["data"], "cached": True}
         async with httpx.AsyncClient(timeout=25, follow_redirects=True) as client:
             schedule_response = await client.get("https://ckan2.multimediagdansk.pl/stopTimes",
@@ -4700,9 +4700,13 @@ async def get_line_schedule(route_id: str, date: str = ""):
                             "stops": stops})
         courses.sort(key=lambda item: (item["start"] or "99:99", item["service"], item["order"]))
         result = {"date": today, "courses": courses, "count": len(courses)}
-        # Retain only the most recently opened line timetable to cap RAM use.
-        _line_schedule_cache.clear()
+        # Keep a small rolling cache so switching between recently viewed lines is instant.
+        # Four entries balance repeat-load speed with the Render 512 MB memory limit.
         _line_schedule_cache[cache_key] = {"loaded_at": time.time(), "data": result}
+        if len(_line_schedule_cache) > 4:
+            oldest_keys = sorted(_line_schedule_cache, key=lambda key: _line_schedule_cache[key].get("loaded_at", 0))[:-4]
+            for old_key in oldest_keys:
+                _line_schedule_cache.pop(old_key, None)
         return result
     except Exception as error:
         return JSONResponse(status_code=502, content={"courses": [], "error": str(error)})
