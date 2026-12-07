@@ -2201,6 +2201,7 @@ nav .nav-brand-icon .transportie-logo-img{width:39px;height:39px;object-fit:cove
 #rozklady .schedule-toolbar.schedule-view-hidden,
 #rozklady #routeSearchResults.schedule-view-hidden{display:none!important;}
 #rozklady #selectedLineSchedule{display:block;min-height:0;}
+#rozklady #selectedLineSchedule.schedule-view-hidden{display:none!important;}
 /* Rozkład minutowy: dwa kierunki, lista przystanków i godziny z minutami ZTM. */
 .schedule-directions-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:14px;align-items:start}
 .schedule-direction-card{min-width:0;padding:13px;border:1px solid var(--line);border-radius:10px;background:var(--surface)}
@@ -2310,7 +2311,7 @@ nav .nav-brand-icon .transportie-logo-img{width:39px;height:39px;object-fit:cove
  <div class="surface schedule-browser">
   <div class="schedule-toolbar"><div><label class="small-note" for="scheduleDate">Rozkład jazdy na</label><input id="scheduleDate" type="date" onchange="reloadSelectedScheduleDate()"></div><label class="schedule-search"><span class="small-note">Szukaj linii</span><input id="routeSearch" type="search" placeholder="Numer lub kierunek…" oninput="filterScheduleLines()"></label></div>
   <div id="routeSearchResults" class="schedule-line-groups"><div class="empty">Ładowanie listy linii ZTM…</div></div>
-  <div id="selectedLineSchedule" class="departures-list"></div>
+  <div id="selectedLineSchedule" class="departures-list schedule-view-hidden"></div>
  </div>
 </section>
 <section id="ustawienia">
@@ -2917,7 +2918,7 @@ function setScheduleView(view){
  const detail=document.getElementById('selectedLineSchedule');
  if(toolbar)toolbar.classList.toggle('schedule-view-hidden',view!=='lines');
  if(lines)lines.classList.toggle('schedule-view-hidden',view!=='lines');
- if(detail)detail.style.display=view==='lines'?'none':'block';
+ if(detail){detail.classList.toggle('schedule-view-hidden',view==='lines');detail.style.display=view==='lines'?'none':'block';}
 }
 function renderSelectedScheduleStops(){
  const box=document.getElementById('selectedLineSchedule');
