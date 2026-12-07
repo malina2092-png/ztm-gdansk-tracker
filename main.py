@@ -2182,6 +2182,11 @@ nav .nav-brand-icon .transportie-logo-img{width:39px;height:39px;object-fit:cove
   z-index:20!important;
  }
  #rozklady .section-head{position:sticky!important;top:0!important;z-index:50!important;background:var(--bg)!important;margin:0 -12px 12px!important;padding:12px 12px 10px!important;min-height:0!important;box-shadow:0 2px 8px rgba(0,0,0,.06)!important;}
+ #rozklady .schedule-toolbar{position:sticky!important;top:0!important;z-index:45!important;background:var(--surface)!important;padding:8px 0 10px!important;margin:0 0 10px!important;border-bottom:1px solid var(--line)!important;}
+ #rozklady .schedule-toolbar.schedule-view-hidden{display:grid!important;grid-template-columns:minmax(0,1fr)!important;}
+ #rozklady .schedule-toolbar.schedule-view-hidden .schedule-search{display:none!important;}
+ #rozklady .schedule-toolbar input{min-width:0!important;}
+ #rozklady .schedule-directions-grid{grid-template-columns:repeat(2,minmax(0,1fr))!important;align-items:start!important;}
  #rozklady .schedule-browser{display:block!important;overflow:visible!important;height:auto!important;min-height:0!important;margin:0 0 16px!important;}
  #rozklady #routeSearchResults,#rozklady #selectedLineSchedule{display:block!important;overflow:visible!important;height:auto!important;max-height:none!important;min-height:0!important;}
  #rozklady .schedule-line-groups{padding-bottom:18px!important;}
@@ -2220,7 +2225,7 @@ nav .nav-brand-icon .transportie-logo-img{width:39px;height:39px;object-fit:cove
 .schedule-hour{font-size:25px;line-height:1;font-weight:850;font-variant-numeric:tabular-nums}
 .schedule-minute-list{display:flex;flex-wrap:wrap;gap:6px}
 .schedule-minute{display:inline-flex;align-items:center;justify-content:center;min-width:34px;min-height:31px;padding:4px 7px;border-radius:6px;background:var(--blue-soft);color:var(--ink);font-size:14px;font-weight:700;font-variant-numeric:tabular-nums}
-@media(max-width:600px){.schedule-directions-grid{grid-template-columns:1fr;gap:10px}.schedule-direction-card{padding:11px}.schedule-stop-choice{min-height:42px;font-size:14px}.schedule-stop-heading h4{font-size:16px}.schedule-hour-row{grid-template-columns:42px minmax(0,1fr);gap:8px}.schedule-hour{font-size:23px}.schedule-minute{min-width:32px;min-height:30px;font-size:13px}}
+@media(max-width:600px){.schedule-directions-grid{grid-template-columns:repeat(2,minmax(0,1fr));gap:7px}.schedule-direction-card{padding:8px}.schedule-direction-card h4{font-size:13px;overflow-wrap:anywhere}.schedule-stop-choice{min-height:42px;padding:7px 6px;font-size:12px;line-height:1.3;overflow-wrap:anywhere}.schedule-stop-heading h4{font-size:16px}.schedule-hour-row{grid-template-columns:42px minmax(0,1fr);gap:8px}.schedule-hour{font-size:23px}.schedule-minute{min-width:32px;min-height:30px;font-size:13px}}
 </style>
 </head>
 <body class="menu-closed">
