@@ -4679,16 +4679,23 @@ async def get_line_schedule(route_id: str, date: str = ""):
             stops = []
             for row in course_rows:
                 sid = str(row.get("stopId", ""))
+                stop_name = stop_lookup.get(sid, "Przystanek")
+                # Depot/technical points can appear in the raw stopTimes feed,
+                # but they are not passenger stops and should not be shown in
+                # the public line itinerary.
+                normalized_stop_name = str(stop_name).strip().casefold()
+                if re.search(r"\\bzajezdnia\\b|\\bzajezd\\.|\\bbaza postojowa\\b|\\bpętla techniczna\\b",
+                             normalized_stop_name):
+                    continue
                 departure = str(row.get("departureTime") or row.get("arrivalTime") or "")
                 clock = departure[-8:-3] if "T" in departure else departure[:5]
-                stops.append({"stopId": sid, "name": stop_lookup.get(sid, "Przystanek"),
+                stops.append({"stopId": sid, "name": stop_name,
                               "time": clock, "sequence": int(row.get("stopSequence") or 0),
                               "note": row.get("noteDescription") or row.get("noteSymbol") or ""})
             if not stops:
                 continue
-            last_name = ""
             courses.append({"tripId": trip_id, "service": service, "order": order,
-                            "direction": last_name or stops[-1]["name"],
+                            "direction": stops[-1]["name"],
                             "start": next((stop["time"] for stop in stops if stop["time"]), ""),
                             "stops": stops})
         courses.sort(key=lambda item: (item["start"] or "99:99", item["service"], item["order"]))
