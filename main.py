@@ -2227,6 +2227,43 @@ nav .nav-brand-icon .transportie-logo-img{width:39px;height:39px;object-fit:cove
 .schedule-minute-list{display:flex;flex-wrap:wrap;gap:6px}
 .schedule-minute{display:inline-flex;align-items:center;justify-content:center;min-width:34px;min-height:31px;padding:4px 7px;border-radius:6px;background:var(--blue-soft);color:var(--ink);font-size:14px;font-weight:700;font-variant-numeric:tabular-nums}
 @media(max-width:600px){.schedule-directions-grid{grid-template-columns:repeat(2,minmax(0,1fr));gap:7px}.schedule-direction-card{padding:8px}.schedule-direction-card h4{font-size:13px;overflow-wrap:anywhere}.schedule-stop-choice{min-height:42px;padding:7px 6px;font-size:12px;line-height:1.3;overflow-wrap:anywhere}.schedule-stop-heading h4{font-size:16px}.schedule-hour-row{grid-template-columns:42px minmax(0,1fr);gap:8px}.schedule-hour{font-size:23px}.schedule-minute{min-width:32px;min-height:30px;font-size:13px}}
+
+/* Globalne przewijanie pionowe wszystkich ekranów aplikacji.
+   Mapa pozostaje nieruchoma; aktywna zakładka dostaje własny obszar scrolla. */
+section:not(#mapa).active{
+ display:block!important;
+ min-height:0!important;
+ max-height:100%!important;
+ overflow-x:hidden!important;
+ overflow-y:auto!important;
+ -webkit-overflow-scrolling:touch!important;
+ overscroll-behavior-y:contain!important;
+ scrollbar-width:thin;
+ touch-action:pan-y;
+}
+section:not(#mapa).active *{
+ overscroll-behavior-x:contain;
+}
+@media(max-width:850px){
+ main{min-height:0!important;overflow:hidden!important;}
+ section:not(#mapa).active{
+  height:100%!important;
+  max-height:100%!important;
+  padding-bottom:calc(96px + env(safe-area-inset-bottom))!important;
+  scroll-padding-top:12px;
+ }
+ section:not(#mapa).active .table-wrap,
+ section:not(#mapa).active .schedule-browser{
+  max-width:100%;
+ }
+}
+@media(min-width:851px){
+ section:not(#mapa).active{
+  max-height:calc(100dvh - 72px)!important;
+  padding-bottom:36px!important;
+ }
+}
+
 </style>
 </head>
 <body class="menu-closed">
