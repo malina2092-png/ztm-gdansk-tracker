@@ -2587,10 +2587,10 @@ async function authRequest(path,body,token){const headers={'Content-Type':'appli
 function getSession(){try{return JSON.parse(localStorage.getItem('transportie-session')||'null');}catch(e){return null;}}
 function showAuthMessage(msg){document.getElementById('authStatus').textContent=msg;}
 function validUsername(username){return /^[a-zA-Z0-9._]{3,24}$/.test(username);}
-async function refreshAccount(){const session=getSession();const forms=document.getElementById('authForms'),panel=document.getElementById('accountPanel');if(session&&session.access_token){forms.style.display='none';panel.style.display='block';document.getElementById('accountUsername').textContent=localStorage.getItem('transportie-username')||'Zalogowane konto';showAuthMessage('Konto aktywne');}else{forms.style.display='block';panel.style.display='none';try{const cfg=await authRequest('/api/auth/config');if(!cfg.enabled)showAuthMessage(cfg.message||'Logowanie wymaga konfiguracji Supabase w Render.');else if(cfg.auth_service_reachable===false)showAuthMessage(cfg.message||'Usługa kont Supabase jest obecnie niedostępna.');else showAuthMessage('Zaloguj się lub utwórz konto, używając nazwy użytkownika.');}catch(e){showAuthMessage(e.message);}}await updateAdminAccess();}
+async function refreshAccount(){const session=getSession();const forms=document.getElementById('authForms'),panel=document.getElementById('accountPanel');if(session&&session.access_token){forms.style.display='none';panel.style.display='block';document.getElementById('accountUsername').textContent=localStorage.getItem('transportie-username')||'Zalogowane konto';showAuthMessage('Konto aktywne');await loadAccountFavorites();}else{forms.style.display='block';panel.style.display='none';try{const cfg=await authRequest('/api/auth/config');if(!cfg.enabled)showAuthMessage(cfg.message||'Logowanie wymaga konfiguracji Supabase w Render.');else if(cfg.auth_service_reachable===false)showAuthMessage(cfg.message||'Usługa kont Supabase jest obecnie niedostępna.');else showAuthMessage('Zaloguj się lub utwórz konto, używając nazwy użytkownika.');}catch(e){showAuthMessage(e.message);}}await updateAdminAccess();}
 async function loginUser(){const username=document.getElementById('authUsername').value.trim().toLowerCase(),password=document.getElementById('authPassword').value;if(!validUsername(username)||!password){showAuthMessage('Wpisz poprawną nazwę użytkownika i hasło.');return;}try{const data=await authRequest('/api/auth/login',{username,password});localStorage.setItem('transportie-session',JSON.stringify(data));localStorage.setItem('transportie-username',username);document.getElementById('authPassword').value='';await refreshAccount();await updateAdminAccess();}catch(e){showAuthMessage(e.message);}}
 async function registerUser(){const username=document.getElementById('authUsername').value.trim().toLowerCase(),password=document.getElementById('authPassword').value;if(!validUsername(username)){showAuthMessage('Nazwa musi mieć 3–24 znaki: litery a–z, cyfry, kropka lub podkreślenie.');return;}if(password.length<8){showAuthMessage('Hasło musi mieć co najmniej 8 znaków.');return;}try{const data=await authRequest('/api/auth/signup',{username,password});if(data.access_token){localStorage.setItem('transportie-session',JSON.stringify(data));localStorage.setItem('transportie-username',username);await refreshAccount();await updateAdminAccess();}else{showAuthMessage('Supabase nie zwrócił sesji. W panelu Supabase trzeba wyłączyć potwierdzanie adresu e-mail (Confirm email), ponieważ konta Transportie nie używają e-maila.');}}catch(e){showAuthMessage(e.message);}}
-async function logoutUser(){const session=getSession();try{if(session?.access_token)await authRequest('/api/auth/logout',{},session.access_token);}catch(e){}localStorage.removeItem('transportie-session');localStorage.removeItem('transportie-username');await refreshAccount();updateAdminAccess();}
+async function logoutUser(){const session=getSession();try{if(session?.access_token)await authRequest('/api/auth/logout',{},session.access_token);}catch(e){}localStorage.removeItem('transportie-session');localStorage.removeItem('transportie-username');localStorage.removeItem('transportie-favorites');await refreshAccount();updateAdminAccess();}
 async function updateAdminAccess(){const button=document.getElementById('adminNavButton');if(!button)return;const session=getSession();if(!session?.access_token){button.style.display='none';return;}try{const info=await authRequest('/api/admin/me',null,session.access_token);button.style.display=info.is_owner?'block':'none';if(info.is_owner)loadAdminUsers();}catch(e){button.style.display='none';}}
 async function loadAdminUsers(){const session=getSession(),status=document.getElementById('adminStatus'),box=document.getElementById('adminUsers');if(!session?.access_token){status.textContent='Zaloguj się na konto właściciela.';return;}status.textContent='Pobieranie użytkowników…';try{const data=await authRequest('/api/admin/users',null,session.access_token);status.textContent='Liczba kont: '+data.users.length;box.innerHTML=data.users.map(u=>{const username=safe(u.username||'bez nazwy'),role=u.role||'user';const options=['user','vip','moderator','admin'].map(r=>'<option value="'+r+'" '+(r===role?'selected':'')+'>'+({user:'Użytkownik',vip:'VIP',moderator:'Moderator',admin:'Administrator'}[r])+'</option>').join('');return '<div class="admin-user-row"><span><b>'+username+'</b><br><small>'+safe(u.created_at||'')+'</small></span><span class="admin-user-actions"><select data-admin-role="'+safe(u.id)+'" style="width:auto;min-width:135px">'+options+'</select><button class="secondary" data-save-role="'+safe(u.id)+'">Zapisz</button><button class="secondary admin-delete-button" data-delete-user="'+safe(u.id)+'" data-delete-username="'+username+'">Usuń konto</button></span></div>';}).join('')||'<div class="empty">Brak kont.</div>';}catch(e){status.textContent=e.message;box.innerHTML='';}}
 async function saveUserRole(userId){const session=getSession(),select=document.querySelector('[data-admin-role="'+CSS.escape(userId)+'"]');if(!session?.access_token||!select)return;const button=document.querySelector('[data-save-role="'+CSS.escape(userId)+'"]');if(button)button.disabled=true;try{await authRequest('/api/admin/users/'+encodeURIComponent(userId)+'/role',{role:select.value},session.access_token);document.getElementById('adminStatus').textContent='Ranga została zmieniona.';await loadAdminUsers();}catch(e){document.getElementById('adminStatus').textContent=e.message;if(button)button.disabled=false;}}
@@ -3026,7 +3026,8 @@ function safe(value){return String(value==null?'—':value).replace(/[&<>"']/g,c
 function table(rows,emptyText){if(!rows.length)return '<div class="empty">'+safe(emptyText)+'</div>';return '<div class="table-wrap"><table><thead><tr><th>Tabor</th><th>Linia</th><th>Brygada</th><th>Przewoźnik</th><th>Akcja</th></tr></thead><tbody>'+rows.map(v=>'<tr><td><button type="button" class="departure-fleet" data-course-vehicle="'+safe(v.vehicleCode)+'">#'+safe(v.vehicleCode)+'</button></td><td><span class="tag">'+safe(v.routeShortName)+'</span></td><td>'+safe(brigadeFor(v))+'</td><td>'+safe(v.carrier)+'</td><td><button class="secondary" data-favorite="'+safe(v.vehicleCode)+'">☆ Ulubione</button></td></tr>').join('')+'</tbody></table></div>';}
 function renderActiveTable(){const q=(document.getElementById('fleetFilter')?.value||'').trim().toLowerCase();const rows=vehicles.filter(v=>(String(v.vehicleCode||'')+' '+String(v.routeShortName||'')).toLowerCase().includes(q)).slice().sort((a,b)=>String(a.vehicleCode||'').localeCompare(String(b.vehicleCode||''),undefined,{numeric:true}));document.getElementById('activeTable').innerHTML=table(rows,'Brak pojazdów GPS');}
 function getFavorites(){try{return JSON.parse(localStorage.getItem('transportie-favorites')||'[]');}catch(e){return [];}}
-function saveFavorites(items){localStorage.setItem('transportie-favorites',JSON.stringify([...new Set(items)]));}
+async function loadAccountFavorites(){const session=getSession();if(!session?.access_token)return;try{const data=await authRequest('/api/account/favorites',null,session.access_token);const remote=Array.isArray(data.favorites)?data.favorites:[];const local=getFavorites();const merged=[...new Set([...remote,...local].map(String).filter(Boolean))];localStorage.setItem('transportie-favorites',JSON.stringify(merged));if(merged.length!==remote.length||merged.some((v,i)=>v!==String(remote[i])))await authRequest('/api/account/favorites',{favorites:merged},session.access_token);renderFavorites();updateVehicleFavoriteButton();}catch(e){showAuthMessage('Nie udało się pobrać ulubionych z konta: '+e.message);}}
+function saveFavorites(items){const normalized=[...new Set(items.map(String).filter(Boolean))];localStorage.setItem('transportie-favorites',JSON.stringify(normalized));const session=getSession();if(session?.access_token)authRequest('/api/account/favorites',{favorites:normalized},session.access_token).catch(e=>showAuthMessage('Nie udało się zapisać ulubionych: '+e.message));}
 function addFavorite(){const input=document.getElementById('favoriteInput');const code=input.value.trim();if(!code)return;saveFavorites([...getFavorites(),code]);input.value='';renderFavorites();}
 function toggleFavorite(code){if(!code)return;const list=getFavorites();saveFavorites(list.includes(String(code))?list.filter(x=>x!==String(code)):[...list,String(code)]);renderFavorites();}
 function updateVehicleFavoriteButton(){const button=document.querySelector('.vehicle-favorite-toggle');if(!button)return;const code=String(selectedVehicleCode||'');const saved=!!code&&getFavorites().includes(code);button.textContent=saved?'★':'☆';button.setAttribute('aria-pressed',String(saved));button.setAttribute('aria-label',saved?'Usuń pojazd z ulubionych':'Dodaj pojazd do ulubionych');button.title=saved?'Usuń z ulubionych':'Dodaj do ulubionych';}
@@ -3606,6 +3607,44 @@ async def get_authenticated_user(authorization: str):
     if response.status_code != 200:
         raise ValueError("Sesja wygasła. Zaloguj się ponownie.")
     return response.json()
+
+
+@app.get("/api/account/favorites")
+async def account_get_favorites(authorization: str = Header(default="")):
+    try:
+        user = await get_authenticated_user(authorization)
+    except ValueError as error:
+        return JSONResponse(status_code=401, content={"message": str(error)})
+    metadata = user.get("user_metadata") or {}
+    favorites = metadata.get("transportie_favorites", [])
+    if not isinstance(favorites, list):
+        favorites = []
+    return {"favorites": [str(item) for item in favorites if str(item).strip()]}
+
+
+@app.post("/api/account/favorites")
+async def account_save_favorites(payload: dict, authorization: str = Header(default="")):
+    try:
+        user = await get_authenticated_user(authorization)
+    except ValueError as error:
+        return JSONResponse(status_code=401, content={"message": str(error)})
+    favorites = payload.get("favorites", [])
+    if not isinstance(favorites, list) or len(favorites) > 500:
+        return JSONResponse(status_code=400, content={"message": "Nieprawidłowa lista ulubionych."})
+    normalized = list(dict.fromkeys(str(item).strip() for item in favorites if str(item).strip()))[:500]
+    token = authorization.replace("Bearer ", "", 1) if authorization.startswith("Bearer ") else ""
+    try:
+        async with httpx.AsyncClient(timeout=15) as client:
+            response = await client.put(
+                SUPABASE_URL + "/auth/v1/user",
+                headers={"apikey": SUPABASE_KEY, "Authorization": "Bearer " + token, "Content-Type": "application/json"},
+                json={"data": {"transportie_favorites": normalized}},
+            )
+    except httpx.RequestError:
+        return JSONResponse(status_code=502, content={"message": "Nie udało się połączyć z bazą kont podczas zapisywania ulubionych."})
+    if response.status_code != 200:
+        return JSONResponse(status_code=502, content={"message": "Supabase nie zapisał ulubionych. Spróbuj ponownie."})
+    return {"ok": True, "favorites": normalized}
 
 
 async def require_owner(authorization: str):
