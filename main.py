@@ -3558,35 +3558,57 @@ async def get_all_vehicle_sessions():
 
     route_ids = sorted({str(row.get("routeId") or "") for row in rows if row.get("routeId")})
     schedules = {}
-    try:
-        async with httpx.AsyncClient(timeout=25, follow_redirects=True) as client:
-            for route_id in route_ids:
-                cache_key = today + ":" + route_id
+    # Pobieraj rozkłady kilku tras równolegle. Poprzednia wersja odpytowała
+    # każdą linię po kolei, więc zimny cache potrafił blokować panel przez długi czas.
+    schedule_semaphore = asyncio.Semaphore(6)
+
+    async def load_route_schedule(route_id, client):
+        cache_key = today + ":" + route_id
+        cached = _stop_times_cache.get(cache_key)
+        if cached and time.time() - cached.get("loaded_at", 0) <= 1800:
+            return route_id, cached.get("records", [])
+        async with schedule_semaphore:
+            # Ponownie sprawdź cache po wejściu do semafora.
+            cached = _stop_times_cache.get(cache_key)
+            if cached and time.time() - cached.get("loaded_at", 0) <= 1800:
+                return route_id, cached.get("records", [])
+            try:
+                response = await client.get(
+                    "https://ckan2.multimediagdansk.pl/stopTimes",
+                    params={"date": today, "routeId": route_id},
+                    timeout=httpx.Timeout(12.0, connect=5.0),
+                )
+                response.raise_for_status()
+                raw = response.json()
+                records = raw if isinstance(raw, list) else []
+                if isinstance(raw, dict):
+                    records = (raw.get("stopTimes") or raw.get("stop_times") or
+                               raw.get("results") or raw.get("data") or [])
+                    if isinstance(records, dict):
+                        records = (records.get("stopTimes") or records.get("stop_times") or
+                                   records.get("results") or [])
+                    if not records:
+                        for value in raw.values():
+                            if isinstance(value, dict):
+                                records = (value.get("stopTimes") or value.get("stop_times") or
+                                           value.get("results") or [])
+                                if records:
+                                    break
+                _store_stop_times_cache(cache_key, records)
                 cached = _stop_times_cache.get(cache_key)
-                if not cached or time.time() - cached.get("loaded_at", 0) > 1800:
-                    response = await client.get(
-                        "https://ckan2.multimediagdansk.pl/stopTimes",
-                        params={"date": today, "routeId": route_id}
-                    )
-                    response.raise_for_status()
-                    raw = response.json()
-                    records = raw if isinstance(raw, list) else []
-                    if isinstance(raw, dict):
-                        records = (raw.get("stopTimes") or raw.get("stop_times") or
-                                   raw.get("results") or raw.get("data") or [])
-                        if isinstance(records, dict):
-                            records = (records.get("stopTimes") or records.get("stop_times") or
-                                       records.get("results") or [])
-                        if not records:
-                            for value in raw.values():
-                                if isinstance(value, dict):
-                                    records = (value.get("stopTimes") or value.get("stop_times") or
-                                               value.get("results") or [])
-                                    if records:
-                                        break
-                    _store_stop_times_cache(cache_key, records)
-                    cached = _stop_times_cache.get(cache_key)
-                schedules[route_id] = cached.get("records", []) if cached else []
+                return route_id, cached.get("records", []) if cached else []
+            except Exception as error:
+                print("[VEHICLE-SESSIONS-ALL] timetable " + route_id + " failed: " + str(error)[:120])
+                # Przy chwilowej awarii ZTM zachowaj poprzedni rozkład zamiast
+                # blokować lub czyścić całą tabelę pojazdów.
+                return route_id, cached.get("records", []) if cached else []
+
+    try:
+        async with httpx.AsyncClient(timeout=httpx.Timeout(14.0, connect=5.0), follow_redirects=True) as client:
+            results = await asyncio.gather(
+                *(load_route_schedule(route_id, client) for route_id in route_ids)
+            )
+            schedules = dict(results)
     except Exception as error:
         print("[VEHICLE-SESSIONS-ALL] timetable lookup failed: " + str(error)[:160])
 
@@ -3680,7 +3702,7 @@ async def live():
             # Static fleet data is optional; GPS must continue working without it.
             if time.time() - _vehicle_db_loaded_at > 3600:
                 try:
-                    fleet_response = await client.get(VEHICLE_DB_URL)
+                    fleet_response = await client.get(VEHICLE_DB_URL, timeout=httpx.Timeout(5.0, connect=3.0))
                     fleet_response.raise_for_status()
                     fleet_data = fleet_response.json()
                     rows = _extract_fleet_rows(fleet_data)
