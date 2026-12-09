@@ -2337,7 +2337,7 @@ body.panel-open #panelBack{display:grid!important;place-items:center!important;v
   max-width:100%!important;
  }
  /* Nie zmieniaj pełnoekranowej, nieruchomej mapy. */
- html body main>#mapa{position:absolute!important;inset:0!important;height:100%!important}
+ html body main>#mapa{position:fixed!important;inset:0!important;width:100vw!important;height:100dvh!important}
 }
 @media(min-width:851px){
  html body main>section:not(#mapa).active{
