@@ -2444,7 +2444,7 @@ body.panel-open #panelBack{display:grid!important;place-items:center!important;v
  <div class="surface"><div class="toolbar"><div id="announcementsStatus" class="small-note">Komunikaty ZTM — ładowanie…</div><button type="button" class="secondary" onclick="loadAnnouncements(true)">Odśwież</button></div><div id="announcementsList"><div class="empty">Pobieranie oficjalnych komunikatów ZTM…</div></div></div>
 </section>
 <section id="wyjechalo">
- <div class="section-head"><div><h2>Co wyjechało?</h2><div class="hint">Dzisiejsze wyjazdy przewoźników</div></div></div>
+ <div class="section-head"><div><h2>Co wyjechało?</h2><div class="hint">Planowane godziny wyjazdu z pierwszego przystanku i zjazdu na końcowym przystanku</div></div></div>
  <div class="surface">
   <div class="departed-carrier-tabs" role="tablist" aria-label="Wybierz przewoźnika">
    <button type="button" class="active" data-departed-carrier="GAiT" role="tab" aria-selected="true">GAiT</button>
@@ -3195,7 +3195,7 @@ function safe(value){return String(value==null?'—':value).replace(/[&<>"']/g,c
 function table(rows,emptyText){if(!rows.length)return '<div class="empty">'+safe(emptyText)+'</div>';return '<div class="table-wrap"><table><thead><tr><th>Tabor</th><th>Linia</th><th>Brygada</th><th>Przewoźnik</th><th>Akcja</th></tr></thead><tbody>'+rows.map(v=>'<tr><td><button type="button" class="departure-fleet" data-course-vehicle="'+safe(v.vehicleCode)+'">#'+safe(v.vehicleCode)+'</button></td><td><span class="tag">'+safe(v.routeShortName)+'</span></td><td>'+safe(brigadeFor(v))+'</td><td>'+safe(v.carrier)+'</td><td><button class="secondary" data-favorite="'+safe(v.vehicleCode)+'">☆ Ulubione</button></td></tr>').join('')+'</tbody></table></div>';}
 let departedSessions=[];let departedCarrier='GAiT';let departedSessionsLoaded=false;let departedSessionsLoading=false;
 async function loadDepartedSessions(force=false){if(departedSessionsLoading)return;if(departedSessionsLoaded&&!force){renderActiveTable();return;}departedSessionsLoading=true;const box=document.getElementById('activeTable');if(box)box.innerHTML='<div class="empty">Pobieranie dzisiejszych wyjazdów…</div>';try{const response=await fetch('/api/vehicle-sessions-all',{cache:'no-store'});const data=await response.json();if(!response.ok)throw new Error(data.error||'Błąd historii wyjazdów');departedSessions=Array.isArray(data.sessions)?data.sessions:[];departedSessionsLoaded=true;renderActiveTable();}catch(error){if(box)box.innerHTML='<div class="empty">Nie udało się pobrać historii wyjazdów: '+safe(error.message)+'</div>';}finally{departedSessionsLoading=false;}}
-function renderActiveTable(){const box=document.getElementById('activeTable');if(!box)return;const q=(document.getElementById('fleetFilter')?.value||'').trim().toLowerCase();const rows=departedSessions.filter(row=>row.carrierGroup===departedCarrier&&(!q||(String(row.vehicleCode||'')+' '+String(row.duty||'')+' '+String(row.line||'')).toLowerCase().includes(q))).slice().sort((a,b)=>String(a.vehicleCode||'').localeCompare(String(b.vehicleCode||''),undefined,{numeric:true}));box.innerHTML=rows.length?'<div class="departed-table-wrap"><table class="departed-table"><thead><tr><th>POJAZD</th><th>BRYGADA</th><th colspan="2">GODZINY</th></tr><tr><th>NUMER POJAZDU</th><th></th><th>OD</th><th>DO</th></tr></thead><tbody>'+rows.map(row=>'<tr><td class="history-fleet"><button type="button" class="departed-vehicle" data-departed-vehicle="'+safe(row.vehicleCode)+'">'+safe(row.vehicleCode)+'</button></td><td>'+safe(row.duty||('Linia '+row.line))+'</td><td>'+safe(row.startedAt||'—')+'</td><td>'+(row.active?'<span data-session-current-time>'+getWarsawClock()+'</span>':safe(row.endedAt||'—'))+'</td></tr>').join('')+'</tbody></table></div>':'<div class="empty">Brak zapisanych dzisiejszych wyjazdów dla '+safe(departedCarrier)+'. Lista uzupełnia się, gdy pojazdy zostaną wykryte w danych GPS ZTM.</div>';}
+function renderActiveTable(){const box=document.getElementById('activeTable');if(!box)return;const q=(document.getElementById('fleetFilter')?.value||'').trim().toLowerCase();const rows=departedSessions.filter(row=>row.carrierGroup===departedCarrier&&(!q||(String(row.vehicleCode||'')+' '+String(row.duty||'')+' '+String(row.line||'')).toLowerCase().includes(q))).slice().sort((a,b)=>String(a.vehicleCode||'').localeCompare(String(b.vehicleCode||''),undefined,{numeric:true}));box.innerHTML=rows.length?'<div class="departed-table-wrap"><table class="departed-table"><thead><tr><th>POJAZD</th><th>BRYGADA</th><th colspan="2">GODZINY</th></tr><tr><th>NUMER POJAZDU</th><th></th><th>OD</th><th>DO</th></tr></thead><tbody>'+rows.map(row=>'<tr><td class="history-fleet"><button type="button" class="departed-vehicle" data-departed-vehicle="'+safe(row.vehicleCode)+'">'+safe(row.vehicleCode)+'</button></td><td>'+safe(row.duty||('Linia '+row.line))+'</td><td>'+safe(row.startedAt||'—')+'</td><td>'+safe(row.endedAt||'—')+'</td></tr>').join('')+'</tbody></table></div>':'<div class="empty">Brak zapisanych dzisiejszych wyjazdów dla '+safe(departedCarrier)+'. Lista uzupełnia się, gdy pojazdy zostaną wykryte w danych GPS ZTM.</div>';}
 function getFavorites(){try{return JSON.parse(localStorage.getItem('transportie-favorites')||'[]');}catch(e){return [];}}
 async function loadAccountFavorites(){const session=getSession();if(!session?.access_token)return;try{const data=await authRequest('/api/account/favorites',null,session.access_token);const remote=Array.isArray(data.favorites)?data.favorites:[];const local=getFavorites();const merged=[...new Set([...remote,...local].map(String).filter(Boolean))];localStorage.setItem('transportie-favorites',JSON.stringify(merged));if(merged.length!==remote.length||merged.some((v,i)=>v!==String(remote[i])))await authRequest('/api/account/favorites',{favorites:merged},session.access_token);renderFavorites();updateVehicleFavoriteButton();}catch(e){showAuthMessage('Nie udało się pobrać ulubionych z konta: '+e.message);}}
 function saveFavorites(items){const normalized=[...new Set(items.map(String).filter(Boolean))];localStorage.setItem('transportie-favorites',JSON.stringify(normalized));const session=getSession();if(session?.access_token)authRequest('/api/account/favorites',{favorites:normalized},session.access_token).catch(e=>showAuthMessage('Nie udało się zapisać ulubionych: '+e.message));}
@@ -3488,7 +3488,7 @@ async def get_vehicle_sessions(line: str = ""):
 
 @app.get("/api/vehicle-sessions-all")
 async def get_all_vehicle_sessions():
-    """Return today's recorded vehicle duties grouped by their fleet operator."""
+    """Return today's vehicle duties with scheduled first departure and final arrival."""
     today = datetime.now(ZoneInfo("Europe/Warsaw")).strftime("%Y-%m-%d")
     rows = []
     for record in _vehicle_sessions.values():
@@ -3509,12 +3509,92 @@ async def get_all_vehicle_sessions():
         row["carrier"] = carrier
         row["carrierGroup"] = group
         rows.append(row)
+
+    route_ids = sorted({str(row.get("routeId") or "") for row in rows if row.get("routeId")})
+    schedules = {}
+    try:
+        async with httpx.AsyncClient(timeout=25, follow_redirects=True) as client:
+            for route_id in route_ids:
+                cache_key = today + ":" + route_id
+                cached = _stop_times_cache.get(cache_key)
+                if not cached or time.time() - cached.get("loaded_at", 0) > 1800:
+                    response = await client.get(
+                        "https://ckan2.multimediagdansk.pl/stopTimes",
+                        params={"date": today, "routeId": route_id}
+                    )
+                    response.raise_for_status()
+                    raw = response.json()
+                    records = raw if isinstance(raw, list) else []
+                    if isinstance(raw, dict):
+                        records = (raw.get("stopTimes") or raw.get("stop_times") or
+                                   raw.get("results") or raw.get("data") or [])
+                        if isinstance(records, dict):
+                            records = (records.get("stopTimes") or records.get("stop_times") or
+                                       records.get("results") or [])
+                        if not records:
+                            for value in raw.values():
+                                if isinstance(value, dict):
+                                    records = (value.get("stopTimes") or value.get("stop_times") or
+                                               value.get("results") or [])
+                                    if records:
+                                        break
+                    _store_stop_times_cache(cache_key, records)
+                    cached = _stop_times_cache.get(cache_key)
+                schedules[route_id] = cached.get("records", []) if cached else []
+    except Exception as error:
+        print("[VEHICLE-SESSIONS-ALL] timetable lookup failed: " + str(error)[:160])
+
+    def parse_minutes(value):
+        if value is None:
+            return None
+        match = re.search(r"(\\d{1,2}):(\\d{2})(?::\\d{2})?", str(value).strip())
+        if not match:
+            return None
+        hour, minute = int(match.group(1)), int(match.group(2))
+        return hour * 60 + minute if hour <= 47 and minute <= 59 else None
+
+    def format_minutes(value):
+        return "{:02d}:{:02d}".format((value // 60) % 24, value % 60)
+
+    for row in rows:
+        service = str(row.get("vehicleService") or "").strip()
+        route_id = str(row.get("routeId") or "")
+        course_times = []
+        for item in schedules.get(route_id, []):
+            if not isinstance(item, dict):
+                continue
+            item_service = str(item.get("busServiceName") or item.get("bus_service_name") or
+                               item.get("vehicleService") or item.get("vehicle_service") or "").strip()
+            if item_service != service:
+                continue
+            try:
+                sequence = int(float(item.get("stopSequence", item.get("stop_sequence", 0)) or 0))
+            except (TypeError, ValueError):
+                sequence = 0
+            departure = parse_minutes(item.get("departureTime") or item.get("departure_time"))
+            arrival = parse_minutes(item.get("arrivalTime") or item.get("arrival_time"))
+            if departure is not None or arrival is not None:
+                course_times.append((sequence, departure, arrival))
+        if course_times:
+            first_sequence = min(item[0] for item in course_times)
+            last_sequence = max(item[0] for item in course_times)
+            first_departures = [item[1] for item in course_times if item[0] == first_sequence and item[1] is not None]
+            last_arrivals = [item[2] for item in course_times if item[0] == last_sequence and item[2] is not None]
+            row["startedAt"] = format_minutes(min(first_departures)) if first_departures else "—"
+            row["endedAt"] = format_minutes(max(last_arrivals)) if last_arrivals else "—"
+            row["scheduledTimesFromZtm"] = bool(first_departures or last_arrivals)
+        else:
+            row["startedAt"] = "—"
+            row["endedAt"] = "—"
+            row["scheduledTimesFromZtm"] = False
+        # These are planned timetable times, not the time the GPS first/last saw the vehicle.
+        row["lastSeenAt"] = None
     rows.sort(key=lambda row: (
         {"GAiT": 0, "Relobus": 1, "PKS Gdańsk": 2}.get(row.get("carrierGroup"), 9),
         str(row.get("vehicleCode") or "").zfill(8)
     ))
     return {"date": today, "sessions": rows, "count": len(rows),
-            "source": "ZTM GPS + baza pojazdów"}
+            "source": "ZTM stopTimes — planowane godziny wyjazdu i zjazdu"}
     
 @app.get("/api/fleet")
 async def fleet():
