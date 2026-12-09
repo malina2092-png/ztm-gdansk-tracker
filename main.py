@@ -79,6 +79,9 @@ _STOP_TIME_FIELDS = {
     "theoreticalTime", "theoretical_time", "estimatedTime", "estimated_time",
     "busServiceName", "bus_service_name", "vehicleService",
     "vehicle_service", "order", "noteDescription", "noteSymbol",
+    "passenger", "onDemand", "isOnDemand", "requestStop", "request_stop",
+    "stopOnRequest", "stop_on_request", "stopType", "stop_type",
+    "pickupType", "pickup_type", "dropOffType", "drop_off_type",
 }
 _STOPS_IN_TRIPS_FIELDS = {
     "routeId", "route_id", "tripId", "trip_id", "stopId", "stop_id",
@@ -2373,6 +2376,8 @@ body.panel-open #panelBack{display:grid!important;place-items:center!important;v
  }
 }
 
+
+#rozklady .schedule-demand-mark{display:inline-flex;align-items:center;margin-left:6px;padding:2px 5px;border-radius:4px;background:#a72b2b;color:#fff;font-size:10px;font-weight:800;line-height:1.2;vertical-align:middle}
 </style>
 </head>
 <body class="menu-closed">
@@ -3094,7 +3099,7 @@ function renderSelectedScheduleStops(){
  setScheduleView('stops');
  const directionMarkup=selectedScheduleStopGroups.map((direction,directionIndex)=>
   '<div class="schedule-direction-card"><h4>Kierunek: '+safe(direction.name)+'</h4><div class="schedule-stop-buttons">'+direction.stops.map((stop,stopIndex)=>
-   '<button type="button" class="schedule-stop-choice" data-schedule-stop-direction="'+directionIndex+'" data-schedule-stop-index="'+stopIndex+'">'+safe(stop.name)+'</button>'
+   '<button type="button" class="schedule-stop-choice" data-schedule-stop-direction="'+directionIndex+'" data-schedule-stop-index="'+stopIndex+'">'+safe(stop.name)+(stop.onDemand?'<small class="schedule-demand-mark">N/Ż</small>':'')+'</button>'
   ).join('')+'</div></div>'
  ).join('');
  box.innerHTML='<button type="button" class="schedule-back" onclick="closeSelectedSchedule()">← Wróć do listy linii</button>'+
@@ -3149,9 +3154,10 @@ async function selectScheduleLine(routeId){
    stops.forEach((stop,index)=>{
     const name=String(stop.name||'Przystanek');
     const key=String(stop.stopId||stop.stop_id||name);
-    if(!group.stops.has(key))group.stops.set(key,{key,name,sequence:Number(stop.sequence)||index,times:[]});
+    if(!group.stops.has(key))group.stops.set(key,{key,name,sequence:Number(stop.sequence)||index,times:[],onDemand:false});
     const entry=group.stops.get(key);
     entry.sequence=Math.min(entry.sequence,Number(stop.sequence)||index);
+    entry.onDemand=entry.onDemand||!!stop.onDemand||/n\s*[\/\-]\s*[żz]|na żądanie|na zadanie/i.test(String(stop.note||''));
     if(stop.time)entry.times.push(String(stop.time));
    });
   });
@@ -4900,32 +4906,53 @@ async def get_line_schedule(route_id: str, date: str = ""):
                 continue
             sid = item.get("stopId", item.get("stop_id", item.get("id")))
             if sid is not None:
-                stop_lookup[str(sid)] = item.get("stopName") or item.get("stopDesc") or item.get("stop_name") or "Przystanek"
+                sid_key = str(sid).strip()
+                if sid_key.endswith(".0"):
+                    sid_key = sid_key[:-2]
+                stop_lookup[sid_key] = item.get("stopName") or item.get("stopDesc") or item.get("stop_name") or "Przystanek"
         grouped = {}
         for row in rows if isinstance(rows, list) else []:
             if not isinstance(row, dict):
                 continue
-            key = (str(row.get("tripId", "")), str(row.get("busServiceName") or ""), str(row.get("order") or ""))
+            trip_key = str(row.get("tripId") or row.get("trip_id") or "").strip()
+            service_key = str(row.get("busServiceName") or row.get("bus_service_name") or "")
+            order_key = str(row.get("order") or "")
+            # Some ZTM rows omit tripId. Keep distinct courses apart using
+            # their service/order and first available course time.
+            fallback_time = str(row.get("departureTime") or row.get("arrivalTime") or "")
+            key = ("trip", trip_key) if trip_key else ("fallback", service_key, order_key, fallback_time)
             grouped.setdefault(key, []).append(row)
         courses = []
         for (trip_id, service, order), course_rows in grouped.items():
-            course_rows.sort(key=lambda item: int(item.get("stopSequence") or 0))
+            def sequence_number(item):
+                try:
+                    return int(float(item.get("stopSequence") or item.get("stop_sequence") or 0))
+                except (TypeError, ValueError):
+                    return 0
+            course_rows.sort(key=sequence_number)
             stops = []
             for row in course_rows:
-                sid = str(row.get("stopId", ""))
+                raw_sid = row.get("stopId", row.get("stop_id", ""))
+                sid = str(raw_sid).strip()
+                if sid.endswith(".0"):
+                    sid = sid[:-2]
                 stop_name = stop_lookup.get(sid, "Przystanek")
-                # Depot/technical points can appear in the raw stopTimes feed,
-                # but they are not passenger stops and should not be shown in
-                # the public line itinerary.
+                # Technical/depot points are not passenger stops.
                 normalized_stop_name = str(stop_name).strip().casefold()
-                if re.search(r"\bzajezdnia\b|\bzajezd\.|\bbaza postojowa\b|\bpętla techniczna\b",
+                if re.search(r"\bzajezdnia\b|\bzajezd\.?\b|\bbaza postojowa\b|\bpętla techniczna\b|\bstanowisko techniczne\b",
                              normalized_stop_name):
                     continue
-                departure = str(row.get("departureTime") or row.get("arrivalTime") or "")
+                passenger = row.get("passenger")
+                if passenger is not None and str(passenger).strip().casefold() in ("0", "false", "no", "nie"):
+                    continue
+                departure = str(row.get("departureTime") or row.get("departure_time") or
+                                row.get("arrivalTime") or row.get("arrival_time") or "")
                 clock = departure[-8:-3] if "T" in departure else departure[:5]
+                note = row.get("noteDescription") or row.get("noteSymbol") or ""
+                on_demand = _is_on_demand_stop(row) or _is_on_demand_stop({"noteDescription": note})
                 stops.append({"stopId": sid, "name": stop_name,
-                              "time": clock, "sequence": int(row.get("stopSequence") or 0),
-                              "note": row.get("noteDescription") or row.get("noteSymbol") or ""})
+                              "time": clock, "sequence": sequence_number(row),
+                              "note": note, "onDemand": on_demand})
             if not stops:
                 continue
             courses.append({"tripId": trip_id, "service": service, "order": order,
