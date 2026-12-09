@@ -2349,6 +2349,30 @@ body.panel-open #panelBack{display:grid!important;place-items:center!important;v
  }
 }
 
+
+/* Poprawka położenia rozwijanego menu na telefonach — uwzględnij wycięcie i pasek statusu. */
+@media(max-width:850px){
+ html body.mobile-menu-open nav{
+  position:fixed!important;
+  top:calc(env(safe-area-inset-top,0px) + 58px)!important;
+  bottom:calc(82px + env(safe-area-inset-bottom,0px))!important;
+  left:8px!important;right:8px!important;
+  width:auto!important;height:auto!important;
+  min-height:0!important;
+  max-height:calc(100dvh - env(safe-area-inset-top,0px) - env(safe-area-inset-bottom,0px) - 154px)!important;
+  box-sizing:border-box!important;
+  overflow-x:hidden!important;overflow-y:auto!important;
+  padding:12px!important;
+  z-index:2147482000!important;
+  -webkit-overflow-scrolling:touch!important;
+ }
+ html body.mobile-menu-open nav .nav-brand{
+  flex:0 0 auto!important;
+  min-height:48px!important;
+  padding-top:6px!important;
+ }
+}
+
 </style>
 </head>
 <body class="menu-closed">
