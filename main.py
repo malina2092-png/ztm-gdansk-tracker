@@ -2542,11 +2542,11 @@ body.panel-open #panelBack{display:grid!important;place-items:center!important;v
 })();
 </script>
 <script>
-let map=null;let allStops=[];let stopRenderer=null;let vehiclesUpdateInFlight=false;let mapDarkTiles=null;let mapLightTiles=null;let darkMapMode=true;let stopsVisible=true;let stopsLoading=false;
+let map=null;let allStops=[];let stopRenderer=null;let vehiclesUpdateInFlight=false;let mapDarkTiles=null;let mapLightTiles=null;let darkMapMode=true;let stopsVisible=true;let stopsLoading=false;const STOP_MARKERS_MIN_ZOOM=15;
 function initMap(){
  try{
   if(!window.L||map)return;
-  map=L.map('map',{zoomControl:false,attributionControl:false,preferCanvas:true}).setView([54.3520,18.6466],12);if(!map.getPane('stopsPane')){map.createPane('stopsPane');map.getPane('stopsPane').classList.add('leaflet-stop-pane');map.getPane('stopsPane').style.zIndex='680';map.getPane('stopsPane').style.pointerEvents='none';}L.control.attribution({prefix:'🇵🇱'}).addTo(map);map.whenReady(()=>{if(typeof loadStops==='function')loadStops();});map.on('zoomend',refreshTooltips);map.on('moveend',refreshTooltips);map.on('click',function(event){if(!map)return;const tap=map.latLngToContainerPoint(event.latlng);let nearestId=null,nearest=null,nearestDistance=34;Object.entries(stopMarkers).forEach(([id,marker])=>{const point=map.latLngToContainerPoint(marker.getLatLng()),distance=point.distanceTo(tap);if(distance<nearestDistance){nearestDistance=distance;nearest=marker;nearestId=id;}});if(nearest&&nearestId){const stop=allStops.find(item=>String(item.stopId??item.stop_id??item.id??'')===String(nearestId));showStopDepartures(nearestId,stop?.stopName||stop?.stopDesc||'Przystanek');}});stopRenderer=L.svg({padding:0.5});
+  map=L.map('map',{zoomControl:false,attributionControl:false,preferCanvas:true}).setView([54.3520,18.6466],12);if(!map.getPane('stopsPane')){map.createPane('stopsPane');map.getPane('stopsPane').classList.add('leaflet-stop-pane');map.getPane('stopsPane').style.zIndex='680';map.getPane('stopsPane').style.pointerEvents='none';}L.control.attribution({prefix:'🇵🇱'}).addTo(map);map.whenReady(()=>{if(typeof loadStops==='function')loadStops();});map.on('zoomend',()=>{updateStopMarkerVisibility();refreshTooltips();});map.on('moveend',refreshTooltips);map.on('click',function(event){if(!map)return;const tap=map.latLngToContainerPoint(event.latlng);let nearestId=null,nearest=null,nearestDistance=34;Object.entries(stopMarkers).forEach(([id,marker])=>{if(!map.hasLayer(marker))return;const point=map.latLngToContainerPoint(marker.getLatLng()),distance=point.distanceTo(tap);if(distance<nearestDistance){nearestDistance=distance;nearest=marker;nearestId=id;}});if(nearest&&nearestId){const stop=allStops.find(item=>String(item.stopId??item.stop_id??item.id??'')===String(nearestId));showStopDepartures(nearestId,stop?.stopName||stop?.stopDesc||'Przystanek');}});stopRenderer=L.svg({padding:0.5});
   mapDarkTiles=L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png',{attribution:'© OpenStreetMap contributors',subdomains:'abc',maxZoom:19,className:'transportie-dark-tiles'}).addTo(map);
   mapLightTiles=L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png',{attribution:'© OpenStreetMap contributors',subdomains:'abc',maxZoom:19});
  }catch(e){console.error('Map init:',e);}
@@ -2591,7 +2591,8 @@ window.goBackPanel=goBackPanel;
  document.addEventListener('DOMContentLoaded',syncPanelBack);setTimeout(syncPanelBack,0);
 function toggleMenu(){if(window.innerWidth<=850){document.body.classList.toggle('mobile-menu-open');}else{document.body.classList.toggle('menu-closed');}if(map)setTimeout(()=>map.invalidateSize(),260);}
 function showBottomSection(id,button){showSection(id,button);document.querySelectorAll('#bottomNav button').forEach(b=>b.classList.toggle('active',b===button));}
-function toggleStopVisibility(){stopsVisible=!stopsVisible;Object.values(stopMarkers).forEach(marker=>{if(stopsVisible){if(!map.hasLayer(marker))marker.addTo(map);}else if(map.hasLayer(marker)){map.removeLayer(marker);}});const b=document.querySelector('#mapTools button:first-child');if(b)b.classList.toggle('tool-off',!stopsVisible);}
+function updateStopMarkerVisibility(){if(!map)return;const shouldShow=stopsVisible&&map.getZoom()>=STOP_MARKERS_MIN_ZOOM;Object.values(stopMarkers).forEach(marker=>{const visible=map.hasLayer(marker);if(shouldShow&&!visible)marker.addTo(map);else if(!shouldShow&&visible)map.removeLayer(marker);});}
+function toggleStopVisibility(){stopsVisible=!stopsVisible;updateStopMarkerVisibility();const b=document.querySelector('#mapTools button:first-child');if(b)b.classList.toggle('tool-off',!stopsVisible);}
 function toggleMapLayer(){if(!map||!mapDarkTiles||!mapLightTiles)return;if(darkMapMode){map.removeLayer(mapDarkTiles);mapLightTiles.addTo(map);}else{map.removeLayer(mapLightTiles);mapDarkTiles.addTo(map);}darkMapMode=!darkMapMode;const b=document.querySelector('#mapTools button:nth-child(2)');if(b)b.classList.toggle('tool-off',!darkMapMode);}
 function zoomMap(delta){if(map)map.setZoom(map.getZoom()+delta);}
 window.zoomMap=zoomMap;
@@ -2619,13 +2620,14 @@ async function loadStops(){
    const marker=L.marker([lat,lon],{
     pane:'stopsPane',zIndexOffset:10000,keyboard:true,interactive:true,bubblingMouseEvents:false,riseOnHover:true,
     icon:L.divIcon({className:'stop-marker',html:iconHtml,iconSize:[12,12],iconAnchor:[6,6]})
-   }).addTo(map);
+   });
    // Nazwy przystanków nie są wyświetlane na mapie — szczegóły są po kliknięciu znacznika.
    marker.on('click',event=>{if(event&&event.originalEvent&&window.L)window.L.DomEvent.stopPropagation(event.originalEvent);showStopDepartures(id,name);});
    stopMarkers[id]=marker;
    created++;
   });
   if(!created&&!Object.keys(stopMarkers).length)throw new Error('Dane przystanków pobrano, ale nie utworzono żadnego znacznika. Sprawdź współrzędne w API.');
+  updateStopMarkerVisibility();
   refreshTooltips();
   console.info('[Przystanki] utworzono klikalne ikony:',created,'łącznie:',Object.keys(stopMarkers).length);
  }catch(e){
@@ -2805,7 +2807,7 @@ function formatDelaySeconds(value){if(value===null||value===undefined||value==='
 function vehicleField(label,value,extra){if(value===undefined||value===null||value==='')return '';return '<div class="vehicle-detail-field"><span>'+safe(label)+'</span><b '+(extra||'')+'>'+safe(value)+'</b></div>';}
 function vehicleValue(v,keys){for(const key of keys){if(v[key]!==undefined&&v[key]!==null&&v[key]!=='')return v[key];}return null;}
 function isolateSelectedVehicleOnMap(code){if(!map)return;Object.entries(markers||{}).forEach(([id,marker])=>{if(id!==String(code)){if(map.hasLayer(marker))map.removeLayer(marker);}else if(!map.hasLayer(marker)){marker.addTo(map);}});Object.values(stopMarkers||{}).forEach(marker=>{if(map.hasLayer(marker))map.removeLayer(marker);});}
-function restoreMapAfterVehicleFocus(){if(!map)return;Object.values(markers||{}).forEach(marker=>{if(!map.hasLayer(marker))marker.addTo(map);});Object.values(stopMarkers||{}).forEach(marker=>{if(!map.hasLayer(marker))marker.addTo(map);});}
+function restoreMapAfterVehicleFocus(){if(!map)return;Object.values(markers||{}).forEach(marker=>{if(!map.hasLayer(marker))marker.addTo(map);});updateStopMarkerVisibility();}
 function openVehicleDetails(v){
  if(!v)return;
  const overlay=document.getElementById('vehicleDetailOverlay'),content=document.getElementById('vehicleDetailContent');
