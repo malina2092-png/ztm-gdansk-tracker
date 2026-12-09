@@ -3488,8 +3488,24 @@ async def get_vehicle_sessions(line: str = ""):
 
 @app.get("/api/vehicle-sessions-all")
 async def get_all_vehicle_sessions():
-    """Return today's vehicle duties with scheduled first departure and final arrival."""
+    """Return today's ZTM vehicle duties with scheduled first departure and final arrival.
+
+    Refresh the official ZTM GPS feed before reading the in-memory duty history.
+    This makes the panel populate on its first visit instead of requiring the map
+    panel to have been opened first.
+    """
     today = datetime.now(ZoneInfo("Europe/Warsaw")).strftime("%Y-%m-%d")
+
+    # The history collector is fed by /api/live. The departures panel can be the
+    # first panel opened after app startup, so refresh GPS here as well.
+    try:
+        live_result = await live()
+        if isinstance(live_result, JSONResponse) and live_result.status_code >= 400:
+            print("[VEHICLE-SESSIONS-ALL] ZTM GPS refresh failed: HTTP " +
+                  str(live_result.status_code))
+    except Exception as error:
+        print("[VEHICLE-SESSIONS-ALL] ZTM GPS refresh failed: " + str(error)[:160])
+
     rows = []
     for record in _vehicle_sessions.values():
         row = dict(record)
