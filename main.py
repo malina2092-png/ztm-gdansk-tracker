@@ -4920,7 +4920,8 @@ async def get_line_schedule(route_id: str, date: str = ""):
             # Some ZTM rows omit tripId. Keep distinct courses apart using
             # their service/order and first available course time.
             fallback_time = str(row.get("departureTime") or row.get("arrivalTime") or "")
-            key = ("trip", trip_key) if trip_key else ("fallback", service_key, order_key, fallback_time)
+            group_trip_key = trip_key or ("fallback:" + service_key + ":" + order_key + ":" + fallback_time)
+            key = (group_trip_key, service_key, order_key)
             grouped.setdefault(key, []).append(row)
         courses = []
         for (trip_id, service, order), course_rows in grouped.items():
