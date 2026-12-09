@@ -2289,6 +2289,20 @@ body.panel-open #panelBack{display:grid!important;place-items:center!important;v
  body.mobile-menu-open nav{top:58px!important;z-index:5300!important}
 }
 @media(min-width:851px){body:not(:has(#mapa.active)) #panelBack{left:66px}}
+
+/* Panel „Co wyjechało?” — zakładki przewoźników i tabela dziennych wyjazdów */
+#wyjechalo .departed-carrier-tabs{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px;margin:0 0 14px}
+#wyjechalo .departed-carrier-tabs button{min-width:0;min-height:64px;border:0;border-radius:0;background:#bd101b;color:#fff;font-size:clamp(16px,4.2vw,24px);font-weight:600;padding:10px 5px}
+#wyjechalo .departed-carrier-tabs button.active{background:#a90d17;box-shadow:inset 0 -4px 0 #f1c7c9}
+#wyjechalo .departed-table-wrap{width:100%;overflow-x:auto;-webkit-overflow-scrolling:touch}
+#wyjechalo .departed-table{width:100%;min-width:360px;border-collapse:collapse;table-layout:fixed;color:var(--text)}
+#wyjechalo .departed-table th{background:var(--surface);font-size:clamp(13px,3.4vw,17px);font-weight:800;text-align:center;padding:9px 4px;border-bottom:2px solid var(--border)}
+#wyjechalo .departed-table td{padding:8px 4px;text-align:center;border-bottom:2px solid var(--border);font-size:clamp(16px,4vw,21px);font-variant-numeric:tabular-nums}
+#wyjechalo .departed-table tbody tr:nth-child(odd){background:color-mix(in srgb,var(--text) 8%,var(--surface))}
+#wyjechalo .departed-table tbody tr:nth-child(even){background:color-mix(in srgb,var(--text) 3%,var(--surface))}
+#wyjechalo .departed-table .history-fleet{color:#bd302b;font-weight:600}
+#wyjechalo .departed-table .departed-vehicle{border:0;background:none;color:inherit;font:inherit;padding:0}
+#wyjechalo .departed-table .departed-vehicle:active{opacity:.65}
 </style>
 </head>
 <body class="menu-closed">
@@ -3184,7 +3198,7 @@ async function updateVehicles(){
    }
   }
   if(map)Object.keys(markers).forEach(id=>{if(!active.has(id)){map.removeLayer(markers[id]);delete markers[id];}});
-  if(document.getElementById('wyjechalo').classList.contains('active'))renderActiveTable();
+  if(document.getElementById('wyjechalo').classList.contains('active'))loadDepartedSessions(true);
   if(document.getElementById('linia')?.classList.contains('active')){if(selectedVehicleHistoryLine!==null)loadVehicleSessions(selectedVehicleHistoryLine);else renderVehicleLines();}
   if(document.getElementById('mapVehicleSearch')?.value.trim())searchMapVehicles();
   if(document.getElementById('ulubione').classList.contains('active'))renderFavorites();
