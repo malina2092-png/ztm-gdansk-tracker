@@ -2303,6 +2303,52 @@ body.panel-open #panelBack{display:grid!important;place-items:center!important;v
 #wyjechalo .departed-table .history-fleet{color:#bd302b;font-weight:600}
 #wyjechalo .departed-table .departed-vehicle{border:0;background:none;color:inherit;font:inherit;padding:0}
 #wyjechalo .departed-table .departed-vehicle:active{opacity:.65}
+
+/* Wspólny bezpieczny układ wszystkich paneli — odstęp od paska i pełne przewijanie. */
+@media(max-width:850px){
+ html,body{height:100%!important;min-height:100%!important;overflow:hidden!important}
+ html body main{
+  position:fixed!important;
+  top:calc(env(safe-area-inset-top,0px) + 62px)!important;
+  right:0!important;bottom:calc(70px + env(safe-area-inset-bottom,0px))!important;left:0!important;
+  width:100%!important;height:auto!important;min-height:0!important;
+  margin:0!important;padding:0!important;overflow:hidden!important;
+ }
+ html body main>section:not(#mapa){
+  box-sizing:border-box!important;
+  width:100%!important;min-width:0!important;max-width:100%!important;
+  height:100%!important;min-height:0!important;max-height:100%!important;
+  margin:0!important;
+  padding:16px 12px 24px!important;
+  overflow-x:hidden!important;overflow-y:auto!important;
+  -webkit-overflow-scrolling:touch!important;
+  overscroll-behavior-y:contain!important;
+  touch-action:pan-y!important;
+  scroll-padding-top:16px!important;
+ }
+ html body main>section:not(#mapa).active{display:block!important}
+ html body main>section:not(#mapa).active .section-head{
+  position:relative!important;top:auto!important;
+  margin:0 0 14px!important;padding-top:2px!important;
+ }
+ html body main>section:not(#mapa).active .surface{margin-bottom:12px}
+ html body main>section:not(#mapa).active .table-wrap,
+ html body main>section:not(#mapa).active .schedule-browser{
+  max-width:100%!important;
+ }
+ /* Nie zmieniaj pełnoekranowej, nieruchomej mapy. */
+ html body main>#mapa{position:absolute!important;inset:0!important;height:100%!important}
+}
+@media(min-width:851px){
+ html body main>section:not(#mapa).active{
+  max-height:calc(100dvh - 78px)!important;
+  overflow-x:hidden!important;overflow-y:auto!important;
+  -webkit-overflow-scrolling:touch!important;
+  overscroll-behavior-y:contain!important;
+  padding-bottom:36px!important;
+ }
+}
+
 </style>
 </head>
 <body class="menu-closed">
