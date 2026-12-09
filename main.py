@@ -69,6 +69,30 @@ _gtfs_feed_bytes = None
 _gtfs_feed_loaded_at = 0
 _gtfs_feed_lock = asyncio.Lock()
 
+def _extract_fleet_rows(data):
+    """Accept list and wrapped JSON shapes used by ZTM's fleet feed."""
+    if isinstance(data, list):
+        return [item for item in data if isinstance(item, dict)]
+    if not isinstance(data, dict):
+        return []
+    queue = [data]
+    while queue:
+        node = queue.pop(0)
+        if isinstance(node, list):
+            rows = [item for item in node if isinstance(item, dict)]
+            if rows and any(any(key in item for key in ("vehicleCode", "VehicleCode", "fleetNumber", "FleetNumber")) for item in rows):
+                return rows
+            queue.extend(item for item in node if isinstance(item, (dict, list)))
+        elif isinstance(node, dict):
+            for key in ("results", "vehicles", "Vehicles", "data", "items"):
+                value = node.get(key)
+                if isinstance(value, list):
+                    rows = [item for item in value if isinstance(item, dict)]
+                    if rows:
+                        return rows
+            queue.extend(value for value in node.values() if isinstance(value, (dict, list)))
+    return []
+
 # Keep exactly one timetable in RAM on the 512 MB Render instance.
 # The public API returns wide records; only these fields are used by the app.
 _STOP_TIMES_CACHE_MAX_ENTRIES = 1
@@ -3626,9 +3650,9 @@ async def fleet():
                 response = await client.get(VEHICLE_DB_URL)
                 response.raise_for_status()
                 data = response.json()
-            rows = data.get("results", []) if isinstance(data, dict) else data if isinstance(data, list) else []
-            if not isinstance(rows, list):
-                raise ValueError("Nieprawidłowy format bazy pojazdów.")
+            rows = _extract_fleet_rows(data)
+            if not rows:
+                raise ValueError("Baza pojazdów ZTM nie zawiera rozpoznanej listy pojazdów.")
             _vehicle_db = {str(item.get("vehicleCode")): item for item in rows if isinstance(item, dict) and item.get("vehicleCode") is not None}
             _vehicle_db_loaded_at = time.time()
         return {"vehicles": list(_vehicle_db.values()), "count": len(_vehicle_db), "lastUpdate": datetime.fromtimestamp(_vehicle_db_loaded_at, ZoneInfo("Europe/Warsaw")).strftime("%Y-%m-%d %H:%M:%S"), "source": "Baza pojazdów ZTM Gdańsk"}
@@ -3657,11 +3681,11 @@ async def live():
                     fleet_response = await client.get(VEHICLE_DB_URL)
                     fleet_response.raise_for_status()
                     fleet_data = fleet_response.json()
-                    rows = fleet_data.get("results", []) if isinstance(fleet_data, dict) else []
+                    rows = _extract_fleet_rows(fleet_data)
                     _vehicle_db = {
-                        str(item.get("vehicleCode")): item
+                        str(item.get("vehicleCode", item.get("VehicleCode", item.get("fleetNumber", item.get("FleetNumber"))))): item
                         for item in rows
-                        if isinstance(item, dict) and item.get("vehicleCode") is not None
+                        if isinstance(item, dict) and item.get("vehicleCode", item.get("VehicleCode", item.get("fleetNumber", item.get("FleetNumber")))) is not None
                     }
                     _vehicle_db_loaded_at = time.time()
                 except Exception:
