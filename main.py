@@ -3358,6 +3358,7 @@ def _record_vehicle_sessions(vehicles):
             record = {"vehicleCode": code, "line": line, "duty": duty,
                       "routeId": str(vehicle.get("routeId") or ""),
                       "vehicleService": service,
+                      "carrier": str(vehicle.get("carrier") or "").strip(),
                       "startedAt": scheduled_start,
                       "scheduledStartFromZtm": bool(scheduled_start),
                       "lastSeenAt": clock, "endedAt": None, "active": True}
@@ -3371,6 +3372,8 @@ def _record_vehicle_sessions(vehicles):
             ):
                 record["startedAt"] = scheduled_start
                 record["scheduledStartFromZtm"] = True
+            if vehicle.get("carrier"):
+                record["carrier"] = str(vehicle.get("carrier")).strip()
             record["lastSeenAt"] = clock
             record["active"] = True
             record["endedAt"] = None
@@ -3511,8 +3514,9 @@ async def get_all_vehicle_sessions():
         row = dict(record)
         code = str(row.get("vehicleCode") or "")
         fleet_info = _vehicle_db.get(code, {}) if isinstance(_vehicle_db, dict) else {}
-        carrier = str(fleet_info.get("carrier") or fleet_info.get("carrirer") or
-                       fleet_info.get("operator") or "").strip()
+        carrier = str(row.get("carrier") or fleet_info.get("carrier") or
+                       fleet_info.get("carrirer") or fleet_info.get("operator") or
+                       fleet_info.get("carrierName") or fleet_info.get("operatorName") or "").strip()
         normalized = carrier.casefold()
         if "relobus" in normalized:
             group = "Relobus"
