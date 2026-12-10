@@ -58,6 +58,7 @@ _vehicle_db_loaded_at = 0
 _vehicle_sessions = {}
 _vehicle_active_sessions = {}
 _vehicle_sessions_day = None
+_vehicle_sessions_restored_day = None
 _stop_schedule_cache = {}
 _line_schedule_cache = {}
 # Short-lived caches avoid repeating identical requests to slow ZTM endpoints.
@@ -3420,11 +3421,11 @@ def _classify_ztm_operator(carrier, line=""):
 
 async def _load_persisted_vehicle_sessions():
     """Restore today's duty history from Supabase after a Render restart."""
-    global _vehicle_sessions, _vehicle_active_sessions, _vehicle_sessions_day
+    global _vehicle_sessions, _vehicle_active_sessions, _vehicle_sessions_day, _vehicle_sessions_restored_day
     if not SUPABASE_URL or not SUPABASE_SERVICE_ROLE_KEY:
         return
     today = datetime.now(ZoneInfo("Europe/Warsaw")).strftime("%Y-%m-%d")
-    if _vehicle_sessions_day == today and _vehicle_sessions:
+    if _vehicle_sessions_restored_day == today:
         return
     headers = {
         "apikey": SUPABASE_SERVICE_ROLE_KEY,
@@ -3464,6 +3465,7 @@ async def _load_persisted_vehicle_sessions():
         _vehicle_sessions.update(restored)
         _vehicle_active_sessions.update(active)
         _vehicle_sessions_day = today
+        _vehicle_sessions_restored_day = today
     except Exception as error:
         print("[VEHICLE-SESSIONS] restore failed: " + str(error)[:160])
 
