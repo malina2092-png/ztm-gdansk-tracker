@@ -597,7 +597,9 @@ html,body{width:100%;max-width:100%;overflow-x:hidden;overscroll-behavior-x:none
  body.mobile-menu-open #mapTools,body.mobile-menu-open #mapZoom,body.mobile-menu-open #myLocation{pointer-events:none;opacity:.35}
 }
 #mapTools{display:flex!important}\n#mapTools button{border:0!important}
-.vehicle-duty-source{color:#8eaaa0;font-size:11px;font-weight:700;padding:4px 0 9px}
+ .vehicle-duty-source{color:#8eaaa0;font-size:11px;font-weight:700;padding:4px 0 9px}
+.vehicle-duty-jump{position:sticky;top:0;z-index:3;width:100%;margin:0 0 10px;padding:11px;border:1px solid #00a968;border-radius:8px;background:#063d28;color:#fff;font-weight:800;cursor:pointer}
+.vehicle-duty-course.is-current{border-color:#00bd70!important;box-shadow:0 0 0 1px #00bd70!important}
 #odjazdy .departures-card{min-height:55vh}
 #odjazdy .stop-search-results button{width:100%;text-align:left;padding:11px 12px;border:0;border-bottom:1px solid var(--line);background:transparent;color:var(--ink);font-size:14px}
 #odjazdy .stop-search-results button:active{background:var(--blue-soft)}
@@ -2872,6 +2874,7 @@ overlay.classList.add('open');
  isolateSelectedVehicleOnMap(selectedVehicleCode);
  updateVehicleFavoriteButton();
  if(vehicleRouteStopsTimer){clearInterval(vehicleRouteStopsTimer);vehicleRouteStopsTimer=null;}
+ vehicleRouteLastProgress=null;vehicleRouteStopsInFlight=false;
  loadVehicleRouteStops(routeId,tripId,selectedVehicleCode,v);
  loadVehicleDuty(routeId,get(v,['vehicleService','vehicle_service','BusServiceName','busServiceName']));
  vehicleRouteStopsTimer=setInterval(()=>{
@@ -2882,7 +2885,9 @@ overlay.classList.add('open');
 }
 async function loadVehicleRouteStops(routeId,tripId,vehicleCode,vehicle){
  const box=document.getElementById('vehicleRouteStops');
- if(!box)return;
+ if(!box||vehicleRouteStopsInFlight)return;
+ vehicleRouteStopsInFlight=true;
+ const previousScrollTop=box.scrollTop;
  if(routeId==null||tripId==null){
   box.innerHTML='<div class="vehicle-detail-empty">GPS nie przekazał identyfikatora wariantu kursu, więc nie można dopasować dokładnej listy przystanków.</div>';
   return;
@@ -2904,6 +2909,12 @@ async function loadVehicleRouteStops(routeId,tripId,vehicleCode,vehicle){
    return;
   }
   const currentIndex=Number(data.currentIndex||0);
+  if(vehicleRouteLastProgress!==null&&Math.abs(currentIndex-vehicleRouteLastProgress)<0.08){
+   const liveBus=box.querySelector('.course-live-bus'),rows=box.querySelectorAll('.course-stop');
+   if(liveBus&&rows.length){const pos=Math.max(0,Math.min(rows.length-1,currentIndex)),lo=Math.floor(pos),hi=Math.min(rows.length-1,lo+1),f=pos-lo;const a=rows[lo]?.querySelector('.course-stop-marker')?.getBoundingClientRect();const b=rows[hi]?.querySelector('.course-stop-marker')?.getBoundingClientRect()||a;const br=box.getBoundingClientRect();if(a){liveBus.style.left=(a.left-br.left+a.width/2)+'px';liveBus.style.top=(a.top-br.top+box.scrollTop+a.height/2+((b.top-a.top)+(b.height-a.height)/2)*f)+'px';}}
+   return;
+  }
+  vehicleRouteLastProgress=currentIndex;
   // Pozycję busika wyliczamy od nowa względem aktualnego układu karty.
   // Stara współrzędna px po odświeżeniu lub przewinięciu listy powodowała uciekanie ikonki.
   const routePoints=stops.filter(stop=>Number.isFinite(Number(stop.lat))&&Number.isFinite(Number(stop.lon))).map(stop=>[Number(stop.lat),Number(stop.lon)]);
@@ -2918,6 +2929,7 @@ async function loadVehicleRouteStops(routeId,tripId,vehicleCode,vehicle){
    const demandTag=stop.isOnDemand?' <small class="course-stop-demand">(n/z)</small>':'';
    return '<div class="course-stop'+passed+'" data-stop-index="'+index+'"><span class="course-stop-marker" aria-hidden="true"></span><span class="course-stop-name"><b>'+safe(stopLabel)+'</b>'+demandTag+'</span>'+time+'</div>';
   }).join('')+'<div class="course-route-end">KONIEC TRASY</div>';
+  box.scrollTop=previousScrollTop;
   // Busik pokazuje bieżącą pozycję: na przystanku albo pomiędzy dwoma przystankami.
   const oldBus=box.querySelector('.course-live-bus');if(oldBus)oldBus.remove();
   const busPosition=Math.max(0,Math.min(stops.length-1,Number(data.currentIndex)||0));
@@ -2940,23 +2952,8 @@ async function loadVehicleRouteStops(routeId,tripId,vehicleCode,vehicle){
    const bus=document.createElement('span');bus.className='course-live-bus';bus.setAttribute('aria-label',fraction>0.08?'Pojazd pomiędzy przystankami':'Pojazd na przystanku');
    bus.innerHTML='<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 3h14a2 2 0 0 1 2 2v12a2 2 0 0 1-2 2v2h-2v-2H7v2H5v-2a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2zm0 2v7h14V5H5zm2 9a1.5 1.5 0 1 0 0 3 1.5 1.5 0 0 0 0-3zm10 0a1.5 1.5 0 1 0 0 3 1.5 1.5 0 0 0 0-3z"/></svg>';
    bus.style.left=x+'px';
-   // Animacja zawsze rozpoczyna się przy pierwszym (górnym) przystanku
-   // i jedzie w dół listy do aktualnej pozycji pojazdu.
-   const firstMarker=markerCenter(0);
-   const startY=firstMarker?firstMarker.y:y;
-   bus.style.transition='none';
-   bus.style.top=startY+'px';
-   box.appendChild(bus);
-   if(y>startY+1){
-    requestAnimationFrame(()=>requestAnimationFrame(()=>{
-     if(bus.isConnected){
-      bus.style.transition='top 2.2s cubic-bezier(.22,.7,.25,1)';
-      bus.style.top=y+'px';
-     }
-    }));
-   }else{
-    bus.style.top=y+'px';
-   }
+   // Bez animowania od początku trasy przy każdym odświeżeniu GPS.
+  bus.style.transition='none';bus.style.top=y+'px';box.appendChild(bus);
   }
 
   if(currentIndex>0){
@@ -2983,10 +2980,13 @@ async function loadVehicleRouteStops(routeId,tripId,vehicleCode,vehicle){
  }
 }
 let vehicleRouteStopsTimer=null;
+let vehicleRouteStopsInFlight=false;
+let vehicleRouteLastProgress=null;
 function expandVehicleCard(){const card=document.querySelector('.vehicle-detail-card');if(!card)return;const h=window.innerHeight;const next=card.getBoundingClientRect().height<h*.88?h*.92:h*.53;card.style.height=next+'px';const actions=document.querySelector('.vehicle-detail-actions');if(actions)actions.style.bottom=next+'px';}
 async function shareVehicleDetails(){const v=Array.isArray(vehicles)?vehicles.find(item=>String(item.vehicleCode||'')===String(selectedVehicleCode)):null;if(!v)return;const text='Transportie · linia '+(v.routeShortName||'—')+' · tabor #'+(v.vehicleCode||'—')+' · '+(v.headsign||v.direction||'');try{if(navigator.share)await navigator.share({title:'Pojazd w Transportie',text});else if(navigator.clipboard)await navigator.clipboard.writeText(text);}catch(error){}}
-function closeVehicleDetails(){if(vehicleRoutePolyline&&map){map.removeLayer(vehicleRoutePolyline);vehicleRoutePolyline=null;}restoreMapAfterVehicleFocus();const overlay=document.getElementById('vehicleDetailOverlay');if(overlay){overlay.classList.remove('open');overlay.setAttribute('aria-hidden','true');}document.body.classList.remove('vehicle-detail-open','vehicle-map-focus');selectedVehicleCode=null;if(vehicleRouteStopsTimer){clearInterval(vehicleRouteStopsTimer);vehicleRouteStopsTimer=null;}}
+function closeVehicleDetails(){if(vehicleRoutePolyline&&map){map.removeLayer(vehicleRoutePolyline);vehicleRoutePolyline=null;}vehicleRouteLastProgress=null;vehicleRouteStopsInFlight=false;restoreMapAfterVehicleFocus();const overlay=document.getElementById('vehicleDetailOverlay');if(overlay){overlay.classList.remove('open');overlay.setAttribute('aria-hidden','true');}document.body.classList.remove('vehicle-detail-open','vehicle-map-focus');selectedVehicleCode=null;if(vehicleRouteStopsTimer){clearInterval(vehicleRouteStopsTimer);vehicleRouteStopsTimer=null;}}
 function formatZtmTimestamp(value){if(!value)return '';const d=new Date(value);return Number.isNaN(d.getTime())?String(value):d.toLocaleTimeString('pl-PL',{hour:'2-digit',minute:'2-digit',second:'2-digit'});}
+function jumpToCurrentVehicleCourse(){const box=document.getElementById('vehicleBrigadeCourses');if(!box)return;const current=box.querySelector('.vehicle-duty-course.is-current');if(current)current.scrollIntoView({behavior:'smooth',block:'center'});else{const note=box.querySelector('.vehicle-duty-current-note');if(note)note.textContent='Teraz nie trwa żaden kurs tej brygady według godzin rozkładowych.';}}
 async function loadVehicleDuty(routeId,service){
  const box=document.getElementById('vehicleBrigadeCourses');if(!box)return;
  if(routeId==null||!service){box.innerHTML='<div class="vehicle-detail-empty">Brak identyfikatora brygady w danych GPS. Rozkład brygadowy nie może zostać dopasowany automatycznie.</div>';return;}
@@ -2995,9 +2995,15 @@ async function loadVehicleDuty(routeId,service){
   const data=await response.json();if(!response.ok)throw new Error(data.error||'Nie udało się pobrać rozkładu brygady.');
   const courses=Array.isArray(data.courses)?data.courses:[];
   if(!courses.length){box.innerHTML='<div class="vehicle-detail-empty">Brak kursów tej brygady w dzisiejszym rozkładzie ZTM.</div>';return;}
-  box.innerHTML='<div class="vehicle-duty-source">Rozkład ZTM · '+safe(data.date||'dzisiaj')+' · '+safe(data.count||courses.length)+' kursów</div>'+courses.map(course=>'<article class="vehicle-duty-course"><div class="vehicle-duty-course-head"><span>Kurs '+safe(course.order||'—')+'</span><small>'+safe(course.startTime||'—')+' – '+safe(course.endTime||'—')+'</small></div>'+(course.stops||[]).map(stop=>'<div class="vehicle-duty-stop"><span>'+safe(stop.name||'Przystanek')+(stop.isOnDemand?' <small class="course-stop-demand">(n/z)</small>':'')+(stop.code?' <small>'+safe(stop.code)+'</small>':'')+'</span><time>'+safe(stop.time||'—')+'</time></div>').join('')+'</article>').join('');
+  const now=new Date(),nowMinutes=now.getHours()*60+now.getMinutes();
+  const toMinutes=value=>{const m=String(value||'').match(/(\\d{1,2}):(\\d{2})/);return m?Number(m[1])*60+Number(m[2]):-1;};
+  const currentIndex=courses.findIndex(course=>{const start=toMinutes(course.startTime),end=toMinutes(course.endTime);return start>=0&&end>=0&&(end>=start?(nowMinutes>=start&&nowMinutes<=end):(nowMinutes>=start||nowMinutes<=end));});
+  box.innerHTML='<div class="vehicle-duty-source">Rozkład ZTM · '+safe(data.date||'dzisiaj')+' · '+safe(data.count||courses.length)+' kursów</div><button type="button" class="vehicle-duty-jump" data-jump-current-course>↓ Przejdź do bieżącego kursu</button><div class="vehicle-duty-current-note" aria-live="polite"></div>'+courses.map((course,index)=>'<article class="vehicle-duty-course'+(index===currentIndex?' is-current':'')+'"'+(index===currentIndex?' id="vehicleCurrentDutyCourse"':'')+'><div class="vehicle-duty-course-head"><span>Kurs '+safe(course.order||'—')+(index===currentIndex?' · TERAZ':'')+'</span><small>'+safe(course.startTime||'—')+' – '+safe(course.endTime||'—')+'</small></div>'+(course.stops||[]).map(stop=>'<div class="vehicle-duty-stop"><span>'+safe(stop.name||'Przystanek')+(stop.isOnDemand?' <small class="course-stop-demand">(n/z)</small>':'')+(stop.code?' <small>'+safe(stop.code)+'</small>':'')+'</span><time>'+safe(stop.time||'—')+'</time></div>').join('')+'</article>').join('');
+  const jump=box.querySelector('[data-jump-current-course]');if(jump)jump.addEventListener('click',jumpToCurrentVehicleCourse);
+  if(currentIndex<0){const note=box.querySelector('.vehicle-duty-current-note');if(note)note.textContent='Nie znaleziono kursu trwającego teraz według godzin rozkładowych.';}
  }catch(error){box.innerHTML='<div class="vehicle-detail-empty">'+safe(error.message||'Błąd pobierania danych ZTM.')+'</div>';}
 }
+function updateVehicleDetailsLive(v){if(!v||String(selectedVehicleCode)!==String(v.vehicleCode||''))return;const meta=document.querySelector('#vehicleDetailContent .vehicle-detail-meta');if(!meta)return;const delay=formatDelaySeconds(vehicleValue(v,['delayInSeconds','delay'])),speed=vehicleValue(v,['speed','speedKmh','velocity']),fleet=vehicleValue(v,['vehicleCode','fleetNumber']),brigade=brigadeFor(v);meta.innerHTML='<strong>#'+safe(fleet||'—')+'</strong><span>·</span><span>Brygada '+safe(brigade)+'</span><span>·</span><span>'+safe(speed==null?'—':String(speed)+' km/h')+'</span><span>·</span><span>'+safe(delay)+'</span><span>·</span><span>GPS ZTM: '+safe(formatZtmTimestamp(vehicleValue(v,['generated','dataGenerated','DataGenerated']))||'—')+'</span>';}
 function selectVehicleTab(tab,button){const root=document.getElementById('vehicleDetailContent');if(!root)return;root.querySelectorAll('[data-vehicle-tab]').forEach(x=>x.classList.toggle('active',x===button));root.querySelectorAll('[data-vehicle-panel]').forEach(x=>x.classList.toggle('active',x.getAttribute('data-vehicle-panel')===tab));}
 window.selectVehicleTab=selectVehicleTab;
 window.openVehicleDetails=openVehicleDetails;window.closeVehicleDetails=closeVehicleDetails;
@@ -3291,7 +3297,7 @@ async function updateVehicles(){
     if(Math.abs(pos.lat-lat)>0.00001||Math.abs(pos.lng-lon)>0.00001)marker.setLatLng([lat,lon]);
     const nextIcon=icon.options&&icon.options.html||'';
     if(marker._transportieIconHtml!==nextIcon){marker.setIcon(icon);marker._transportieIconHtml=nextIcon;}
-    if(selectedVehicleCode===id)openVehicleDetails(v);
+    if(selectedVehicleCode===id)updateVehicleDetailsLive(v);
    }else{
     const marker=L.marker([lat,lon],{icon:icon}).addTo(map);marker._transportieVehicle=v;marker.on('click',()=>openVehicleDetails(marker._transportieVehicle));
     marker._transportieIconHtml=icon.options&&icon.options.html||'';
