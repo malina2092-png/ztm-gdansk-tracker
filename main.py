@@ -3546,8 +3546,33 @@ async def get_all_vehicle_sessions():
     """
     today = datetime.now(ZoneInfo("Europe/Warsaw")).strftime("%Y-%m-%d")
 
-    # The history collector is fed by /api/live. The departures panel can be the
-    # first panel opened after app startup, so refresh GPS here as well.
+    # Refresh the fleet directory before GPS so operator names are available
+    # even when this is the first panel opened after a worker restart.
+    global _vehicle_db, _vehicle_db_loaded_at
+    if not _vehicle_db or time.time() - _vehicle_db_loaded_at > 3600:
+        try:
+            headers = {"Accept": "application/json",
+                       "User-Agent": "Transportie/1.0 (ZTM Gdansk fleet database)"}
+            async with httpx.AsyncClient(
+                timeout=httpx.Timeout(9.0, connect=4.0),
+                follow_redirects=True, headers=headers
+            ) as client:
+                fleet_response = await client.get(VEHICLE_DB_URL)
+                fleet_response.raise_for_status()
+                fleet_rows = _extract_fleet_rows(fleet_response.json())
+            if fleet_rows:
+                _vehicle_db = {
+                    str(item.get("vehicleCode", item.get("VehicleCode",
+                        item.get("fleetNumber", item.get("FleetNumber"))))): item
+                    for item in fleet_rows if isinstance(item, dict)
+                    and item.get("vehicleCode", item.get("VehicleCode",
+                        item.get("fleetNumber", item.get("FleetNumber")))) is not None
+                }
+                _vehicle_db_loaded_at = time.time()
+        except Exception as error:
+            print("[VEHICLE-SESSIONS-ALL] fleet refresh failed: " + str(error)[:140])
+
+    # Always refresh live GPS here; the panel must not depend on visiting the map.
     try:
         live_result = await live()
         if isinstance(live_result, JSONResponse) and live_result.status_code >= 400:
@@ -3562,17 +3587,19 @@ async def get_all_vehicle_sessions():
         code = str(row.get("vehicleCode") or "")
         fleet_info = _vehicle_db.get(code, {}) if isinstance(_vehicle_db, dict) else {}
         carrier = str(row.get("carrier") or fleet_info.get("carrier") or
-                       fleet_info.get("carrirer") or fleet_info.get("operator") or
-                       fleet_info.get("carrierName") or fleet_info.get("operatorName") or "").strip()
-        normalized = carrier.casefold()
+                       fleet_info.get("Carrier") or fleet_info.get("carrirer") or
+                       fleet_info.get("operator") or fleet_info.get("Operator") or
+                       fleet_info.get("carrierName") or fleet_info.get("operatorName") or
+                       fleet_info.get("carrier_name") or fleet_info.get("operator_name") or "").strip()
+        normalized = re.sub(r"[^a-z0-9]+", "", carrier.casefold())
         if "relobus" in normalized:
             group = "Relobus"
         elif "pks" in normalized:
             group = "PKS Gdańsk"
-        elif "gait" in normalized or "gdańskie autobusy" in normalized or "gdanskie autobusy" in normalized:
+        elif "gait" in normalized or "gdanskieautobusy" in normalized:
             group = "GAiT"
         else:
-            continue
+            group = "Pozostali"
         row["carrier"] = carrier
         row["carrierGroup"] = group
         rows.append(row)
