@@ -3448,7 +3448,7 @@ async def _load_persisted_vehicle_sessions():
         for item in records if isinstance(records, list) else []:
             key = (str(item.get("vehicle_code") or ""), str(item.get("line") or ""),
                    str(item.get("vehicle_service") or ""))
-            if not all(key):
+            if not key[0] or not key[1]:
                 continue
             row = {
                 "vehicleCode": key[0], "line": key[1], "duty": item.get("duty") or "",
