@@ -3380,7 +3380,8 @@ def _vehicle_carrier_name(info):
     aliases = {
         "carrier", "carrirer", "carriername", "operator", "operatorname",
         "carrier_name", "operator_name", "company", "companyname",
-        "przewoznik", "nazwa_przewoznika", "operatorfullname",
+        "przewoznik", "nazwa_przewoznika", "operator_przewoznik",
+        "operatorprzewoznik", "przewoznikname", "operatorfullname",
     }
     for key, value in info.items():
         normalized_key = re.sub(r"[^a-z0-9]+", "", str(key).casefold())
@@ -3399,27 +3400,21 @@ def _vehicle_carrier_name(info):
 
 
 def _classify_ztm_operator(carrier, line=""):
-    """Resolve the three ZTM Gdańsk operators; use unambiguous route assignments as fallback."""
+    """Classify only from the official fleet operator name, never from an ambiguous public line number."""
     normalized = re.sub(r"[^a-z0-9]+", "", str(carrier or "").casefold())
-    if "relobus" in normalized or "relobus" in normalized.replace("transportpolska", ""):
+    if not normalized:
+        return ""
+    if "relobus" in normalized:
         return "Relobus"
-    if "pks" in normalized and ("gdansk" in normalized or normalized == "pks"):
-        return "PKS Gdańsk"
     if "gait" in normalized or "gdanskieautobusy" in normalized:
         return "GAiT"
-
-    route = str(line or "").strip().upper()
-    pks_lines = {"117", "122", "126", "143", "149", "171", "N1", "N78", "T8", "T9"}
-    relobus_lines = {"107", "132", "156", "166", "174", "175", "255", "256", "307", "507", "M32", "N5"}
-    gait_lines = set("""2 3 5 6 7 8 9 10 11 12 100 106 107 108 110 111 112 113 115 116 117 118 120 123 124 127 130 131 132 136 138 148 149 154 155 157 158 162 166 167 168 169 171 175 176 178 179 183 184 186 189 195 199 208 210 212 213 227 258 262 267 268 269 276 283 289 295 307 512 911 N1 N2 N3 N4 N6 N8 N9 N14 N16 N78 N89""".split())
-    matches = []
-    if route in pks_lines:
-        matches.append("PKS Gdańsk")
-    if route in relobus_lines:
-        matches.append("Relobus")
-    if route in gait_lines:
-        matches.append("GAiT")
-    return matches[0] if len(matches) == 1 else ""
+    if (
+        "pks" in normalized
+        or ("komunikacjasamochodowa" in normalized and "gdansk" in normalized)
+        or ("przedsiebiorstwokomunikacji" in normalized and "gdansk" in normalized)
+    ):
+        return "PKS Gdańsk"
+    return ""
 
 
 def _record_vehicle_sessions(vehicles):
@@ -3625,10 +3620,18 @@ async def get_all_vehicle_sessions():
     try:
         live_result = await live()
         if isinstance(live_result, JSONResponse) and live_result.status_code >= 400:
-            print("[VEHICLE-SESSIONS-ALL] ZTM GPS refresh failed: HTTP " +
-                  str(live_result.status_code))
+            try:
+                error_payload = json.loads(live_result.body.decode("utf-8"))
+            except Exception:
+                error_payload = {}
+            message = error_payload.get("error") or "Źródło GPS ZTM zwróciło błąd HTTP " + str(live_result.status_code)
+            return JSONResponse(
+                status_code=live_result.status_code,
+                content={"sessions": [], "count": 0, "source": "ZTM GPS v2", "error": message},
+            )
     except Exception as error:
-        print("[VEHICLE-SESSIONS-ALL] ZTM GPS refresh failed: " + str(error)[:160])
+        message = "Nie udało się odświeżyć danych GPS ZTM: " + str(error)[:180]
+        return JSONResponse(status_code=502, content={"sessions": [], "count": 0, "source": "ZTM GPS v2", "error": message})
 
     rows = []
     for record in _vehicle_sessions.values():
