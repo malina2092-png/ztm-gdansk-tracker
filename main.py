@@ -2889,6 +2889,7 @@ async function loadVehicleRouteStops(routeId,tripId,vehicleCode,vehicle){
  vehicleRouteStopsInFlight=true;
  const previousScrollTop=box.scrollTop;
  if(routeId==null||tripId==null){
+  vehicleRouteStopsInFlight=false;
   box.innerHTML='<div class="vehicle-detail-empty">GPS nie przekazał identyfikatora wariantu kursu, więc nie można dopasować dokładnej listy przystanków.</div>';
   return;
  }
