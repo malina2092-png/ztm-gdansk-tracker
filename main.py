@@ -61,6 +61,7 @@ _vehicle_sessions_day = None
 _vehicle_sessions_restored_day = None
 _stop_schedule_cache = {}
 _line_schedule_cache = {}
+_vehicle_duty_response_cache = {}
 # Short-lived caches avoid repeating identical requests to slow ZTM endpoints.
 _departures_cache = {}
 _routes_cache = None
@@ -3004,12 +3005,26 @@ async function shareVehicleDetails(){const v=Array.isArray(vehicles)?vehicles.fi
 function closeVehicleDetails(){if(vehicleRoutePolyline&&map){map.removeLayer(vehicleRoutePolyline);vehicleRoutePolyline=null;}vehicleRouteLastProgress=null;vehicleRouteStopsInFlight=false;restoreMapAfterVehicleFocus();const overlay=document.getElementById('vehicleDetailOverlay');if(overlay){overlay.classList.remove('open');overlay.setAttribute('aria-hidden','true');}document.body.classList.remove('vehicle-detail-open','vehicle-map-focus');selectedVehicleCode=null;if(vehicleRouteStopsTimer){clearInterval(vehicleRouteStopsTimer);vehicleRouteStopsTimer=null;}}
 function formatZtmTimestamp(value){if(!value)return '';const d=new Date(value);return Number.isNaN(d.getTime())?String(value):d.toLocaleTimeString('pl-PL',{hour:'2-digit',minute:'2-digit',second:'2-digit'});}
 function jumpToCurrentVehicleCourse(){const box=document.getElementById('vehicleBrigadeCourses');if(!box)return;const current=box.querySelector('.vehicle-duty-course.is-current');if(current)current.scrollIntoView({behavior:'smooth',block:'center'});else{const note=box.querySelector('.vehicle-duty-current-note');if(note)note.textContent='Teraz nie trwa żaden kurs tej brygady według godzin rozkładowych.';}}
+const vehicleDutyBrowserCache=new Map();
+const vehicleDutyBrowserInflight=new Map();
 async function loadVehicleDuty(routeId,service){
  const box=document.getElementById('vehicleBrigadeCourses');if(!box)return;
  if(routeId==null||!service){box.innerHTML='<div class="vehicle-detail-empty">Brak identyfikatora brygady w danych GPS. Rozkład brygadowy nie może zostać dopasowany automatycznie.</div>';return;}
+ const today=new Date().toLocaleDateString('sv-SE',{timeZone:'Europe/Warsaw'});
+ const cacheKey=today+':'+String(routeId)+':'+String(service);
  try{
-  const response=await fetch('/api/vehicle-duty/'+encodeURIComponent(routeId)+'/'+encodeURIComponent(service),{cache:'no-store'});
-  const data=await response.json();if(!response.ok)throw new Error(data.error||'Nie udało się pobrać rozkładu brygady.');
+  let data=null;
+  const cached=vehicleDutyBrowserCache.get(cacheKey);
+  if(cached&&Date.now()-cached.at<10*60*1000)data=cached.data;
+  if(!data){
+   let request=vehicleDutyBrowserInflight.get(cacheKey);
+   if(!request){
+    request=(async()=>{const response=await fetch('/api/vehicle-duty/'+encodeURIComponent(routeId)+'/'+encodeURIComponent(service),{cache:'default'});const payload=await response.json();if(!response.ok)throw new Error(payload.error||'Nie udało się pobrać rozkładu brygady.');vehicleDutyBrowserCache.set(cacheKey,{at:Date.now(),data:payload});while(vehicleDutyBrowserCache.size>80)vehicleDutyBrowserCache.delete(vehicleDutyBrowserCache.keys().next().value);return payload;})();
+    vehicleDutyBrowserInflight.set(cacheKey,request);
+   }
+   try{data=await request;}finally{if(vehicleDutyBrowserInflight.get(cacheKey)===request)vehicleDutyBrowserInflight.delete(cacheKey);}
+  }
+  if(!document.getElementById('vehicleBrigadeCourses')||!document.body.classList.contains('vehicle-detail-open'))return;
   const courses=Array.isArray(data.courses)?data.courses:[];
   if(!courses.length){box.innerHTML='<div class="vehicle-detail-empty">Brak kursów tej brygady w dzisiejszym rozkładzie ZTM.</div>';return;}
   const now=new Date(),nowMinutes=now.getHours()*60+now.getMinutes();
@@ -4788,6 +4803,10 @@ async def get_vehicle_duty(route_id: str, vehicle_service: str):
     global _stops_cache, _stops_loaded_at, _stop_times_cache
     try:
         today = datetime.now(ZoneInfo("Europe/Warsaw")).strftime("%Y-%m-%d")
+        response_key = today + ":" + str(route_id) + ":" + str(vehicle_service)
+        response_cached = _vehicle_duty_response_cache.get(response_key)
+        if response_cached and time.time() - response_cached.get("loaded_at", 0) < 1800:
+            return {**response_cached["data"], "cached": True}
         cache_key = today + ":" + str(route_id)
         cached = _stop_times_cache.get(cache_key)
         async with httpx.AsyncClient(timeout=40, follow_redirects=True) as client:
@@ -4907,8 +4926,15 @@ async def get_vehicle_duty(route_id: str, vehicle_service: str):
                 order_value = 0
             return (course.get("startTime") or "99:99", order_value)
         courses.sort(key=sort_course)
-        return {"date": today, "vehicleService": vehicle_service, "courses": courses,
-                "count": len(courses), "source": "ZTM stopTimes + stops"}
+        result = {"date": today, "vehicleService": vehicle_service, "courses": courses,
+                  "count": len(courses), "source": "ZTM stopTimes + stops"}
+        _vehicle_duty_response_cache[response_key] = {"loaded_at": time.time(), "data": result}
+        if len(_vehicle_duty_response_cache) > 120:
+            oldest = sorted(_vehicle_duty_response_cache,
+                            key=lambda key: _vehicle_duty_response_cache[key].get("loaded_at", 0))[:-120]
+            for old_key in oldest:
+                _vehicle_duty_response_cache.pop(old_key, None)
+        return result
     except Exception as error:
         return JSONResponse(status_code=502, content={
             "courses": [],
