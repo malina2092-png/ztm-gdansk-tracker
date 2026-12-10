@@ -2419,6 +2419,19 @@ body.panel-open #panelBack{display:grid!important;place-items:center!important;v
 
 
 #rozklady .schedule-demand-mark{display:inline-flex;align-items:center;margin-left:6px;padding:2px 5px;border-radius:4px;background:#a72b2b;color:#fff;font-size:10px;font-weight:800;line-height:1.2;vertical-align:middle}
+
+/* VEHICLE ROUTE SCROLL: keep the sheet fixed while the stop list scrolls */
+#vehicleDetailContent [data-vehicle-panel="route"]{min-height:0}
+#vehicleRouteStops.vehicle-detail-stops{
+ max-height:calc(74dvh - 230px)!important;
+ overflow-y:auto!important;
+ overflow-x:hidden!important;
+ overscroll-behavior-y:contain;
+ -webkit-overflow-scrolling:touch;
+ touch-action:pan-y!important;
+ scrollbar-width:thin;
+}
+#vehicleRouteStops.vehicle-detail-stops .course-stop{touch-action:pan-y!important}
 </style>
 </head>
 <body class="menu-closed">
@@ -2740,7 +2753,7 @@ function initBottomSheetDrag(selector){
   card.style.setProperty('min-height','38dvh','important');
   if(isVehicle){const actions=document.querySelector('.vehicle-detail-actions');if(actions)actions.style.bottom=height+'px';}
  };
- const ignored=target=>!!target.closest('button,a,input,select,textarea,[contenteditable="true"],[data-no-sheet-drag]');
+ const ignored=target=>!!target.closest('button,a,input,select,textarea,[contenteditable="true"],[data-no-sheet-drag],#vehicleRouteStops,.vehicle-tab-panel');
  const finish=()=>{active=false;pointerId=null;touchId=null;card.classList.remove('sheet-dragging');};
  if(isVehicle){
   // Na telefonie gest można rozpocząć w dowolnym miejscu karty. Jeśli treść
