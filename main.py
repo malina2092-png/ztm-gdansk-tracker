@@ -1368,15 +1368,15 @@ html body #mapVehicleSearchPanel{
 .vehicle-detail-stops{
   position:relative!important;
   border-left:0!important;
-  padding:3px 5px 3px 25px!important;
+  padding:3px 5px 3px 32px!important;
   background:none!important;
 }
 .vehicle-detail-stops:before{
   content:""!important;
   position:absolute!important;
-  left:3px!important;
-  top:12px!important;
-  bottom:12px!important;
+  left:8px!important;
+  top:0!important;
+  bottom:0!important;
   width:6px!important;
   height:auto!important;
   border:0!important;
