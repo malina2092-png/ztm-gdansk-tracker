@@ -1804,7 +1804,7 @@ html body #mapVehicleSearchPanel{
   #wyjechalo.active{display:block!important;position:absolute!important;inset:0!important;width:100%!important;height:100%!important;max-height:100%!important;margin:0!important;padding:calc(76px + env(safe-area-inset-top)) 14px calc(100px + env(safe-area-inset-bottom))!important;overflow-y:auto!important;overflow-x:hidden!important;-webkit-overflow-scrolling:touch!important;overscroll-behavior-y:contain!important}
   #wyjechalo .surface{min-height:0;overflow:visible}
   #wyjechalo .table-wrap{max-width:100%;overflow-x:auto;-webkit-overflow-scrolling:touch}
-  #wyjechalo .departed-carrier-tabs{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px;margin:0 0 14px}
+  #wyjechalo .departed-carrier-tabs{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px;margin:0 0 14px}
   #wyjechalo .departed-carrier-tabs button{min-width:0;min-height:64px;border:0;border-radius:0;background:#bd101b;color:#fff;font-size:clamp(16px,4.2vw,24px);font-weight:600;padding:10px 5px}
   #wyjechalo .departed-carrier-tabs button.active{background:#a90d17;box-shadow:inset 0 -4px 0 #f1c7c9}
   #wyjechalo .departed-table-wrap{width:100%;overflow-x:auto;-webkit-overflow-scrolling:touch}
@@ -2332,7 +2332,7 @@ body.panel-open #panelBack{display:grid!important;place-items:center!important;v
 @media(min-width:851px){body:not(:has(#mapa.active)) #panelBack{left:66px}}
 
 /* Panel „Co wyjechało?” — zakładki przewoźników i tabela dziennych wyjazdów */
-#wyjechalo .departed-carrier-tabs{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px;margin:0 0 14px}
+#wyjechalo .departed-carrier-tabs{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px;margin:0 0 14px}
 #wyjechalo .departed-carrier-tabs button{min-width:0;min-height:64px;border:0;border-radius:0;background:#bd101b;color:#fff;font-size:clamp(16px,4.2vw,24px);font-weight:600;padding:10px 5px}
 #wyjechalo .departed-carrier-tabs button.active{background:#a90d17;box-shadow:inset 0 -4px 0 #f1c7c9}
 #wyjechalo .departed-table-wrap{width:100%;overflow-x:auto;-webkit-overflow-scrolling:touch}
@@ -2486,9 +2486,8 @@ body.panel-open #panelBack{display:grid!important;place-items:center!important;v
  <div class="surface">
   <div class="departed-carrier-tabs" role="tablist" aria-label="Wybierz przewoźnika">
    <button type="button" class="active" data-departed-carrier="GAiT" role="tab" aria-selected="true">GAiT</button>
-   <button type="button" data-departed-carrier="Relobus" role="tab" aria-selected="false">Relobus</button>
    <button type="button" data-departed-carrier="PKS Gdańsk" role="tab" aria-selected="false">PKS Gdańsk</button>
-    <button type="button" data-departed-carrier="Pozostali" role="tab" aria-selected="false">Pozostali</button>
+   <button type="button" data-departed-carrier="Relobus" role="tab" aria-selected="false">Relobus</button>
   </div>
   <div class="toolbar"><input id="fleetFilter" placeholder="Filtruj po numerze taborowym lub brygadzie" oninput="renderActiveTable()"></div>
   <div id="activeTable"><div class="empty">Pobieranie dzisiejszych wyjazdów…</div></div>
@@ -3374,6 +3373,55 @@ def _scheduled_duty_start(vehicle):
     return parsed.astimezone(zone).strftime("%H:%M")
 
 
+def _vehicle_carrier_name(info):
+    """Read operator metadata from the different fleet-database field variants."""
+    if not isinstance(info, dict):
+        return ""
+    aliases = {
+        "carrier", "carrirer", "carriername", "operator", "operatorname",
+        "carrier_name", "operator_name", "company", "companyname",
+        "przewoznik", "nazwa_przewoznika", "operatorfullname",
+    }
+    for key, value in info.items():
+        normalized_key = re.sub(r"[^a-z0-9]+", "", str(key).casefold())
+        if normalized_key in {re.sub(r"[^a-z0-9]+", "", item) for item in aliases}:
+            if isinstance(value, dict):
+                value = value.get("name") or value.get("Name") or value.get("shortName")
+            if value is not None and str(value).strip():
+                return str(value).strip()
+    for key in ("operatorInfo", "carrierInfo", "operatorData", "carrierData"):
+        nested = info.get(key)
+        if isinstance(nested, dict):
+            found = _vehicle_carrier_name(nested)
+            if found:
+                return found
+    return ""
+
+
+def _classify_ztm_operator(carrier, line=""):
+    """Resolve the three ZTM Gdańsk operators; use unambiguous route assignments as fallback."""
+    normalized = re.sub(r"[^a-z0-9]+", "", str(carrier or "").casefold())
+    if "relobus" in normalized or "relobus" in normalized.replace("transportpolska", ""):
+        return "Relobus"
+    if "pks" in normalized and ("gdansk" in normalized or normalized == "pks"):
+        return "PKS Gdańsk"
+    if "gait" in normalized or "gdanskieautobusy" in normalized:
+        return "GAiT"
+
+    route = str(line or "").strip().upper()
+    pks_lines = {"117", "122", "126", "143", "149", "171", "N1", "N78", "T8", "T9"}
+    relobus_lines = {"107", "132", "156", "166", "174", "175", "255", "256", "307", "507", "M32", "N5"}
+    gait_lines = set("""2 3 5 6 7 8 9 10 11 12 100 106 107 108 110 111 112 113 115 116 117 118 120 123 124 127 130 131 132 136 138 148 149 154 155 157 158 162 166 167 168 169 171 175 176 178 179 183 184 186 189 195 199 208 210 212 213 227 258 262 267 268 269 276 283 289 295 307 512 911 N1 N2 N3 N4 N6 N8 N9 N14 N16 N78 N89""".split())
+    matches = []
+    if route in pks_lines:
+        matches.append("PKS Gdańsk")
+    if route in relobus_lines:
+        matches.append("Relobus")
+    if route in gait_lines:
+        matches.append("GAiT")
+    return matches[0] if len(matches) == 1 else ""
+
+
 def _record_vehicle_sessions(vehicles):
     """Record ZTM scheduled duty start and last GPS observations for each vehicle."""
     global _vehicle_sessions, _vehicle_active_sessions, _vehicle_sessions_day
@@ -3587,20 +3635,11 @@ async def get_all_vehicle_sessions():
         row = dict(record)
         code = str(row.get("vehicleCode") or "")
         fleet_info = _vehicle_db.get(code, {}) if isinstance(_vehicle_db, dict) else {}
-        carrier = str(row.get("carrier") or fleet_info.get("carrier") or
-                       fleet_info.get("Carrier") or fleet_info.get("carrirer") or
-                       fleet_info.get("operator") or fleet_info.get("Operator") or
-                       fleet_info.get("carrierName") or fleet_info.get("operatorName") or
-                       fleet_info.get("carrier_name") or fleet_info.get("operator_name") or "").strip()
-        normalized = re.sub(r"[^a-z0-9]+", "", carrier.casefold())
-        if "relobus" in normalized:
-            group = "Relobus"
-        elif "pks" in normalized:
-            group = "PKS Gdańsk"
-        elif "gait" in normalized or "gdanskieautobusy" in normalized:
-            group = "GAiT"
-        else:
-            group = "Pozostali"
+        carrier = str(row.get("carrier") or _vehicle_carrier_name(fleet_info) or "").strip()
+        group = _classify_ztm_operator(carrier, row.get("line"))
+        if not group:
+            # Unknown operator data must not be falsely assigned to another company.
+            continue
         row["carrier"] = carrier
         row["carrierGroup"] = group
         rows.append(row)
@@ -3843,7 +3882,7 @@ async def live():
                 continue
             code = vehicle.get("vehicleCode")
             fleet = _vehicle_db.get(str(code), {}) if code is not None else {}
-            vehicle["carrier"] = fleet.get("carrier") or fleet.get("carrirer") or fleet.get("operator") or "—"
+            vehicle["carrier"] = _vehicle_carrier_name(fleet) or "—"
             vehicle["fleetInfo"] = fleet
             vehicles.append(vehicle)
 
