@@ -3390,7 +3390,7 @@ def _vehicle_carrier_name(info):
         if normalized_key in {re.sub(r"[^a-z0-9]+", "", item) for item in aliases}:
             if isinstance(value, dict):
                 value = value.get("name") or value.get("Name") or value.get("shortName")
-            if value is not None and str(value).strip():
+            if value is not None and str(value).strip() and str(value).strip().casefold() not in ("—", "-", "brak", "unknown", "null", "none"):
                 return str(value).strip()
     for key in ("operatorInfo", "carrierInfo", "operatorData", "carrierData"):
         nested = info.get(key)
