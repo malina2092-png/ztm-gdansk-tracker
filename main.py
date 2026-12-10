@@ -1367,6 +1367,10 @@ html body #mapVehicleSearchPanel{
 /* Jedna wyraźniejsza gruba oś trasy: większe kropki i busik na wspólnym środku. */
 .vehicle-detail-stops{
   position:relative!important;
+  display:flow-root!important;
+  height:max-content!important;
+  min-height:0!important;
+  overflow:visible!important;
   border-left:0!important;
   padding:3px 5px 3px 32px!important;
   background:none!important;
@@ -1374,7 +1378,7 @@ html body #mapVehicleSearchPanel{
 .vehicle-detail-stops:before{
   content:""!important;
   position:absolute!important;
-  left:8px!important;
+  left:10px!important;
   top:0!important;
   bottom:0!important;
   width:6px!important;
