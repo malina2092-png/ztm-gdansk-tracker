@@ -2897,7 +2897,7 @@ overlay.classList.add('open');
 }
 async function loadVehicleRouteStops(routeId,tripId,vehicleCode,vehicle){
  const box=document.getElementById('vehicleRouteStops');
- if(!box||vehicleRouteStopsInFlight)return;
+ if(!box)return;
  vehicleRouteStopsInFlight=true;
  const previousScrollTop=box.scrollTop;
  if(routeId==null||tripId==null){
@@ -2912,7 +2912,7 @@ async function loadVehicleRouteStops(routeId,tripId,vehicleCode,vehicle){
   const service=vehicle&&vehicle.vehicleService!=null?vehicle.vehicleService:'';
   const startTime=vehicle&&vehicle.scheduledTripStartTime?vehicle.scheduledTripStartTime:'';
   const query='?lat='+encodeURIComponent(lat)+'&lon='+encodeURIComponent(lon)+'&delay='+encodeURIComponent(delay)+'&vehicle_service='+encodeURIComponent(service)+'&scheduled_trip_start_time='+encodeURIComponent(startTime);
-  const response=await fetch('/api/vehicle-route/'+encodeURIComponent(routeId)+'/'+encodeURIComponent(tripId)+query);
+  const response=await fetch('/api/vehicle-route/'+encodeURIComponent(routeId)+'/'+encodeURIComponent(tripId)+query,{cache:'no-store'});
   const data=await response.json();
   if(String(selectedVehicleCode)!==String(vehicleCode))return;
   if(!response.ok)throw new Error(data.error||'Błąd pobierania rozkładu');
@@ -2990,6 +2990,8 @@ async function loadVehicleRouteStops(routeId,tripId,vehicleCode,vehicle){
  }catch(error){
   if(String(selectedVehicleCode)!==String(vehicleCode))return;
   box.innerHTML='<div class="vehicle-detail-empty">'+safe(error.message||'Nie udało się pobrać listy przystanków.')+'</div>';
+ }finally{
+  vehicleRouteStopsInFlight=false;
  }
 }
 let vehicleRouteStopsTimer=null;
