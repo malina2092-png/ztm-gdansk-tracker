@@ -3008,6 +3008,7 @@ function jumpToCurrentVehicleCourse(){const box=document.getElementById('vehicle
 const vehicleDutyBrowserCache=new Map();
 const vehicleDutyBrowserInflight=new Map();
 async function loadVehicleDuty(routeId,service){
+ const requestedVehicleCode=String(selectedVehicleCode||'');
  const box=document.getElementById('vehicleBrigadeCourses');if(!box)return;
  if(routeId==null||!service){box.innerHTML='<div class="vehicle-detail-empty">Brak identyfikatora brygady w danych GPS. Rozkład brygadowy nie może zostać dopasowany automatycznie.</div>';return;}
  const today=new Date().toLocaleDateString('sv-SE',{timeZone:'Europe/Warsaw'});
@@ -3024,7 +3025,7 @@ async function loadVehicleDuty(routeId,service){
    }
    try{data=await request;}finally{if(vehicleDutyBrowserInflight.get(cacheKey)===request)vehicleDutyBrowserInflight.delete(cacheKey);}
   }
-  if(!document.getElementById('vehicleBrigadeCourses')||!document.body.classList.contains('vehicle-detail-open'))return;
+  if(!document.getElementById('vehicleBrigadeCourses')||!document.body.classList.contains('vehicle-detail-open')||String(selectedVehicleCode||'')!==requestedVehicleCode)return;
   const courses=Array.isArray(data.courses)?data.courses:[];
   if(!courses.length){box.innerHTML='<div class="vehicle-detail-empty">Brak kursów tej brygady w dzisiejszym rozkładzie ZTM.</div>';return;}
   const now=new Date(),nowMinutes=now.getHours()*60+now.getMinutes();
