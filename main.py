@@ -3418,6 +3418,101 @@ def _classify_ztm_operator(carrier, line=""):
     return ""
 
 
+async def _load_persisted_vehicle_sessions():
+    """Restore today's duty history from Supabase after a Render restart."""
+    global _vehicle_sessions, _vehicle_active_sessions, _vehicle_sessions_day
+    if not SUPABASE_URL or not SUPABASE_SERVICE_ROLE_KEY:
+        return
+    today = datetime.now(ZoneInfo("Europe/Warsaw")).strftime("%Y-%m-%d")
+    if _vehicle_sessions_day == today and _vehicle_sessions:
+        return
+    headers = {
+        "apikey": SUPABASE_SERVICE_ROLE_KEY,
+        "Authorization": "Bearer " + SUPABASE_SERVICE_ROLE_KEY,
+        "Accept": "application/json",
+    }
+    try:
+        async with httpx.AsyncClient(timeout=8) as client:
+            response = await client.get(
+                SUPABASE_URL + "/rest/v1/transportie_vehicle_sessions",
+                params={"select": "*", "service_date": "eq." + today, "limit": "3000"},
+                headers=headers,
+            )
+        if response.status_code == 404:
+            print("[VEHICLE-SESSIONS] brak tabeli transportie_vehicle_sessions; zastosuj migrację SQL z repozytorium")
+            return
+        response.raise_for_status()
+        records = response.json()
+        restored = {}
+        active = {}
+        for item in records if isinstance(records, list) else []:
+            key = (str(item.get("vehicle_code") or ""), str(item.get("line") or ""),
+                   str(item.get("vehicle_service") or ""))
+            if not all(key):
+                continue
+            row = {
+                "vehicleCode": key[0], "line": key[1], "duty": item.get("duty") or "",
+                "routeId": str(item.get("route_id") or ""), "vehicleService": key[2],
+                "carrier": item.get("carrier") or "", "startedAt": item.get("started_at"),
+                "scheduledStartFromZtm": bool(item.get("started_from_ztm")),
+                "lastSeenAt": item.get("last_seen_at"), "endedAt": item.get("ended_at"),
+                "active": bool(item.get("active")),
+            }
+            restored[key] = row
+            if row["active"]:
+                active[key[0]] = key
+        _vehicle_sessions.update(restored)
+        _vehicle_active_sessions.update(active)
+        _vehicle_sessions_day = today
+    except Exception as error:
+        print("[VEHICLE-SESSIONS] restore failed: " + str(error)[:160])
+
+
+async def _persist_vehicle_sessions():
+    """Upsert today's observed duties; safe to call after each successful GPS refresh."""
+    if not SUPABASE_URL or not SUPABASE_SERVICE_ROLE_KEY or not _vehicle_sessions:
+        return
+    today = datetime.now(ZoneInfo("Europe/Warsaw")).strftime("%Y-%m-%d")
+    headers = {
+        "apikey": SUPABASE_SERVICE_ROLE_KEY,
+        "Authorization": "Bearer " + SUPABASE_SERVICE_ROLE_KEY,
+        "Content-Type": "application/json",
+        "Prefer": "resolution=merge-duplicates,return=minimal",
+    }
+    payload = []
+    for key, row in _vehicle_sessions.items():
+        payload.append({
+            "session_key": "|".join((today, str(row.get("vehicleCode") or ""),
+                                      str(row.get("line") or ""), str(row.get("vehicleService") or ""))),
+            "service_date": today,
+            "vehicle_code": str(row.get("vehicleCode") or ""),
+            "line": str(row.get("line") or ""),
+            "duty": str(row.get("duty") or ""),
+            "route_id": str(row.get("routeId") or ""),
+            "vehicle_service": str(row.get("vehicleService") or ""),
+            "carrier": str(row.get("carrier") or ""),
+            "started_at": row.get("startedAt"),
+            "started_from_ztm": bool(row.get("scheduledStartFromZtm")),
+            "last_seen_at": row.get("lastSeenAt"),
+            "ended_at": row.get("endedAt"),
+            "active": bool(row.get("active")),
+        })
+    try:
+        async with httpx.AsyncClient(timeout=8) as client:
+            response = await client.post(
+                SUPABASE_URL + "/rest/v1/transportie_vehicle_sessions",
+                params={"on_conflict": "session_key"},
+                headers=headers,
+                json=payload,
+            )
+        if response.status_code == 404:
+            print("[VEHICLE-SESSIONS] brak tabeli transportie_vehicle_sessions; zastosuj migrację SQL z repozytorium")
+            return
+        response.raise_for_status()
+    except Exception as error:
+        print("[VEHICLE-SESSIONS] persist failed: " + str(error)[:160])
+
+
 def _record_vehicle_sessions(vehicles):
     """Record ZTM scheduled duty start and last GPS observations for each vehicle."""
     global _vehicle_sessions, _vehicle_active_sessions, _vehicle_sessions_day
@@ -3617,6 +3712,9 @@ async def get_all_vehicle_sessions():
         except Exception as error:
             print("[VEHICLE-SESSIONS-ALL] fleet refresh failed: " + str(error)[:140])
 
+    # Restore persisted records before refreshing GPS, so history survives Render restarts.
+    await _load_persisted_vehicle_sessions()
+
     # Always refresh live GPS here; the panel must not depend on visiting the map.
     try:
         live_result = await live()
@@ -3639,7 +3737,10 @@ async def get_all_vehicle_sessions():
         row = dict(record)
         code = str(row.get("vehicleCode") or "")
         fleet_info = _vehicle_db.get(code, {}) if isinstance(_vehicle_db, dict) else {}
-        carrier = str(row.get("carrier") or _vehicle_carrier_name(fleet_info) or "").strip()
+        carrier = str(row.get("carrier") or "").strip()
+        if carrier.casefold() in ("—", "-", "brak", "unknown", "null"):
+            carrier = ""
+        carrier = carrier or _vehicle_carrier_name(fleet_info)
         group = _classify_ztm_operator(carrier, row.get("line"))
         if not group:
             # Unknown operator data must not be falsely assigned to another company.
@@ -3886,11 +3987,13 @@ async def live():
                 continue
             code = vehicle.get("vehicleCode")
             fleet = _vehicle_db.get(str(code), {}) if code is not None else {}
-            vehicle["carrier"] = _vehicle_carrier_name(fleet) or "—"
+            vehicle["carrier"] = _vehicle_carrier_name(fleet) or ""
             vehicle["fleetInfo"] = fleet
             vehicles.append(vehicle)
 
         _record_vehicle_sessions(vehicles)
+        # Keep the daily duty history outside the Render worker's RAM.
+        await _persist_vehicle_sessions()
         return {
             "lastUpdate": data.get("lastUpdate"),
             "vehicles": vehicles,
