@@ -1100,8 +1100,8 @@ body.stop-departures-open #myLocation {
 /* Puste znaczniki przystanków; tylko jeden busik pokazuje aktualną pozycję pojazdu. */
 .vehicle-detail-stops .course-stop-marker{position:absolute!important;top:50%!important;left:-25px!important;transform:translateY(-50%)!important;width:16px!important;height:16px!important;min-width:16px!important;min-height:16px!important;box-sizing:border-box!important;border:2px solid #00c477!important;border-radius:50%!important;background:#111!important;box-shadow:0 0 0 2px #111!important;padding:0!important;z-index:3!important}
 .vehicle-detail-stops .course-stop-marker:before,.vehicle-detail-stops .course-stop-marker:after{display:none!important}
-.vehicle-detail-stops .course-live-bus{position:absolute!important;transform:translate(-50%,-50%)!important;width:16px!important;height:16px!important;min-width:16px!important;min-height:16px!important;box-sizing:border-box!important;display:grid!important;place-items:center!important;border:2px solid #00c477!important;border-radius:50%!important;background:#111!important;box-shadow:0 0 0 2px #111!important;padding:0!important;margin:0!important;z-index:4!important;pointer-events:none!important}
-.vehicle-detail-stops .course-live-bus svg{width:9px!important;height:9px!important;fill:#fff!important;display:block!important}
+.vehicle-detail-stops .course-live-bus{position:absolute!important;transform:translate(-50%,-50%)!important;width:16px!important;height:16px!important;min-width:16px!important;min-height:16px!important;box-sizing:border-box!important;display:grid!important;place-items:center!important;border:0!important;border-radius:0!important;background:transparent!important;box-shadow:none!important;padding:0!important;margin:0!important;z-index:4!important;pointer-events:none!important}
+.vehicle-detail-stops .course-live-bus svg{width:13px!important;height:13px!important;fill:#fff!important;display:block!important;filter:drop-shadow(0 1px 2px #000)!important}
 
 /* Trasa kończy się bez pustej przestrzeni; karta dopasowuje wysokość do zawartości. */
 .course-route-end{margin:2px 0 0 -17px;padding:12px 0 2px 17px;border-top:1px solid #303030;color:#00c477;font-size:11px;font-weight:800;letter-spacing:.7px;text-align:left}
@@ -2975,7 +2975,6 @@ async function loadVehicleRouteStops(routeId,tripId,vehicleCode,vehicle){
    try{data=await request;}finally{if(vehicleRouteDataInflight.get(routeCacheKey)===request)vehicleRouteDataInflight.delete(routeCacheKey);}
   }
   if(String(selectedVehicleCode)!==String(vehicleCode))return;
-  if(!response.ok)throw new Error(data.error||'Błąd pobierania rozkładu');
   const stops=Array.isArray(data.stops)?data.stops:[];
   if(!stops.length){
    box.innerHTML='<div class="vehicle-detail-empty">ZTM nie zwrócił przystanków dla tego wariantu kursu.</div>';
@@ -5502,3 +5501,8 @@ async def get_departures(stop_id: str):
         "departures": [],
         "error": "ZTM nie zwrócił teraz danych dla tego słupka. " + " | ".join(errors)
     })
+/* Jedna oś trasy: znaczniki przystanków centrowane dokładnie na pionowej kresce. */
+.vehicle-detail-stops{position:relative!important;border-left:0!important;margin-left:24px!important;padding-left:17px!important}
+.vehicle-detail-stops:before{content:""!important;position:absolute!important;left:0!important;top:8px!important;bottom:8px!important;width:4px!important;border-radius:4px!important;background:#009b68!important;pointer-events:none!important}
+.vehicle-detail-stops .course-stop-marker{left:-25px!important;top:50%!important;transform:translateY(-50%)!important;width:16px!important;height:16px!important;min-width:16px!important;min-height:16px!important;box-sizing:border-box!important;border:2px solid #00c477!important;border-radius:50%!important;background:#111!important;box-shadow:none!important;z-index:3!important}
+.vehicle-detail-stops .course-stop-marker:before,.vehicle-detail-stops .course-stop-marker:after{display:none!important}
