@@ -1135,6 +1135,13 @@ body.stop-departures-open #myLocation {
 .vehicle-detail-stops .course-stop-marker:before,.vehicle-detail-stops .course-stop-marker:after{content:none!important;display:none!important}
 
 
+/* Jedna oś trasy: znaczniki przystanków centrowane dokładnie na pionowej kresce. */
+.vehicle-detail-stops{position:relative!important;border-left:0!important;margin-left:24px!important;padding-left:17px!important}
+.vehicle-detail-stops:before{content:""!important;position:absolute!important;left:0!important;top:8px!important;bottom:8px!important;width:4px!important;border-radius:4px!important;background:#009b68!important;pointer-events:none!important}
+.vehicle-detail-stops .course-stop-marker{left:-25px!important;top:50%!important;transform:translateY(-50%)!important;width:16px!important;height:16px!important;min-width:16px!important;min-height:16px!important;box-sizing:border-box!important;border:2px solid #00c477!important;border-radius:50%!important;background:#111!important;box-shadow:none!important;z-index:3!important}
+.vehicle-detail-stops .course-stop-marker:before,.vehicle-detail-stops .course-stop-marker:after{display:none!important}
+
+
 /* Widok mobilny dopasowany do referencji czynaczas: pełnoekranowa mapa i dolna nawigacja. */
 @media(max-width:850px){
  html,body{height:100%;min-height:100%;overflow:hidden;background:#111!important;color:#eee!important}
@@ -5501,8 +5508,3 @@ async def get_departures(stop_id: str):
         "departures": [],
         "error": "ZTM nie zwrócił teraz danych dla tego słupka. " + " | ".join(errors)
     })
-/* Jedna oś trasy: znaczniki przystanków centrowane dokładnie na pionowej kresce. */
-.vehicle-detail-stops{position:relative!important;border-left:0!important;margin-left:24px!important;padding-left:17px!important}
-.vehicle-detail-stops:before{content:""!important;position:absolute!important;left:0!important;top:8px!important;bottom:8px!important;width:4px!important;border-radius:4px!important;background:#009b68!important;pointer-events:none!important}
-.vehicle-detail-stops .course-stop-marker{left:-25px!important;top:50%!important;transform:translateY(-50%)!important;width:16px!important;height:16px!important;min-width:16px!important;min-height:16px!important;box-sizing:border-box!important;border:2px solid #00c477!important;border-radius:50%!important;background:#111!important;box-shadow:none!important;z-index:3!important}
-.vehicle-detail-stops .course-stop-marker:before,.vehicle-detail-stops .course-stop-marker:after{display:none!important}
