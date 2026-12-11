@@ -167,9 +167,8 @@ def _is_on_demand_stop(record):
 def _store_stop_times_cache(cache_key, records):
     """Keep a small rolling cache of compact ZTM route timetables.
 
-    Clearing the cache on every insert made multi-line panels download the
-    same stopTimes feeds again on every visit. Keep the newest eight routes;
-    records are trimmed to only fields used by the app to limit RAM use.
+    Keep only the newest configured route entry; records are trimmed to the
+    fields used by the app to limit RAM use on the small Render worker.
     """
     records = _trim_records_in_place(records, _STOP_TIME_FIELDS)
     _stop_times_cache[cache_key] = {
