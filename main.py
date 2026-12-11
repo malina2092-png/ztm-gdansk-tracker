@@ -1110,7 +1110,7 @@ body.stop-departures-open #myLocation {
 @media(min-width:701px){.vehicle-detail-card{height:auto!important;max-height:74vh!important}}
 
 /* Równe, symetryczne zakładki karty pojazdu. */
-.vehicle-detail-tabs{display:grid!important;grid-template-columns:repeat(2,minmax(0,1fr))!important;align-items:stretch!important;width:100%!important;gap:0!important}
+.vehicle-detail-tabs{display:grid!important;grid-template-columns:repeat(3,minmax(0,1fr))!important;align-items:stretch!important;width:100%!important;gap:0!important}.vehicle-detail-tabs button{min-width:0!important;width:100%!important;padding-left:2px!important;padding-right:2px!important;font-size:clamp(9px,2.5vw,13px)!important;letter-spacing:-.15px!important}
 .vehicle-detail-tabs button{display:flex!important;align-items:center!important;justify-content:center!important;min-width:0!important;min-height:46px!important;height:46px!important;margin:0!important;padding:8px 4px 9px!important;text-align:center!important;white-space:normal!important;line-height:1.15!important;box-sizing:border-box!important;border-left:0!important;border-right:0!important}
 .vehicle-detail-tabs button.active{border-bottom-width:3px!important}
 
@@ -2955,8 +2955,25 @@ async function loadVehicleRouteStops(routeId,tripId,vehicleCode,vehicle){
   const service=vehicle&&vehicle.vehicleService!=null?vehicle.vehicleService:'';
   const startTime=vehicle&&vehicle.scheduledTripStartTime?vehicle.scheduledTripStartTime:'';
   const query='?lat='+encodeURIComponent(lat)+'&lon='+encodeURIComponent(lon)+'&delay='+encodeURIComponent(delay)+'&vehicle_service='+encodeURIComponent(service)+'&scheduled_trip_start_time='+encodeURIComponent(startTime);
-  const response=await fetch('/api/vehicle-route/'+encodeURIComponent(routeId)+'/'+encodeURIComponent(tripId)+query,{cache:'no-store'});
-  const data=await response.json();
+  const routeCacheKey=String(routeId)+':'+String(tripId)+':'+String(vehicleCode);
+  let data=null;
+  const cachedRoute=vehicleRouteDataCache.get(routeCacheKey);
+  if(cachedRoute&&Date.now()-cachedRoute.at<10000){data=cachedRoute.data;}
+  else{
+   let request=vehicleRouteDataInflight.get(routeCacheKey);
+   if(!request){
+    request=(async()=>{
+     const response=await fetch('/api/vehicle-route/'+encodeURIComponent(routeId)+'/'+encodeURIComponent(tripId)+query,{cache:'no-store'});
+     const payload=await response.json();
+     if(!response.ok)throw new Error(payload.error||'Błąd pobierania rozkładu');
+     vehicleRouteDataCache.set(routeCacheKey,{at:Date.now(),data:payload});
+     while(vehicleRouteDataCache.size>100)vehicleRouteDataCache.delete(vehicleRouteDataCache.keys().next().value);
+     return payload;
+    })();
+    vehicleRouteDataInflight.set(routeCacheKey,request);
+   }
+   try{data=await request;}finally{if(vehicleRouteDataInflight.get(routeCacheKey)===request)vehicleRouteDataInflight.delete(routeCacheKey);}
+  }
   if(String(selectedVehicleCode)!==String(vehicleCode))return;
   if(!response.ok)throw new Error(data.error||'Błąd pobierania rozkładu');
   const stops=Array.isArray(data.stops)?data.stops:[];
@@ -3039,6 +3056,8 @@ async function loadVehicleRouteStops(routeId,tripId,vehicleCode,vehicle){
 }
 let vehicleRouteStopsTimer=null;
 let vehicleRouteStopsInFlight=false;
+const vehicleRouteDataCache=new Map();
+const vehicleRouteDataInflight=new Map();
 let vehicleRouteLastProgress=null;
 function expandVehicleCard(){const card=document.querySelector('.vehicle-detail-card');if(!card)return;const h=window.innerHeight;const next=card.getBoundingClientRect().height<h*.88?h*.92:h*.53;card.style.height=next+'px';const actions=document.querySelector('.vehicle-detail-actions');if(actions)actions.style.bottom=next+'px';}
 async function shareVehicleDetails(){const v=Array.isArray(vehicles)?vehicles.find(item=>String(item.vehicleCode||'')===String(selectedVehicleCode)):null;if(!v)return;const text='Transportie · linia '+(v.routeShortName||'—')+' · tabor #'+(v.vehicleCode||'—')+' · '+(v.headsign||v.direction||'');try{if(navigator.share)await navigator.share({title:'Pojazd w Transportie',text});else if(navigator.clipboard)await navigator.clipboard.writeText(text);}catch(error){}}
