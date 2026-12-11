@@ -176,11 +176,11 @@ def _store_stop_times_cache(cache_key, records):
         "loaded_at": time.time(),
         "records": records,
     }
-    if len(_stop_times_cache) > 8:
+    if len(_stop_times_cache) > _STOP_TIMES_CACHE_MAX_ENTRIES:
         oldest_keys = sorted(
             _stop_times_cache,
             key=lambda key: _stop_times_cache[key].get("loaded_at", 0)
-        )[:-8]
+        )[:-_STOP_TIMES_CACHE_MAX_ENTRIES]
         for old_key in oldest_keys:
             _stop_times_cache.pop(old_key, None)
 
@@ -5091,9 +5091,6 @@ async def get_stop_schedule(stop_id: str):
             wrapper = io.TextIOWrapper(raw, encoding="utf-8-sig", newline="")
             yield from csv.DictReader(wrapper)
 
-    def read_csv(zf, filename):
-        return list(iter_csv(zf, filename))
-
     cached = _stop_schedule_cache.get(cache_key)
     if cached and time.time() - cached.get("loaded_at", 0) < 21600:
         return {**cached["data"], "cached": True}
@@ -5136,7 +5133,7 @@ async def get_stop_schedule(stop_id: str):
                     stop_rows.append((trip_id, clock, row.get("stop_sequence", "")))
 
             trips = {}
-            for row in read_csv(zf, "trips.txt"):
+            for row in iter_csv(zf, "trips.txt"):
                 trip_id = norm_id(row.get("trip_id"))
                 if trip_id in wanted_trip_ids:
                     trips[trip_id] = {
@@ -5148,31 +5145,28 @@ async def get_stop_schedule(stop_id: str):
             # Uwzględnij wyjątki kalendarza (święta, dni specjalne) i zwykły kalendarz.
             active_services = set()
             has_calendar = False
-            calendar_rows = read_csv(zf, "calendar.txt")
-            if calendar_rows:
+            weekday = ("monday", "tuesday", "wednesday", "thursday",
+                       "friday", "saturday", "sunday")[today_dt.weekday()]
+            # Stream GTFS tables row-by-row. Materializing trips/calendar tables
+            # as lists caused large temporary RAM spikes on the small Render worker.
+            for row in iter_csv(zf, "calendar.txt"):
                 has_calendar = True
-                weekday = ("monday", "tuesday", "wednesday", "thursday",
-                           "friday", "saturday", "sunday")[today_dt.weekday()]
-                for row in calendar_rows:
-                    if (norm_id(row.get("start_date")) <= today_gtfs <= norm_id(row.get("end_date"))
-                            and norm_id(row.get(weekday)) == "1"):
-                        active_services.add(norm_id(row.get("service_id")))
+                if (norm_id(row.get("start_date")) <= today_gtfs <= norm_id(row.get("end_date"))
+                        and norm_id(row.get(weekday)) == "1"):
+                    active_services.add(norm_id(row.get("service_id")))
 
-            # Wyjątki muszą być zastosowane PO zwykłym kalendarzu: exception_type=2
-            # usuwa usługę, nawet jeśli normalnie kursowałaby w dany dzień tygodnia.
-            calendar_dates = read_csv(zf, "calendar_dates.txt")
-            if calendar_dates:
+            # Apply exceptions after the regular calendar (type 2 removes service).
+            for row in iter_csv(zf, "calendar_dates.txt"):
                 has_calendar = True
-                for row in calendar_dates:
-                    if norm_id(row.get("date")) == today_gtfs:
-                        service_id = norm_id(row.get("service_id"))
-                        if norm_id(row.get("exception_type")) == "1":
-                            active_services.add(service_id)
-                        elif norm_id(row.get("exception_type")) == "2":
-                            active_services.discard(service_id)
+                if norm_id(row.get("date")) == today_gtfs:
+                    service_id = norm_id(row.get("service_id"))
+                    if norm_id(row.get("exception_type")) == "1":
+                        active_services.add(service_id)
+                    elif norm_id(row.get("exception_type")) == "2":
+                        active_services.discard(service_id)
 
             route_names = {}
-            for row in read_csv(zf, "routes.txt"):
+            for row in iter_csv(zf, "routes.txt"):
                 route_id = norm_id(row.get("route_id"))
                 if route_id:
                     route_names[route_id] = (row.get("route_short_name") or
@@ -5229,10 +5223,9 @@ async def get_stop_schedule(stop_id: str):
             "unavailableRoutes": [],
         }
         _stop_schedule_cache[cache_key] = {"loaded_at": time.time(), "data": result}
-        # Keep a small number of recent stop timetables to avoid rebuilding them
-        # when users switch between nearby stops, while protecting Render RAM.
-        if len(_stop_schedule_cache) > 25:
-            oldest_keys = sorted(_stop_schedule_cache, key=lambda key: _stop_schedule_cache[key].get("loaded_at", 0))[:-25]
+        # Keep only five stop timetables; each one can contain many departures.
+        if len(_stop_schedule_cache) > 5:
+            oldest_keys = sorted(_stop_schedule_cache, key=lambda key: _stop_schedule_cache[key].get("loaded_at", 0))[:-5]
             for old_key in oldest_keys:
                 _stop_schedule_cache.pop(old_key, None)
         return result
@@ -5351,10 +5344,10 @@ async def get_line_schedule(route_id: str, date: str = ""):
         courses.sort(key=lambda item: (item["start"] or "99:99", item["service"], item["order"]))
         result = {"date": today, "courses": courses, "count": len(courses)}
         # Keep a small rolling cache so switching between recently viewed lines is instant.
-        # Four entries balance repeat-load speed with the Render 512 MB memory limit.
+        # Keep only two full line timetables in memory on the small Render worker.
         _line_schedule_cache[cache_key] = {"loaded_at": time.time(), "data": result}
-        if len(_line_schedule_cache) > 4:
-            oldest_keys = sorted(_line_schedule_cache, key=lambda key: _line_schedule_cache[key].get("loaded_at", 0))[:-4]
+        if len(_line_schedule_cache) > 2:
+            oldest_keys = sorted(_line_schedule_cache, key=lambda key: _line_schedule_cache[key].get("loaded_at", 0))[:-2]
             for old_key in oldest_keys:
                 _line_schedule_cache.pop(old_key, None)
         return result
