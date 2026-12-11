@@ -2436,6 +2436,29 @@ body.panel-open #panelBack{display:grid!important;place-items:center!important;v
  scrollbar-width:thin;
 }
 #vehicleRouteStops.vehicle-detail-stops .course-stop{touch-action:pan-y!important}
+
+
+/* Ostateczne wyrównanie nagłówka i kafelków w panelu „Pojazdy na linii”.
+   Oba elementy zajmują dokładnie tę samą szerokość wewnątrz sekcji. */
+#linia>.section-head,
+#linia>.vehicle-lines-surface{
+  display:block!important;
+  width:100%!important;
+  max-width:100%!important;
+  min-width:0!important;
+  margin-left:0!important;
+  margin-right:0!important;
+  box-sizing:border-box!important;
+}
+#linia>.section-head{margin-top:0!important;margin-bottom:14px!important}
+#linia>.vehicle-lines-surface{margin-top:0!important}
+#linia .vehicle-lines-surface>.toolbar,
+#linia .vehicle-lines-surface>#lineResults,
+#linia .vehicle-lines-surface .vehicle-line-grid{
+  width:100%!important;
+  max-width:100%!important;
+  box-sizing:border-box!important;
+}
 </style>
 </head>
 <body class="menu-closed">
