@@ -1385,9 +1385,9 @@ html body #mapVehicleSearchPanel{
 .vehicle-detail-stops:before{
   content:""!important;
   position:absolute!important;
-  left:10px!important;
-  top:0!important;
-  bottom:0!important;
+  left:13px!important;
+  top:var(--route-axis-top, 0px)!important;
+  bottom:var(--route-axis-bottom, 0px)!important;
   width:6px!important;
   height:auto!important;
   border:0!important;
@@ -3027,12 +3027,19 @@ async function loadVehicleRouteStops(routeId,tripId,vehicleCode,vehicle){
    const a=markerCenter(lower),b=markerCenter(upper)||a;
    const x=a?a.x:24;
    const y=a&&b?a.y+(b.y-a.y)*fraction:0;
+   const firstCenter=markerCenter(0),lastCenter=markerCenter(rows.length-1);
+   if(firstCenter&&lastCenter){
+    box.style.setProperty('--route-axis-top',firstCenter.y+'px');
+    box.style.setProperty('--route-axis-bottom',Math.max(0,box.clientHeight-lastCenter.y)+'px');
+   }
    box.style.position='relative';
+   if(fraction>0.08&&position<stops.length-1){
    const bus=document.createElement('span');bus.className='course-live-bus';bus.setAttribute('aria-label',fraction>0.08?'Pojazd pomiędzy przystankami':'Pojazd na przystanku');
    bus.innerHTML='<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 3h14a2 2 0 0 1 2 2v12a2 2 0 0 1-2 2v2h-2v-2H7v2H5v-2a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2zm0 2v7h14V5H5zm2 9a1.5 1.5 0 1 0 0 3 1.5 1.5 0 0 0 0-3zm10 0a1.5 1.5 0 1 0 0 3 1.5 1.5 0 0 0 0-3z"/></svg>';
    bus.style.left=x+'px';
    // Bez animowania od początku trasy przy każdym odświeżeniu GPS.
   bus.style.transition='none';bus.style.top=y+'px';box.appendChild(bus);
+   }
   }
 
   if(currentIndex>0){
