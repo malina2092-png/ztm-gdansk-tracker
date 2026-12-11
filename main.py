@@ -2970,12 +2970,12 @@ async function loadVehicleRouteStops(routeId,tripId,vehicleCode,vehicle){
    let request=vehicleRouteDataInflight.get(routeCacheKey);
    if(!request){
     request=(async()=>{
-     const response=await fetch('/api/vehicle-route/'+encodeURIComponent(routeId)+'/'+encodeURIComponent(tripId)+query,{cache:'no-store'});
-     const payload=await response.json();
-     if(!response.ok)throw new Error(payload.error||'Błąd pobierania rozkładu');
-     vehicleRouteDataCache.set(routeCacheKey,{at:Date.now(),data:payload});
+     const routeResponse=await fetch('/api/vehicle-route/'+encodeURIComponent(routeId)+'/'+encodeURIComponent(tripId)+query,{cache:'no-store'});
+     const routePayload=await routeResponse.json();
+     if(!routeResponse.ok)throw new Error(routePayload.error||'Błąd pobierania rozkładu');
+     vehicleRouteDataCache.set(routeCacheKey,{at:Date.now(),data:routePayload});
      while(vehicleRouteDataCache.size>100)vehicleRouteDataCache.delete(vehicleRouteDataCache.keys().next().value);
-     return payload;
+     return routePayload;
     })();
     vehicleRouteDataInflight.set(routeCacheKey,request);
    }
