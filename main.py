@@ -12,6 +12,7 @@ import time
 import os
 import math
 import re
+import unicodedata
 from datetime import datetime, timedelta
 from zoneinfo import ZoneInfo
 
@@ -3418,8 +3419,8 @@ def _vehicle_carrier_name(info):
         "operatorprzewoznik", "przewoznikname", "operatorfullname",
     }
     for key, value in info.items():
-        normalized_key = re.sub(r"[^a-z0-9]+", "", str(key).casefold())
-        if normalized_key in {re.sub(r"[^a-z0-9]+", "", item) for item in aliases}:
+        normalized_key = re.sub(r"[^a-z0-9]+", "", unicodedata.normalize("NFKD", str(key).casefold()).encode("ascii", "ignore").decode("ascii"))
+        if normalized_key in {re.sub(r"[^a-z0-9]+", "", unicodedata.normalize("NFKD", item).encode("ascii", "ignore").decode("ascii")) for item in aliases}:
             if isinstance(value, dict):
                 value = value.get("name") or value.get("Name") or value.get("shortName")
             if value is not None and str(value).strip() and str(value).strip().casefold() not in ("—", "-", "brak", "unknown", "null", "none"):
@@ -3435,7 +3436,7 @@ def _vehicle_carrier_name(info):
 
 def _classify_ztm_operator(carrier, line=""):
     """Classify only from the official fleet operator name, never from an ambiguous public line number."""
-    normalized = re.sub(r"[^a-z0-9]+", "", str(carrier or "").casefold())
+    normalized = re.sub(r"[^a-z0-9]+", "", unicodedata.normalize("NFKD", str(carrier or "").casefold()).encode("ascii", "ignore").decode("ascii"))
     if not normalized:
         return ""
     if "relobus" in normalized:
