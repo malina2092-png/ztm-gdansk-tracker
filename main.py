@@ -65,6 +65,10 @@ _line_schedule_cache = {}
 _vehicle_duty_response_cache = {}
 # Short-lived caches avoid repeating identical requests to slow ZTM endpoints.
 _departures_cache = {}
+# Share short-lived live GPS results between simultaneous API consumers.
+_live_response_cache = None
+_live_response_loaded_at = 0
+_live_response_lock = asyncio.Lock()
 _routes_cache = None
 _routes_loaded_at = 0
 _announcements_cache = None
@@ -3967,7 +3971,7 @@ async def fleet():
         return JSONResponse(status_code=502, content={"vehicles": [], "count": 0, "error": "Nie udało się pobrać bazy pojazdów ZTM: " + str(error)[:220]})
 
 @app.get("/api/live")
-async def live():
+async def _live_uncached():
     global _vehicle_db, _vehicle_db_loaded_at
     try:
         headers = {
@@ -4101,6 +4105,31 @@ async def live():
                 "error": "Nie udało się pobrać danych GPS ZTM: " + str(error)[:240],
             },
         )
+
+
+async def live():
+    """Serve one shared GPS refresh to all callers and reuse it briefly.
+
+    This prevents the map and history panels from triggering duplicate ZTM
+    downloads and Supabase writes when they refresh at nearly the same time.
+    A short stale fallback keeps the map usable during brief upstream outages.
+    """
+    global _live_response_cache, _live_response_loaded_at
+    async with _live_response_lock:
+        now = time.time()
+        if _live_response_cache is not None and now - _live_response_loaded_at < 5:
+            return {**_live_response_cache, "cached": True}
+
+        result = await _live_uncached()
+        if isinstance(result, JSONResponse):
+            if (_live_response_cache is not None
+                    and time.time() - _live_response_loaded_at < 45):
+                return {**_live_response_cache, "cached": True, "stale": True}
+            return result
+
+        _live_response_cache = result
+        _live_response_loaded_at = time.time()
+        return result
 
 @app.get("/api/auth/config")
 async def auth_config():
