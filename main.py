@@ -3970,7 +3970,6 @@ async def fleet():
     except Exception as error:
         return JSONResponse(status_code=502, content={"vehicles": [], "count": 0, "error": "Nie udało się pobrać bazy pojazdów ZTM: " + str(error)[:220]})
 
-@app.get("/api/live")
 async def _live_uncached():
     global _vehicle_db, _vehicle_db_loaded_at
     try:
@@ -4107,6 +4106,7 @@ async def _live_uncached():
         )
 
 
+@app.get("/api/live")
 async def live():
     """Serve one shared GPS refresh to all callers and reuse it briefly.
 
