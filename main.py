@@ -2471,15 +2471,15 @@ body.panel-open #panelBack{display:grid!important;place-items:center!important;v
   box-sizing:border-box!important;
 }
 
-/* Ikony przystanków — dokładne ustawienie tablicy, grota i etykiety peronu. */
-.leaflet-marker-icon.stop-marker{width:48px!important;height:52px!important;overflow:visible!important;background:transparent!important;border:0!important;padding:0!important}
-.leaflet-marker-icon.stop-marker .stop-icon{position:absolute!important;left:6px!important;top:0!important;display:grid!important;place-items:center!important;width:40px!important;height:40px!important;box-sizing:border-box!important;border:2px solid #eafff6!important;border-radius:50%!important;background:#079b70!important;color:#fff!important;box-shadow:0 2px 7px rgba(0,0,0,.58)!important;overflow:visible!important}
-.leaflet-marker-icon.stop-marker .stop-sign{display:block!important;width:23px!important;height:23px!important}
-.leaflet-marker-icon.stop-marker .stop-pointer{position:absolute!important;left:-6px!important;top:34px!important;display:block!important;width:18px!important;height:18px!important;z-index:3!important;overflow:visible!important}
-.leaflet-tooltip.stop-label{z-index:10000!important;display:block!important;min-width:0!important;margin:0!important;padding:0!important;border:0!important;border-radius:0!important;background:transparent!important;color:#2876d0!important;box-shadow:none!important;text-align:center!important;white-space:nowrap!important;font-size:12px!important;font-weight:800!important;line-height:1.15!important;text-shadow:0 1px 3px #101511,0 0 5px #101511!important}
+/* Znacznik przystanku — proporcje i piktogram dopasowane do wzoru użytkownika. */
+.leaflet-marker-icon.stop-marker{width:76px!important;height:80px!important;overflow:visible!important;background:transparent!important;border:0!important;padding:0!important}
+.leaflet-marker-icon.stop-marker .stop-icon{position:absolute!important;left:0!important;top:0!important;display:grid!important;place-items:center!important;width:68px!important;height:68px!important;box-sizing:border-box!important;border:3px solid #eafff6!important;border-radius:50%!important;background:#079b70!important;color:#fff!important;box-shadow:0 2px 7px rgba(0,0,0,.58)!important;overflow:visible!important}
+.leaflet-marker-icon.stop-marker .stop-sign{display:block!important;width:37px!important;height:37px!important}
+.leaflet-marker-icon.stop-marker .stop-pointer{position:absolute!important;left:0!important;top:57px!important;display:block!important;width:22px!important;height:22px!important;z-index:3!important;overflow:visible!important}
+.leaflet-tooltip.stop-label{z-index:10000!important;display:block!important;min-width:0!important;margin:0!important;padding:0!important;border:0!important;border-radius:0!important;background:transparent!important;color:#2876d0!important;box-shadow:none!important;text-align:center!important;white-space:nowrap!important;font-size:16px!important;font-weight:800!important;line-height:1.15!important;text-shadow:0 1px 3px #101511,0 0 5px #101511!important}
 .leaflet-tooltip.stop-label:before{display:none!important}
-.leaflet-tooltip.stop-label .stop-name,.leaflet-tooltip.stop-label .stop-platform{display:block!important;color:#2876d0!important;font-size:12px!important;font-weight:800!important;letter-spacing:0!important}
-.leaflet-tooltip.stop-label .stop-platform{margin-top:2px!important;font-size:11px!important}
+.leaflet-tooltip.stop-label .stop-name,.leaflet-tooltip.stop-label .stop-platform{display:block!important;color:#2876d0!important;font-size:16px!important;font-weight:800!important;letter-spacing:0!important}
+.leaflet-tooltip.stop-label .stop-platform{margin-top:3px!important;font-size:15px!important}
 </style>
 </head>
 <body class="menu-closed">
@@ -2695,13 +2695,13 @@ async function loadStops(){
    const platform=String(stop.subName||stop.sub_name||stop.stopCode||stop.stop_code||stop.platform||'').trim();
    if(!id||!Number.isFinite(lat)||!Number.isFinite(lon)||lat<53.8||lat>54.8||lon<18||lon>19.2||stopMarkers[id])return;
    const platformLabel=/^\d+$/.test(platform)?platform.padStart(2,'0'):platform;
-   const iconHtml='<span class="stop-icon" aria-label="Przystanek"><svg class="stop-sign" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M6 3.5h12v14H6z" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"/><path d="M8.5 7.5h7M8.5 11h7M8.5 14.5h7M12 17.5v3" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg><svg class="stop-pointer" viewBox="0 0 18 18" aria-hidden="true"><path d="M1.5 1.5h14L1.5 16.5z" fill="#079b70" stroke="#eafff6" stroke-width="2" stroke-linejoin="round"/></svg></span>';
+   const iconHtml='<span class="stop-icon" aria-label="Przystanek"><svg class="stop-sign" viewBox="0 0 32 32" aria-hidden="true" focusable="false"><rect x="7" y="4" width="18" height="21" rx="1.8" fill="none" stroke="currentColor" stroke-width="2.4"/><path d="M10.5 9h11M10.5 14h11M10.5 19h11M16 25v3" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"/></svg><svg class="stop-pointer" viewBox="0 0 22 22" aria-hidden="true"><path d="M2 2h17L2 20z" fill="#079b70" stroke="#eafff6" stroke-width="2.2" stroke-linejoin="round"/></svg></span>';
    const marker=L.marker([lat,lon],{
     pane:'stopsPane',zIndexOffset:10000,keyboard:true,interactive:true,bubblingMouseEvents:false,riseOnHover:true,
-    icon:L.divIcon({className:'stop-marker',html:iconHtml,iconSize:[48,52],iconAnchor:[6,50]})
+    icon:L.divIcon({className:'stop-marker',html:iconHtml,iconSize:[76,80],iconAnchor:[10,78]})
    });
    marker.bindTooltip('<span class="stop-name">'+safe(name)+'</span>'+(platformLabel?'<span class="stop-platform">'+safe(platformLabel)+'</span>':''),{
-    permanent:true,direction:'bottom',offset:[26,54],className:'stop-label',opacity:1
+    permanent:true,direction:'bottom',offset:[34,84],className:'stop-label',opacity:1
    });
    marker.on('click',event=>{if(event&&event.originalEvent&&window.L)window.L.DomEvent.stopPropagation(event.originalEvent);showStopDepartures(id,name);});
    stopMarkers[id]=marker;
