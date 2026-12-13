@@ -2482,6 +2482,42 @@ body.panel-open #panelBack{display:grid!important;place-items:center!important;v
 .leaflet-tooltip.stop-label:before{display:none!important}
 .leaflet-tooltip.stop-label .stop-name,.leaflet-tooltip.stop-label .stop-platform{display:block!important;color:#2876d0!important;font-size:16px!important;font-weight:800!important;letter-spacing:0!important}
 .leaflet-tooltip.stop-label .stop-platform{margin-top:3px!important;font-size:15px!important}
+
+/* Tablica odjazdów przystanku — układ wzorowany na dostarczonym przykładzie. */
+.stop-departures-card{width:min(760px,100%)!important;padding:14px 16px calc(22px + env(safe-area-inset-bottom))!important;background:#111!important;border:1px solid #444!important;border-radius:20px 20px 0 0!important;overflow:hidden!important}
+#stopDeparturesContent{flex:1 1 auto;min-height:0;overflow-y:auto;overflow-x:hidden;-webkit-overflow-scrolling:touch;overscroll-behavior:contain}
+.stop-board-top{display:flex;align-items:center;gap:12px;min-height:64px;padding:0 2px 12px;border-bottom:1px solid #292929}
+.stop-board-name{display:flex;align-items:center;min-width:0;flex:1;border:2px solid #454545;border-radius:12px;overflow:hidden;color:#bbb;font-size:clamp(16px,4.2vw,22px);font-weight:500;white-space:nowrap}
+.stop-board-name>b{padding:9px 12px;overflow:hidden;text-overflow:ellipsis}
+.stop-board-icon{display:grid;place-items:center;align-self:stretch;flex:none;width:62px;background:#009b70;color:#fff;clip-path:polygon(0 0,100% 0,82% 100%,0 100%)}
+.stop-board-icon svg{width:34px;height:34px}
+.stop-board-id{flex:none;color:#aaa;font-size:clamp(13px,3.8vw,20px);white-space:nowrap}
+.stop-departures-card .stop-card-close{width:34px!important;height:34px!important;flex:none;border-radius:50%!important;font-size:24px!important}
+.stop-departures-card .stop-card-tabs{margin:0 -16px 10px!important}
+.stop-departures-card .stop-card-tabs button{flex:0 0 25%!important;min-width:120px!important;padding:14px 12px 12px!important;font-size:clamp(15px,4vw,20px)!important;text-align:center!important}
+.stop-departures-card .stop-card-panel{padding:2px 2px 12px}
+.stop-departures-card .stop-card-panel>.small-note{display:none!important}
+.stop-board-item{position:relative;display:grid;grid-template-columns:minmax(0,1fr) auto;gap:8px;min-height:132px;margin:10px 0;padding:16px 12px 12px;border:2px solid #303030;border-radius:18px;background:#111;color:#ddd}
+.stop-board-item.is-live{border-color:#bdbdbd}
+.stop-board-live-icon{position:absolute;top:7px;left:142px;color:#0aa64a;font-size:26px;font-weight:800;line-height:1;z-index:1}
+.stop-board-item:not(.is-live) .stop-board-live-icon{color:#aaa;transform:rotate(-25deg)}
+.stop-board-main{min-width:0;display:flex;flex-direction:column;align-items:flex-start}
+.stop-board-line{display:inline-flex;align-items:center;gap:8px;max-width:100%;min-height:48px;padding:4px 13px;border-radius:12px;background:#009b70;color:#fff;font-size:clamp(20px,5vw,27px);font-weight:600}
+.stop-board-line svg{width:28px;height:28px;flex:none;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
+.stop-board-line svg path:first-child{fill:currentColor;stroke:currentColor}
+.stop-board-direction{min-width:0;margin:7px 0 9px 3px;color:#bbb;font-size:clamp(17px,4.6vw,23px);line-height:1.2;overflow-wrap:anywhere}
+.stop-board-bottom{width:100%;margin-top:auto;padding-top:8px;border-top:2px solid #303030}
+.stop-board-access{display:flex;gap:15px;align-items:center;color:#eee;font-size:23px}
+.stop-board-right{display:flex;flex-direction:column;align-items:flex-end;justify-content:center;gap:9px;min-width:96px;text-align:right}
+.stop-board-countdown{font-size:clamp(25px,6vw,36px);line-height:1;color:#ccc;white-space:nowrap}
+.stop-board-clock{display:flex;align-items:center;gap:7px;color:#aaa;font-size:clamp(17px,4.4vw,23px);white-space:nowrap}
+.stop-board-clock s{color:#777}
+.stop-board-actual{display:inline-block;padding:7px 12px;border-radius:22px;background:#079b24;color:#e5f5e8}
+.stop-board-time{display:inline-block;padding:7px 12px;border:2px solid #555;border-radius:22px;color:#ccc}
+.stop-board-map{display:inline-flex;align-items:center;justify-content:center;gap:9px;min-height:44px;padding:7px 12px;border:2px solid #078d63;border-radius:9px;background:transparent;color:#bbb;font-size:16px;font-weight:700;white-space:nowrap;cursor:pointer}
+.stop-board-map svg{width:25px;height:25px;flex:none;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
+.stop-board-no-gps{color:#888;font-size:12px}
+@media(max-width:520px){.stop-departures-card{width:100%!important}.stop-board-top{gap:7px}.stop-board-icon{width:48px}.stop-board-icon svg{width:29px;height:29px}.stop-board-name>b{padding:8px 7px}.stop-board-item{grid-template-columns:minmax(0,1fr) auto;gap:4px;padding:14px 8px 10px;min-height:120px}.stop-board-live-icon{left:105px;font-size:22px}.stop-board-right{min-width:83px}.stop-board-map{font-size:14px;padding:6px 8px}.stop-board-countdown{font-size:25px}.stop-board-clock{font-size:17px}}
 </style>
 </head>
 <body class="menu-closed">
@@ -2718,6 +2754,31 @@ async function loadStops(){
 }
 function parseStopTime(value){if(!value)return null;const raw=String(value).trim();let date=new Date(raw);if(!isNaN(date.getTime()))return date;const match=raw.match(/(?:T|^)(\d{1,2}):(\d{2})(?::(\d{2}))?/);if(match){date=new Date();date.setHours(Number(match[1]),Number(match[2]),Number(match[3]||0),0);if(date.getTime()<Date.now()-60000)date.setDate(date.getDate()+1);return date;}return null;}
 function stopDepartureMarkup(d){const rawTime=d.estimatedTime||d.estimated_time||d.estimatedDepartureTime||d.estimated_departure_time||d.expectedTime||d.plannedDepartureTime||d.planned_departure_time||d.departureTime||d.departure_time||d.arrivalTime||d.arrival_time||d.time||d.theoreticalTime||d.theoretical_time||d.theoreticalDepartureTime||d.theoretical_departure_time||d.scheduledTime||d.scheduled_time;const dt=parseStopTime(rawTime);const t=dt?dt.toLocaleTimeString('pl-PL',{hour:'2-digit',minute:'2-digit'}):(rawTime?String(rawTime).match(/\\d{1,2}:\\d{2}/)?.[0]||'—':'—');const wait=dt?Math.max(0,Math.round((dt.getTime()-Date.now())/60000)):null;const delay=d.delayInSeconds??d.delay_in_seconds;const mins=wait!==null?(wait===0?'teraz':'za '+wait+' min'):(delay==null?'':(delay>0?'+':'')+Math.round(delay/60)+' min');const line=d.routeShortName||d.route||d.routeId||d.route_id||'—';const direction=d.headsign||d.direction||d.destination||'kierunek nieznany';const fleet=d.vehicleCode??d.vehicleId??d.vehicleNumber??d.fleetNumber;const clickable=fleet!=null&&fleet!=='';return '<div class="departure-row'+(clickable?' departure-row-clickable':'')+'"'+(clickable?' role="button" tabindex="0" data-departure-vehicle="'+safe(fleet)+'" aria-label="Pokaż pojazd '+safe(fleet)+' na mapie"':'')+'><span><b>'+safe(line)+'</b> · '+safe(direction)+(clickable?'<span class="departure-fleet" aria-hidden="true">#'+safe(fleet)+'</span>':'<small class="small-note">pojazd niepodany w danych</small>')+'</span><span><b>'+safe(mins||'—')+'</b><br><small>'+safe(t)+'</small></span></div>';}
+function stopDepartureBoardMarkup(d){
+ const rawActual=d.estimatedTime||d.estimated_time||d.estimatedDepartureTime||d.estimated_departure_time||d.expectedTime||d.plannedDepartureTime||d.planned_departure_time||d.departureTime||d.departure_time||d.arrivalTime||d.arrival_time||d.time||d.theoreticalTime||d.theoretical_time||d.scheduledTime||d.scheduled_time;
+ const rawPlan=d.theoreticalTime||d.theoretical_time||d.theoreticalDepartureTime||d.theoretical_departure_time||d.scheduledTime||d.scheduled_time||d.plannedTime||d.planned_time||'';
+ const actual=parseStopTime(rawActual),planned=parseStopTime(rawPlan);
+ const fmt=value=>value?value.toLocaleTimeString('pl-PL',{hour:'2-digit',minute:'2-digit'}):'—';
+ const wait=actual?Math.max(0,Math.round((actual.getTime()-Date.now())/60000)):null;
+ const waitText=wait===null?'—':wait<60?wait+' min':Math.floor(wait/60)+' h '+(wait%60)+' min';
+ const delay=actual&&planned?Math.round((actual.getTime()-planned.getTime())/60000):Number(d.delayInSeconds??d.delay_in_seconds??0)/60;
+ const delayed=Number.isFinite(delay)&&delay>=2;
+ const line=d.routeShortName||d.route||d.routeId||d.route_id||'—';
+ const direction=d.headsign||d.direction||d.destination||'Kierunek nieznany';
+ const fleet=d.vehicleCode??d.vehicleId??d.vehicleNumber??d.fleetNumber;
+ const live=fleet!==undefined&&fleet!==null&&String(fleet)!=='';
+ const tram=/tram|streetcar/i.test(String(d.transportType||d.transport_type||d.vehicleType||d.vehicle_type||d.routeType||''));
+ const transportIcon=tram?'<path d="M8 3h16v18H8zM11 7h10M11 11h10M12 25l-3 4m11-4 3 4M12 21v3m8-3v3" />':'<path d="M8 3h16a4 4 0 0 1 4 4v18H4V7a4 4 0 0 1 4-4Zm0 4v10h16V7H8Zm2 13a2 2 0 1 0 0 4 2 2 0 0 0 0-4Zm12 0a2 2 0 1 0 0 4 2 2 0 0 0 0-4Z"/>';
+ const accessible=[];
+ if(d.airConditioning===true||d.air_conditioning===true)accessible.push('<span title="Klimatyzacja">❄</span>');
+ if(d.wheelchairAccessible===true||d.wheelchair_accessible===true||d.wheelchair===true)accessible.push('<span title="Dostęp dla wózków">♿</span>');
+ if(d.bikeAllowed===true||d.bike_allowed===true)accessible.push('<span title="Możliwość przewozu roweru">🚲</span>');
+ if(d.lowFloor===true||d.low_floor===true)accessible.push('<span title="Niska podłoga">♿</span>');
+ const planLabel=delayed&&planned?'<s>'+fmt(planned)+'</s>':'';
+ const rightTime=delayed&&actual?'<span class="stop-board-actual">'+fmt(actual)+'</span>':'<span class="stop-board-time">'+fmt(actual||planned)+'</span>';
+ const mapAction=live?'<button type="button" class="stop-board-map" data-departure-vehicle="'+safe(fleet)+'"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m3 6 6-3 6 3 6-3v15l-6 3-6-3-6 3V6Zm6-3v15m6-12v15" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"/></svg>Kurs na mapie</button>':'<span class="stop-board-no-gps">Brak pozycji GPS</span>';
+ return '<article class="stop-board-item'+(live?' is-live':'')+'"><div class="stop-board-live-icon" aria-label="'+(live?'Dane pojazdu dostępne':'Brak danych GPS')+'">'+(live?'◔':'⌁̸')+'</div><div class="stop-board-main"><div class="stop-board-line"><svg viewBox="0 0 32 32" aria-hidden="true">'+transportIcon+'</svg><b>'+safe(line)+'</b></div><div class="stop-board-direction">'+safe(direction)+'</div><div class="stop-board-bottom">'+(live&&accessible.length?'<div class="stop-board-access">'+accessible.join('')+'</div>':mapAction)+'</div></div><div class="stop-board-right"><b class="stop-board-countdown">'+safe(waitText)+'</b><div class="stop-board-clock">'+planLabel+rightTime+'</div>'+(live&&accessible.length?mapAction:'')+'</div></article>';
+}
 async function loadStopDepartures(id,marker,name){try{const response=await fetch('/api/departures/'+encodeURIComponent(id),{cache:'no-store'});const data=await response.json();if(!response.ok)throw new Error(data.error||'API odjazdów');const rows=Array.isArray(data.departures)?data.departures:[];const html=rows.length?rows.slice(0,15).map(stopDepartureMarkup).join(''):'<div class="empty">Brak najbliższych odjazdów w aktualnym źródle ZTM.</div>';marker.setPopupContent('<div class="stop-popup"><b>'+safe(name||'Przystanek')+'</b><div class="small-note">Linia · kierunek · tabor · czas przyjazdu</div>'+html+'</div>');}catch(e){marker.setPopupContent('<div class="stop-popup"><b>'+safe(name||'Przystanek')+'</b><div class="small-note">Nie udało się pobrać odjazdów: '+safe(e.message)+'</div></div>');}}
 function selectStopCardTab(tab,button){
  const box=document.getElementById('stopDeparturesContent');if(!box)return;
@@ -2772,7 +2833,9 @@ async function showStopDepartures(id,name){
  const stopDemandText=stopDemandValues.filter(value=>value!==undefined&&value!==null).map(value=>String(value).trim().toLowerCase()).join(' ');
  const stopIsOnDemand=stopDemandValues.some(value=>value===true||/^(1|true|yes|tak)$/i.test(String(value).trim()))||/(n\s*\/\s*[zż]|na\s+żądanie|na\s+zadanie|on[\s-]?demand)/i.test(stopDemandText);
  overlay.classList.add('open');overlay.setAttribute('aria-hidden','false');document.body.classList.add('stop-departures-open');
- const heading='<div class="stop-card-heading"><div><small>PRZYSTANEK ZTM</small><h3>'+safe(stopName)+(stopIsOnDemand?' <small class="stop-demand-heading">(n/z)</small>':'')+'</h3></div><button type="button" class="stop-card-close" onclick="closeStopDepartures()" aria-label="Zamknij">×</button></div>';
+ const stopPlatform=selectedStop?(selectedStop.stopCode??selectedStop.stop_code??''):'';
+ const stopDisplayName=stopName+(stopPlatform?' '+stopPlatform:'');
+ const heading='<div class="stop-board-top"><div class="stop-board-name"><span class="stop-board-icon"><svg viewBox="0 0 32 32" aria-hidden="true"><path fill="currentColor" d="M8 3h16a4 4 0 0 1 4 4v18a2 2 0 0 1-2 2h-1v2h-3v-2H10v2H7v-2H6a2 2 0 0 1-2-2V7a4 4 0 0 1 4-4Zm0 4v10h16V7H8Zm2 13a2 2 0 1 0 0 4 2 2 0 0 0 0-4Zm12 0a2 2 0 1 0 0 4 2 2 0 0 0 0-4Z"/></svg></span><b>'+safe(stopDisplayName)+(stopIsOnDemand?' <small class="stop-demand-heading">(n/z)</small>':'')+'</b></div><span class="stop-board-id">ID: '+safe(id)+'</span><button type="button" class="stop-card-close" onclick="closeStopDepartures()" aria-label="Zamknij">×</button></div>';
  const tabs='<div class="stop-card-tabs"><button type="button" class="active" data-stop-tab="departures" onclick="selectStopCardTab(&quot;departures&quot;,this)">ODJAZDY</button><button type="button" data-stop-tab="schedule" onclick="selectStopCardTab(&quot;schedule&quot;,this)">ROZKŁAD</button></div>';
  box.innerHTML=heading+tabs+'<div class="stop-card-panel active" data-stop-panel="departures"><div class="empty">Pobieranie odjazdów…</div></div><div class="stop-card-panel" data-stop-panel="schedule"><div id="stopScheduleContent"><div class="empty">Pobieranie pełnego rozkładu ZTM…</div></div></div>';
  loadStopSchedule(id,stopName);
@@ -2781,7 +2844,7 @@ async function showStopDepartures(id,name){
   const rows=Array.isArray(data.departures)?data.departures:[];
   const now=Date.now(),limit=now+60*60*1000;
   const nextHour=rows.map(item=>({item,time:parseStopTime(item.estimatedTime||item.estimated_time||item.estimatedDepartureTime||item.estimated_departure_time||item.expectedTime||item.plannedDepartureTime||item.planned_departure_time||item.departureTime||item.departure_time||item.arrivalTime||item.arrival_time||item.time||item.theoreticalTime||item.theoretical_time||item.theoreticalDepartureTime||item.theoretical_departure_time||item.scheduledTime||item.scheduled_time)})).filter(entry=>entry.time&&entry.time.getTime()>=now-60000&&entry.time.getTime()<=limit).sort((a,b)=>a.time-b.time).map(entry=>entry.item);
-  const html=nextHour.length?nextHour.map(stopDepartureMarkup).join(''):'<div class="empty">Brak odjazdów w ciągu najbliższej godziny.</div>';
+  const html=nextHour.length?nextHour.map(stopDepartureBoardMarkup).join(''):'<div class="empty">Brak odjazdów w ciągu najbliższej godziny.</div>';
   const panel=box.querySelector('[data-stop-panel="departures"]');
   if(panel)panel.innerHTML='<div class="small-note">Linia · kierunek · numer taborowy · czas przyjazdu</div>'+html;
  }catch(e){const panel=box.querySelector('[data-stop-panel="departures"]');if(panel)panel.innerHTML='<div class="empty">Nie udało się pobrać odjazdów: '+safe(e.message)+'</div>';}
