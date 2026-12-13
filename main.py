@@ -63,6 +63,8 @@ _vehicle_sessions_restored_day = None
 _stop_schedule_cache = {}
 _line_schedule_cache = {}
 _vehicle_duty_response_cache = {}
+_vehicle_sessions_all_response_cache = None
+_vehicle_sessions_all_response_loaded_at = 0
 # Short-lived caches avoid repeating identical requests to slow ZTM endpoints.
 _departures_cache = {}
 # Share short-lived live GPS results between simultaneous API consumers.
@@ -3895,7 +3897,12 @@ async def get_all_vehicle_sessions():
     This makes the panel populate on its first visit instead of requiring the map
     panel to have been opened first.
     """
+    global _vehicle_sessions_all_response_cache, _vehicle_sessions_all_response_loaded_at
     today = datetime.now(ZoneInfo("Europe/Warsaw")).strftime("%Y-%m-%d")
+    now = time.time()
+    if (_vehicle_sessions_all_response_cache is not None
+            and now - _vehicle_sessions_all_response_loaded_at < 15):
+        return {**_vehicle_sessions_all_response_cache, "cached": True}
 
     # Refresh the fleet directory before GPS so operator names are available
     # even when this is the first panel opened after a worker restart.
@@ -4065,8 +4072,11 @@ async def get_all_vehicle_sessions():
         {"GAiT": 0, "Relobus": 1, "PKS Gdańsk": 2}.get(row.get("carrierGroup"), 9),
         str(row.get("vehicleCode") or "").zfill(8)
     ))
-    return {"date": today, "sessions": rows, "count": len(rows),
-            "source": "ZTM stopTimes — planowane godziny wyjazdu i zjazdu"}
+    result = {"date": today, "sessions": rows, "count": len(rows),
+              "source": "ZTM stopTimes — planowane godziny wyjazdu i zjazdu"}
+    _vehicle_sessions_all_response_cache = result
+    _vehicle_sessions_all_response_loaded_at = time.time()
+    return result
     
 @app.get("/api/fleet")
 async def fleet():
