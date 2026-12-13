@@ -742,9 +742,11 @@ html,body{width:100%;max-width:100%;overflow-x:hidden;overscroll-behavior-x:none
  .vehicle-detail-grabber:after{content:"";position:absolute;left:50%;top:11px;transform:translateX(-50%);width:44px;height:4px;border-radius:8px;background:#777}
 }
 
-/* Małe, jednolite znaczniki przystanków bez etykiet na mapie */
-.stop-marker{background:transparent!important;border:0!important;width:12px!important;height:12px!important}
-.stop-icon{display:block;width:8px;height:8px;border-radius:50%;background:#00a65a;border:1.5px solid #d8ffe7;box-shadow:0 0 0 1px #075b36,0 1px 3px #0008;font-size:0}
+/* Małe, okrągłe ikony przystanków: symbol + dyskretny wskaźnik, bez etykiet na mapie */
+#map .leaflet-marker-icon.stop-marker,#map .leaflet-div-icon.stop-marker{width:26px!important;height:30px!important;margin-left:-13px!important;margin-top:-15px!important;display:block!important;overflow:visible!important;background:transparent!important;border:0!important;padding:0!important}
+#map .leaflet-marker-icon.stop-marker .stop-icon,#map .leaflet-div-icon.stop-marker .stop-icon{position:relative!important;inset:auto!important;display:grid!important;place-items:center!important;width:24px!important;height:24px!important;min-width:24px!important;min-height:24px!important;box-sizing:border-box!important;border:2px solid #fff!important;border-radius:50%!important;background:#009b70!important;color:#fff!important;box-shadow:0 2px 6px #0008!important;padding:0!important}
+#map .leaflet-marker-icon.stop-marker .stop-icon .stop-sign,#map .leaflet-div-icon.stop-marker .stop-icon .stop-sign{display:block!important;width:13px!important;height:13px!important;max-width:none!important;max-height:none!important}
+#map .leaflet-marker-icon.stop-marker .stop-icon .stop-pointer,#map .leaflet-div-icon.stop-marker .stop-icon .stop-pointer{position:absolute!important;display:block!important;right:-4px!important;bottom:-4px!important;width:9px!important;height:9px!important;max-width:none!important;max-height:none!important}
 .leaflet-tooltip.stop-label{display:none!important}
 
 /* Ukryj przyciski mapy pod otwartymi kartami pojazdu i odjazdów. */
@@ -2698,10 +2700,7 @@ async function loadStops(){
    const iconHtml='<span class="stop-icon" aria-label="Przystanek"><svg class="stop-sign" viewBox="0 0 32 32" aria-hidden="true" focusable="false"><rect x="7" y="4" width="18" height="21" rx="1.8" fill="none" stroke="currentColor" stroke-width="2.4"/><path d="M10.5 9h11M10.5 14h11M10.5 19h11M16 25v3" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"/></svg><svg class="stop-pointer" viewBox="0 0 22 22" aria-hidden="true"><path d="M2 2h17L2 20z" fill="#079b70" stroke="#eafff6" stroke-width="2.2" stroke-linejoin="round"/></svg></span>';
    const marker=L.marker([lat,lon],{
     pane:'stopsPane',zIndexOffset:10000,keyboard:true,interactive:true,bubblingMouseEvents:false,riseOnHover:true,
-    icon:L.divIcon({className:'stop-marker',html:iconHtml,iconSize:[76,80],iconAnchor:[10,78]})
-   });
-   marker.bindTooltip('<span class="stop-name">'+safe(name)+'</span>'+(platformLabel?'<span class="stop-platform">'+safe(platformLabel)+'</span>':''),{
-    permanent:true,direction:'bottom',offset:[34,84],className:'stop-label',opacity:1
+    icon:L.divIcon({className:'stop-marker',html:iconHtml,iconSize:[26,30],iconAnchor:[13,15]})
    });
    marker.on('click',event=>{if(event&&event.originalEvent&&window.L)window.L.DomEvent.stopPropagation(event.originalEvent);showStopDepartures(id,name);});
    stopMarkers[id]=marker;
