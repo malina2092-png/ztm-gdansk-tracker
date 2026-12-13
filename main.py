@@ -2518,6 +2518,48 @@ body.panel-open #panelBack{display:grid!important;place-items:center!important;v
 .stop-board-map svg{width:25px;height:25px;flex:none;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
 .stop-board-no-gps{color:#888;font-size:12px}
 @media(max-width:520px){.stop-departures-card{width:100%!important}.stop-board-top{gap:7px}.stop-board-icon{width:48px}.stop-board-icon svg{width:29px;height:29px}.stop-board-name>b{padding:8px 7px}.stop-board-item{grid-template-columns:minmax(0,1fr) auto;gap:4px;padding:14px 8px 10px;min-height:120px}.stop-board-live-icon{left:105px;font-size:22px}.stop-board-right{min-width:83px}.stop-board-map{font-size:14px;padding:6px 8px}.stop-board-countdown{font-size:25px}.stop-board-clock{font-size:17px}}
+
+/* Bardziej kompaktowa tablica — więcej odjazdów widocznych jednocześnie. */
+.stop-departures-card{padding:10px 12px calc(16px + env(safe-area-inset-bottom))!important}
+.stop-board-top{min-height:52px;padding-bottom:8px;gap:8px}
+.stop-board-name{font-size:clamp(14px,3.8vw,19px);border-width:1px}
+.stop-board-name>b{padding:6px 9px}
+.stop-board-icon{width:48px}
+.stop-board-icon svg{width:28px;height:28px}
+.stop-board-id{font-size:clamp(12px,3.3vw,16px)}
+.stop-departures-card .stop-card-tabs{margin:0 -12px 7px!important}
+.stop-departures-card .stop-card-tabs button{padding:9px 10px 8px!important;font-size:clamp(13px,3.5vw,17px)!important}
+.stop-board-item{min-height:88px;margin:6px 0;padding:9px 9px 7px;border-width:1px;border-radius:12px;gap:5px}
+.stop-board-live-icon{top:3px;left:106px;font-size:19px}
+.stop-board-main{gap:0}
+.stop-board-line{min-height:34px;padding:3px 9px;gap:6px;border-radius:8px;font-size:clamp(16px,4.2vw,21px)}
+.stop-board-line svg{width:21px;height:21px}
+.stop-board-direction{margin:4px 0 5px 2px;font-size:clamp(14px,3.7vw,18px);line-height:1.15}
+.stop-board-bottom{padding-top:4px;border-top-width:1px}
+.stop-board-access{gap:10px;font-size:17px}
+.stop-board-right{min-width:76px;gap:5px}
+.stop-board-countdown{font-size:clamp(20px,5vw,27px)}
+.stop-board-clock{gap:4px;font-size:clamp(14px,3.6vw,18px)}
+.stop-board-actual,.stop-board-time{padding:4px 8px}
+.stop-board-actual{border-radius:16px}
+.stop-board-time{border-width:1px}
+.stop-board-map{min-height:31px;padding:4px 7px;gap:6px;border-width:1px;border-radius:7px;font-size:12px}
+.stop-board-map svg{width:18px;height:18px}
+.stop-board-no-gps{font-size:10px}
+@media(max-width:520px){
+ .stop-departures-card{padding:9px 10px calc(14px + env(safe-area-inset-bottom))!important}
+ .stop-departures-card .stop-card-tabs{margin:0 -10px 6px!important}
+ .stop-board-top{gap:6px}
+ .stop-board-icon{width:42px}
+ .stop-board-icon svg{width:25px;height:25px}
+ .stop-board-name>b{padding:6px}
+ .stop-board-item{min-height:82px;padding:8px 7px 6px;gap:3px}
+ .stop-board-live-icon{left:91px;font-size:17px}
+ .stop-board-right{min-width:69px;gap:4px}
+ .stop-board-countdown{font-size:20px}
+ .stop-board-clock{font-size:14px}
+ .stop-board-map{font-size:11px;padding:3px 5px}
+}
 </style>
 </head>
 <body class="menu-closed">
@@ -2842,7 +2884,7 @@ async function showStopDepartures(id,name){
  try{
   const response=await fetch('/api/departures/'+encodeURIComponent(id),{cache:'no-store'});const data=await response.json();if(!response.ok)throw new Error(data.error||'API odjazdów');
   const rows=Array.isArray(data.departures)?data.departures:[];
-  const now=Date.now(),limit=now+60*60*1000;
+  const now=Date.now(),limit=now+2*60*60*1000;
   const nextHour=rows.map(item=>({item,time:parseStopTime(item.estimatedTime||item.estimated_time||item.estimatedDepartureTime||item.estimated_departure_time||item.expectedTime||item.plannedDepartureTime||item.planned_departure_time||item.departureTime||item.departure_time||item.arrivalTime||item.arrival_time||item.time||item.theoreticalTime||item.theoretical_time||item.theoreticalDepartureTime||item.theoretical_departure_time||item.scheduledTime||item.scheduled_time)})).filter(entry=>entry.time&&entry.time.getTime()>=now-60000&&entry.time.getTime()<=limit).sort((a,b)=>a.time-b.time).map(entry=>entry.item);
   const html=nextHour.length?nextHour.map(stopDepartureBoardMarkup).join(''):'<div class="empty">Brak odjazdów w ciągu najbliższej godziny.</div>';
   const panel=box.querySelector('[data-stop-panel="departures"]');
