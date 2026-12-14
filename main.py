@@ -4039,7 +4039,7 @@ async def get_all_vehicle_sessions():
     def parse_schedule_minutes(value):
         if value is None:
             return None
-        match = re.search(r"(\\d{1,2}):(\\d{2})(?::\\d{2})?", str(value).strip())
+        match = re.search(r"(\d{1,2}):(\d{2})(?::\d{2})?", str(value).strip())
         if not match:
             return None
         hour, minute = int(match.group(1)), int(match.group(2))
