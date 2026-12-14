@@ -5994,6 +5994,135 @@ async def get_vehicle_duty(route_id: str, vehicle_service: str, city: str = "gda
             "error": "Nie udało się pobrać rozkładu brygady ZTM: " + str(error)[:220],
         })
 
+
+
+async def _gdansk_gtfs_table(filename):
+    """Read one official Gdansk GTFS table from a shared ZIP cache."""
+    global _gtfs_feed_bytes, _gtfs_feed_loaded_at
+    if not _gtfs_feed_bytes or time.time() - _gtfs_feed_loaded_at > 21600:
+        async with _gtfs_feed_lock:
+            if not _gtfs_feed_bytes or time.time() - _gtfs_feed_loaded_at > 21600:
+                async with httpx.AsyncClient(
+                    timeout=httpx.Timeout(45.0, connect=12.0),
+                    follow_redirects=True,
+                    headers={"User-Agent": "Transportie/1.0", "Accept": "application/zip"},
+                ) as client:
+                    response = await client.get(
+                        "https://ckan.multimediagdansk.pl/dataset/c24aa637-3619-4dc2-a171-a23eec8f2172/resource/30e783e4-2bec-4a7d-bb22-ee3e3b26ca96/download/gtfsgoogle.zip"
+                    )
+                    response.raise_for_status()
+                    if not response.content.startswith(b"PK"):
+                        raise ValueError("ZTM nie zwrócił prawidłowego pliku GTFS.")
+                    _gtfs_feed_bytes = response.content
+                    _gtfs_feed_loaded_at = time.time()
+    with zipfile.ZipFile(io.BytesIO(_gtfs_feed_bytes)) as zf:
+        actual = next((name for name in zf.namelist()
+                       if name == filename or name.endswith("/" + filename)), None)
+        if not actual:
+            raise ValueError("W pliku GTFS brakuje tabeli " + filename)
+        with zf.open(actual) as raw:
+            return list(csv.DictReader(io.TextIOWrapper(raw, encoding="utf-8-sig", newline="")))
+
+
+async def _gdansk_gtfs_routes():
+    rows = await _gdansk_gtfs_table("routes.txt")
+    routes = []
+    for row in rows:
+        route_id = str(row.get("route_id") or "").strip()
+        short_name = str(row.get("route_short_name") or row.get("route_long_name") or "").strip()
+        if route_id and short_name:
+            routes.append({"routeId": route_id, "routeShortName": short_name,
+                           "routeLongName": str(row.get("route_long_name") or "")})
+    routes.sort(key=lambda item: (not item["routeShortName"].isdigit(),
+                                  item["routeShortName"].casefold()))
+    if not routes:
+        raise ValueError("Plik GTFS nie zawiera rozpoznawalnych linii.")
+    return routes
+
+
+async def _gdansk_gtfs_line_schedule(route_id, date=""):
+    """Build line courses from official GTFS if CKAN stopTimes is unavailable."""
+    try:
+        service_date = datetime.strptime(date, "%Y-%m-%d").date() if date else datetime.now(ZoneInfo("Europe/Warsaw")).date()
+    except ValueError:
+        raise ValueError("Nieprawidłowa data rozkładu.")
+    today_gtfs = service_date.strftime("%Y%m%d")
+    weekday = ("monday", "tuesday", "wednesday", "thursday",
+               "friday", "saturday", "sunday")[service_date.weekday()]
+    stops, trips, calendar, exceptions = await asyncio.gather(
+        _gdansk_gtfs_table("stops.txt"),
+        _gdansk_gtfs_table("trips.txt"),
+        _gdansk_gtfs_table("calendar.txt"),
+        _gdansk_gtfs_table("calendar_dates.txt"),
+    )
+    stop_names = {str(row.get("stop_id") or ""): str(row.get("stop_name") or "Przystanek") for row in stops}
+    active_services = set()
+    has_calendar = bool(calendar or exceptions)
+    for row in calendar:
+        if (str(row.get("start_date") or "") <= today_gtfs <= str(row.get("end_date") or "")
+                and str(row.get(weekday) or "") == "1"):
+            active_services.add(str(row.get("service_id") or ""))
+    for row in exceptions:
+        if str(row.get("date") or "") == today_gtfs:
+            sid = str(row.get("service_id") or "")
+            if str(row.get("exception_type") or "") == "1":
+                active_services.add(sid)
+            elif str(row.get("exception_type") or "") == "2":
+                active_services.discard(sid)
+    wanted_trips = {}
+    for trip in trips:
+        if str(trip.get("route_id") or "") != str(route_id):
+            continue
+        service_id = str(trip.get("service_id") or "")
+        if has_calendar and service_id not in active_services:
+            continue
+        trip_id = str(trip.get("trip_id") or "")
+        if trip_id:
+            wanted_trips[trip_id] = trip
+    grouped = {}
+    # Stream the large stop_times table instead of materializing it in RAM.
+    with zipfile.ZipFile(io.BytesIO(_gtfs_feed_bytes)) as zf:
+        actual = next((name for name in zf.namelist()
+                       if name == "stop_times.txt" or name.endswith("/stop_times.txt")), None)
+        if not actual:
+            raise ValueError("W pliku GTFS brakuje tabeli stop_times.txt")
+        with zf.open(actual) as raw:
+            for row in csv.DictReader(io.TextIOWrapper(raw, encoding="utf-8-sig", newline="")):
+                trip_id = str(row.get("trip_id") or "")
+                if trip_id not in wanted_trips:
+                    continue
+                clock = str(row.get("departure_time") or row.get("arrival_time") or "").strip()
+                if not clock:
+                    continue
+                try:
+                    sequence = int(float(row.get("stop_sequence") or 0))
+                except (TypeError, ValueError):
+                    sequence = 0
+                sid = str(row.get("stop_id") or "")
+                grouped.setdefault(trip_id, []).append({
+                    "stopId": sid, "name": stop_names.get(sid, "Przystanek"),
+                    "time": clock[:5], "sequence": sequence, "note": "", "onDemand": False,
+                })
+    courses = []
+    for trip_id, course_stops in grouped.items():
+        course_stops.sort(key=lambda item: item["sequence"])
+        trip = wanted_trips[trip_id]
+        passenger_stops = [
+            stop for stop in course_stops
+            if not re.search(r"\bzajezdnia\b|\bbaza postojowa\b|\bpętla techniczna\b",
+                             str(stop["name"]).casefold())
+        ]
+        if passenger_stops:
+            courses.append({
+                "tripId": trip_id, "service": "", "order": "",
+                "direction": str(trip.get("trip_headsign") or passenger_stops[-1]["name"]),
+                "start": next((stop["time"] for stop in passenger_stops if stop["time"]), ""),
+                "stops": passenger_stops,
+            })
+    courses.sort(key=lambda item: (item["start"] or "99:99", item["direction"]))
+    return {"date": service_date.isoformat(), "courses": courses, "count": len(courses),
+            "source": "ZTM GTFS (awaryjne źródło)"}
+
 @app.get("/api/routes")
 async def get_routes(city: str = "gdansk"):
     """Return the current passenger line list for the selected city."""
@@ -6035,8 +6164,17 @@ async def get_routes(city: str = "gdansk"):
         return {"routes": routes, "cached": False}
     except Exception as error:
         if _routes_cache is not None:
-            return {"routes": _routes_cache, "cached": True, "stale": True}
-        return JSONResponse(status_code=502, content={"routes": [], "error": str(error)})
+            return {"routes": _routes_cache, "cached": True, "stale": True,
+                    "warning": "Główne źródło linii jest niedostępne; używam zapisanej listy."}
+        try:
+            fallback_routes = await _gdansk_gtfs_routes()
+            _routes_cache = fallback_routes
+            _routes_loaded_at = time.time()
+            return {"routes": fallback_routes, "count": len(fallback_routes),
+                    "cached": False, "source": "ZTM GTFS (awaryjne źródło)"}
+        except Exception as fallback_error:
+            return JSONResponse(status_code=502, content={"routes": [],
+                "error": "ZTM: " + str(error)[:120] + "; GTFS: " + str(fallback_error)[:140]})
 
 
 
@@ -6369,6 +6507,13 @@ async def get_line_schedule(route_id: str, date: str = "", city: str = "gdansk")
             rows = [row for row in rows if isinstance(row, dict)
                     and str(row.get("routeId", row.get("route_id", route_id))) == str(route_id)]
 
+        # If CKAN stopTimes is unavailable or empty, use the official GTFS ZIP.
+        if not rows:
+            fallback = await _gdansk_gtfs_line_schedule(route_id, today)
+            if fallback.get("courses"):
+                _line_schedule_cache[cache_key] = {"loaded_at": time.time(), "data": fallback}
+                return fallback
+
         stop_lookup = {}
         for item in _stops_cache:
             if not isinstance(item, dict):
@@ -6439,7 +6584,17 @@ async def get_line_schedule(route_id: str, date: str = "", city: str = "gdansk")
                 _line_schedule_cache.pop(old_key, None)
         return result
     except Exception as error:
-        return JSONResponse(status_code=502, content={"courses": [], "error": str(error)})
+        try:
+            fallback = await _gdansk_gtfs_line_schedule(route_id, date)
+            if fallback.get("courses"):
+                fallback_key = fallback.get("date", "") + ":" + str(route_id)
+                _line_schedule_cache[fallback_key] = {"loaded_at": time.time(), "data": fallback}
+                return fallback
+            return JSONResponse(status_code=502, content={"courses": [],
+                "error": "Brak kursów w źródle ZTM i w GTFS dla wybranego dnia."})
+        except Exception as fallback_error:
+            return JSONResponse(status_code=502, content={"courses": [],
+                "error": "ZTM: " + str(error)[:100] + "; awaryjne GTFS: " + str(fallback_error)[:140]})
 
 
 @app.get("/api/departures/{stop_id}")
