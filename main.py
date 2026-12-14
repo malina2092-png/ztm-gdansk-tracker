@@ -4824,18 +4824,42 @@ _gdynia_live_loaded_at = 0
 
 async def _gdynia_feed():
     global _gdynia_gtfs_bytes, _gdynia_gtfs_loaded_at, _gdynia_gtfs_metadata
-    if not _gdynia_gtfs_bytes or time.time() - _gdynia_gtfs_loaded_at > 21600:
+    refresh_due = (not _gdynia_gtfs_bytes or time.time() - _gdynia_gtfs_loaded_at > 21600)
+    if refresh_due:
         async with _gdynia_gtfs_lock:
-            if not _gdynia_gtfs_bytes or time.time() - _gdynia_gtfs_loaded_at > 21600:
-                async with httpx.AsyncClient(timeout=httpx.Timeout(45.0, connect=12.0),
-                                             follow_redirects=True) as client:
-                    response = await client.get(GDYNIA_GTFS_URL)
-                    response.raise_for_status()
-                    if not response.content.startswith(b"PK"):
-                        raise ValueError("ZDiZ Gdynia nie zwrócił prawidłowego pliku GTFS.")
-                    _gdynia_gtfs_bytes = response.content
-                    _gdynia_gtfs_loaded_at = time.time()
-                    _gdynia_gtfs_metadata = None
+            refresh_due = (not _gdynia_gtfs_bytes or time.time() - _gdynia_gtfs_loaded_at > 21600)
+            if refresh_due:
+                try:
+                    async with httpx.AsyncClient(
+                        timeout=httpx.Timeout(90.0, connect=15.0),
+                        follow_redirects=True,
+                        headers={"Accept": "application/zip,application/octet-stream,*/*",
+                                 "User-Agent": "Transportie/1.0"}
+                    ) as client:
+                        response = await client.get(GDYNIA_GTFS_URL)
+                        response.raise_for_status()
+                        if not response.content.startswith(b"PK"):
+                            raise ValueError("ZDiZ Gdynia nie zwrócił prawidłowego pliku GTFS ZIP.")
+                        # Validate the archive before replacing a known-good cached feed.
+                        with zipfile.ZipFile(io.BytesIO(response.content)) as archive:
+                            bad_member = archive.testzip()
+                            if bad_member:
+                                raise ValueError("Uszkodzony plik GTFS ZDiZ: " + str(bad_member)[:100])
+                            required = {"routes.txt", "stops.txt", "trips.txt", "stop_times.txt"}
+                            available = {name.rsplit("/", 1)[-1] for name in archive.namelist()}
+                            missing = required - available
+                            if missing:
+                                raise ValueError("Brak tabel GTFS ZDiZ: " + ", ".join(sorted(missing)))
+                        _gdynia_gtfs_bytes = response.content
+                        _gdynia_gtfs_loaded_at = time.time()
+                        _gdynia_gtfs_metadata = None
+                except Exception as download_error:
+                    # Keep serving the last valid timetable if the provider is
+                    # temporarily unavailable during a scheduled cache refresh.
+                    if not _gdynia_gtfs_bytes:
+                        raise
+                    print("[GDYNIA GTFS] Refresh failed; using last valid feed: " +
+                          str(download_error)[:200])
     if _gdynia_gtfs_metadata is None:
         with zipfile.ZipFile(io.BytesIO(_gdynia_gtfs_bytes)) as zf:
             def read_table(filename):
@@ -4852,7 +4876,7 @@ async def _gdynia_feed():
                 "routes": route_rows,
                 "stops": stop_rows,
                 "trips": {str(row.get("trip_id", "")): row for row in trip_rows},
-                "loaded_at": time.time(),
+                "loaded_at": _gdynia_gtfs_loaded_at,
             }
     return _gdynia_gtfs_metadata
 
