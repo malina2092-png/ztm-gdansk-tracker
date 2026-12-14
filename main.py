@@ -3380,7 +3380,7 @@ async function selectStopForBoard(id,name,platform){
  const platformLabel=String(platform||'').trim();
  if(input)input.value=stopName+(platformLabel?' '+platformLabel:'');
  if(results)results.innerHTML='<button type="button" class="stop-board-change" data-stop-change>Zmień przystanek</button>';
- box.innerHTML='<div class="stop-board-heading"><div><small>AKTUALNE ODJAZDY ZTM</small><h3>'+safe(stopName)+(platformLabel?' · '+safe(platformLabel):'')+'</h3></div><span class="stop-board-live"><i></i> Na żywo</span></div><div class="empty">Pobieranie odjazdów…</div>';
+ box.innerHTML='<div class="stop-board-heading"><div><small>'+(window.transportieCity==='gdynia'?'ODJAZDY WG ROZKŁADU ZKM':'AKTUALNE ODJAZDY ZTM')+'</small><h3>'+safe(stopName)+(platformLabel?' · '+safe(platformLabel):'')+'</h3></div><span class="stop-board-live"><i></i> '+(window.transportieCity==='gdynia'?'Rozkład':'Na żywo')+'</span></div><div class="empty">Pobieranie odjazdów…</div>';
  try{
   const response=await fetch('/api/departures/'+encodeURIComponent(id),{cache:'no-store'});
   const data=await response.json();
@@ -5946,7 +5946,7 @@ async def get_line_schedule(route_id: str, date: str = "", city: str = "gdansk")
     global _stops_cache, _stops_loaded_at, _line_schedule_cache
     if city == "gdynia":
         try:
-            cache_key = "gdynia:" + datetime.now(ZoneInfo("Europe/Warsaw")).strftime("%Y-%m-%d") + ":" + str(route_id)
+            cache_key = "gdynia:" + (date or datetime.now(ZoneInfo("Europe/Warsaw")).strftime("%Y-%m-%d")) + ":" + str(route_id)
             cached = _line_schedule_cache.get(cache_key)
             if cached and time.time() - cached.get("loaded_at", 0) < 1800:
                 return {**cached["data"], "cached": True}
