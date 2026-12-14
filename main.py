@@ -2631,6 +2631,16 @@ body.panel-open #panelBack{display:grid!important;place-items:center!important;v
 :root[data-theme="christmas"] #mapTopBar .topbar-city-picker{background:#174a34!important;color:#effff2!important;border-color:#4b8062!important}
 @media(max-width:520px){#mapTopBar .topbar-city-picker{min-width:108px!important;max-width:138px!important;font-size:13px!important;padding:8px 25px 8px 9px!important}}
 
+
+/* Naprawa klikalności: pasek wcześniej miał pointer-events:none. */
+#mapTopBar{pointer-events:auto!important}
+#mapTopBar .topbar-city-picker{
+ position:relative!important;z-index:2147483002!important;
+ pointer-events:auto!important;touch-action:manipulation!important;
+ cursor:pointer!important;appearance:auto!important;-webkit-appearance:menulist!important;
+}
+#mapTopBar .map-brand-logo{pointer-events:none!important}
+
 </style>
 </head>
 <body class="menu-closed">
