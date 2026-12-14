@@ -2610,6 +2610,11 @@ body.panel-open #panelBack{display:grid!important;place-items:center!important;v
  line-height:1.4;
 }
 
+
+.city-switch{display:flex;align-items:center;gap:7px;flex-shrink:0;padding:5px 9px;border:1px solid var(--border,#29483b);border-radius:12px;background:var(--panel,#10251d);color:var(--text,#f2f7f3);font-size:12px;font-weight:700}
+.city-switch select{max-width:118px;border:0;outline:0;background:transparent;color:inherit;font:inherit;font-size:13px;font-weight:800}
+.city-switch select option{color:#17251e;background:#fff}
+@media(max-width:600px){header{gap:7px!important}.city-switch{padding:5px 7px;gap:4px}.city-switch label{display:none}.city-switch select{max-width:92px;font-size:12px}.brand .subtitle{font-size:10px}}
 </style>
 </head>
 <body class="menu-closed">
@@ -2622,6 +2627,7 @@ body.panel-open #panelBack{display:grid!important;place-items:center!important;v
 <button id="myLocation" onclick="locateUser()" aria-label="Pokaż moją lokalizację"><span class="loc-icon" aria-hidden="true"><svg viewBox="0 0 32 32" width="27" height="27" fill="none" xmlns="http://www.w3.org/2000/svg"><circle cx="16" cy="16" r="9" stroke="currentColor" stroke-width="2.2"/><circle cx="16" cy="16" r="3.2" fill="currentColor"/><path d="M16 2.5v6M16 23.5v6M2.5 16h6M23.5 16h6" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"/></svg></span></button>
 <header>
  <div class="brand"><div class="logo"><img class="transportie-logo-img" src="/transportie-icon.png?v=6" alt="Transportie"></div><div><h1>Transportie</h1><div class="subtitle">Gdańsk · tracker komunikacji miejskiej</div></div></div>
+ <div class="city-switch"><label for="transportieCity">Miasto</label><select id="transportieCity" aria-label="Wybierz miasto" onchange="changeTransportieCity(this.value)"><option value="gdansk">Gdańsk</option><option value="gdynia">Gdynia</option></select></div>
  <div class="live-pill"><span class="dot"></span><span id="connection">Łączenie z GPS</span></div>
 </header>
 <nav>
@@ -2774,7 +2780,45 @@ function loadMapLibrary(){
  };
  document.head.appendChild(script);
 }
+
+window.transportieCity = (localStorage.getItem('transportie-city') === 'gdynia') ? 'gdynia' : 'gdansk';
+const __transportieFetch = window.fetch.bind(window);
+window.fetch = function(input, init){
+ let url = typeof input === 'string' ? input : (input && input.url);
+ if(typeof url === 'string' && url.startsWith('/api/') && !url.startsWith('/api/auth/')){
+  const parsed = new URL(url, window.location.origin);
+  parsed.searchParams.set('city', window.transportieCity);
+  input = parsed.pathname + parsed.search + parsed.hash;
+ }
+ return __transportieFetch(input, init);
+};
+window.changeTransportieCity = function(city){
+ if(!['gdansk','gdynia'].includes(city) || city === window.transportieCity)return;
+ window.transportieCity = city;
+ try{localStorage.setItem('transportie-city',city);}catch(e){}
+ const gdynia = city === 'gdynia';
+ const subtitle = gdynia ? 'Gdynia · komunikacja miejska' : 'Gdańsk · tracker komunikacji miejskiej';
+ document.querySelectorAll('header .subtitle').forEach(el=>el.textContent=subtitle);
+ const navSmall=document.querySelector('.nav-brand small');if(navSmall)navSmall.textContent=gdynia?'Gdynia · komunikacja miejska':'Gdańsk · komunikacja miejska';
+ document.title = gdynia ? 'Transportie – komunikacja miejska Gdyni' : 'Transportie – mapa komunikacji miejskiej Gdańska';
+ allStops=[];vehicles=[];scheduleRoutes=[];
+ Object.keys(markers).forEach(id=>{if(map&&markers[id])map.removeLayer(markers[id]);delete markers[id];});
+ Object.keys(stopMarkers).forEach(id=>{if(map&&stopMarkers[id])map.removeLayer(stopMarkers[id]);delete stopMarkers[id];});
+ if(map)map.setView(gdynia?[54.518,18.538]:[54.3520,18.6466],12);
+ const picker=document.getElementById('transportieCity');if(picker)picker.value=city;
+ const connection=document.getElementById('connection');if(connection)connection.textContent='Łączenie z GPS';
+ if(typeof setGpsConnectionStatus==='function')setGpsConnectionStatus('connecting');
+ if(typeof loadStops==='function')loadStops();
+ if(typeof updateVehicles==='function')updateVehicles();
+ if(typeof loadScheduleRoutes==='function')loadScheduleRoutes(true);
+ if(typeof loadDepartedSessions==='function'&&document.getElementById('wyjechalo')?.classList.contains('active'))loadDepartedSessions(true);
+ if(typeof loadVehicleLines==='function'&&document.getElementById('linia')?.classList.contains('active'))loadVehicleLines(true);
+ if(typeof loadAnnouncements==='function'&&document.getElementById('komunikaty')?.classList.contains('active'))loadAnnouncements();
+ if(typeof loadFleetDatabase==='function'&&document.getElementById('baza')?.classList.contains('active'))loadFleetDatabase(true);
+};
+
 const markers={};let stopMarkers={};let vehicles=[];let userLocationMarker=null;
+const cityPicker=document.getElementById('transportieCity');if(cityPicker)cityPicker.value=window.transportieCity;
 loadMapLibrary();
 let labelSettings={line:true,brigade:true,fleet:true};
 try{const saved=JSON.parse(localStorage.getItem('transportie-labels')||'null');if(saved)labelSettings={...labelSettings,...saved};}catch(e){}
@@ -3129,7 +3173,7 @@ async function loadVehicleRouteStops(routeId,tripId,vehicleCode,vehicle,forceRef
   const service=vehicle&&vehicle.vehicleService!=null?vehicle.vehicleService:'';
   const startTime=vehicle&&vehicle.scheduledTripStartTime?vehicle.scheduledTripStartTime:'';
   const query='?lat='+encodeURIComponent(lat)+'&lon='+encodeURIComponent(lon)+'&delay='+encodeURIComponent(delay)+'&vehicle_service='+encodeURIComponent(service)+'&scheduled_trip_start_time='+encodeURIComponent(startTime);
-  const routeCacheKey=String(routeId)+':'+String(tripId)+':'+String(vehicleCode);
+  const routeCacheKey=String(window.transportieCity||'gdansk')+':'+String(routeId)+':'+String(tripId)+':'+String(vehicleCode);
   let data=null;
   const cachedRoute=vehicleRouteDataCache.get(routeCacheKey);
   if(cachedRoute&&!forceRefresh&&Date.now()-cachedRoute.at<60000){data=cachedRoute.data;}
@@ -3525,6 +3569,11 @@ function safe(value){return String(value==null?'—':value).replace(/[&<>"']/g,c
 function table(rows,emptyText){if(!rows.length)return '<div class="empty">'+safe(emptyText)+'</div>';return '<div class="table-wrap"><table><thead><tr><th>Tabor</th><th>Linia</th><th>Brygada</th><th>Przewoźnik</th><th>Akcja</th></tr></thead><tbody>'+rows.map(v=>'<tr><td><button type="button" class="departure-fleet" data-course-vehicle="'+safe(v.vehicleCode)+'">#'+safe(v.vehicleCode)+'</button></td><td><span class="tag">'+safe(v.routeShortName)+'</span></td><td>'+safe(brigadeFor(v))+'</td><td>'+safe(v.carrier)+'</td><td><button class="secondary" data-favorite="'+safe(v.vehicleCode)+'">☆ Ulubione</button></td></tr>').join('')+'</tbody></table></div>';}
 let departedSessions=[];let departedCarrier='GAiT';let departedSessionsLoaded=false;let departedSessionsLoading=false;let departedSessionsLastAttempt=0;
 async function loadDepartedSessions(force=false){
+ if(window.transportieCity==='gdynia'){
+  const box=document.getElementById('activeTable');
+  if(box)box.innerHTML='<div class="empty">Historia wyjazdów jest obecnie dostępna tylko dla Gdańska. W Gdyni mapa i GPS pojazdów działają niezależnie.</div>';
+  return;
+ }
  if(departedSessionsLoading)return;
  if(departedSessionsLoaded&&!force){renderActiveTable();return;}
  if(!force&&Date.now()-departedSessionsLastAttempt<5000)return;
@@ -5041,8 +5090,21 @@ async def get_stops(refresh: bool = False, city: str = "gdansk"):
 
 
 @app.get("/api/vehicle-route/{route_id}/{trip_id}")
-async def get_vehicle_route(route_id: str, trip_id: str, lat: float = None, lon: float = None, delay: float = None, vehicle_service: str = None, scheduled_trip_start_time: str = None):
+async def get_vehicle_route(route_id: str, trip_id: str, lat: float = None, lon: float = None, delay: float = None, vehicle_service: str = None, scheduled_trip_start_time: str = None, city: str = "gdansk"):
     """Return the ordered passenger stops and timetable times for the exact live trip."""
+    if city == "gdynia":
+        try:
+            feed = await _gdynia_feed()
+            trip = feed["trips"].get(str(trip_id))
+            if not trip:
+                return {"stops": [], "count": 0, "source": "ZDiZ Gdynia GTFS"}
+            route = str(trip.get("route_id") or route_id)
+            data = await _gdynia_line_schedule(route)
+            course = next((item for item in data.get("courses", []) if str(item.get("tripId")) == str(trip_id)), None)
+            return {"stops": course.get("stops", []) if course else [], "count": len(course.get("stops", [])) if course else 0,
+                    "source": "ZDiZ Gdynia GTFS"}
+        except Exception as error:
+            return JSONResponse(status_code=502, content={"stops": [], "error": "Nie udało się pobrać trasy pojazdu Gdyni: " + str(error)[:180]})
     global _stops_in_trips_cache, _stops_in_trips_loaded_at, _stops_cache, _stops_loaded_at
     try:
         async with httpx.AsyncClient(timeout=httpx.Timeout(22.0, connect=5.0), follow_redirects=True) as client:
