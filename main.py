@@ -5733,13 +5733,19 @@ async def get_vehicle_route(route_id: str, trip_id: str, lat: float = None, lon:
                                 if route_name and str(course.get("routeShortName") or "") == route_name]
                     options = matching or cristal_courses
                     now_clock = datetime.now(ZoneInfo("Europe/Warsaw")).strftime("%H:%M")
+                    def clock_minutes(value):
+                        try:
+                            hour, minute = map(int, str(value).split(":")[:2])
+                            return hour * 60 + minute
+                        except (TypeError, ValueError):
+                            return 10**9
                     def course_distance(course):
                         start = str(course.get("startTime") or "99:99")
                         end = str(course.get("endTime") or "00:00")
                         if start <= now_clock <= end:
                             return (0, start)
-                        return (min(abs(_clock_minutes(now_clock) - _clock_minutes(start)),
-                                    abs(_clock_minutes(now_clock) - _clock_minutes(end))), start)
+                        return (min(abs(clock_minutes(now_clock) - clock_minutes(start)),
+                                    abs(clock_minutes(now_clock) - clock_minutes(end))), start)
                     chosen_course = min(options, key=course_distance)
                     fallback_stops = []
                     for index, stop in enumerate(chosen_course.get("stops", []), 1):
