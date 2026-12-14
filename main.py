@@ -2802,6 +2802,8 @@ window.changeTransportieCity = function(city){
  const navSmall=document.querySelector('.nav-brand small');if(navSmall)navSmall.textContent=gdynia?'Gdynia · komunikacja miejska':'Gdańsk · komunikacja miejska';
  document.title = gdynia ? 'Transportie – komunikacja miejska Gdyni' : 'Transportie – mapa komunikacji miejskiej Gdańska';
  allStops=[];vehicles=[];scheduleRoutes=[];
+ if(typeof selectedVehicleHistoryLine!=='undefined')selectedVehicleHistoryLine=null;
+ if(typeof vehicleRouteDataCache!=='undefined')vehicleRouteDataCache.clear();
  Object.keys(markers).forEach(id=>{if(map&&markers[id])map.removeLayer(markers[id]);delete markers[id];});
  Object.keys(stopMarkers).forEach(id=>{if(map&&stopMarkers[id])map.removeLayer(stopMarkers[id]);delete stopMarkers[id];});
  if(map)map.setView(gdynia?[54.518,18.538]:[54.3520,18.6466],12);
@@ -4876,9 +4878,12 @@ async def _gdynia_stop_schedule(stop_id):
             "stopName": stop.get("stop_name", ""), "lines": lines, "count": len(lines),
             "source": "ZDiZ Gdynia GTFS", "partial": False, "unavailableRoutes": []}
 
-async def _gdynia_line_schedule(route_id):
+async def _gdynia_line_schedule(route_id, date=""):
     feed = await _gdynia_feed()
-    now = datetime.now(ZoneInfo("Europe/Warsaw"))
+    try:
+        now = datetime.strptime(date, "%Y-%m-%d").replace(tzinfo=ZoneInfo("Europe/Warsaw")) if date else datetime.now(ZoneInfo("Europe/Warsaw"))
+    except ValueError:
+        raise ValueError("Nieprawidłowa data rozkładu.")
     active, has_calendar = _gdynia_active_services(now)
     stops = {str(x.get("stop_id", "")): str(x.get("stop_name") or "Przystanek") for x in feed["stops"]}
     trip_rows = {tid: row for tid, row in feed["trips"].items()
@@ -5945,7 +5950,7 @@ async def get_line_schedule(route_id: str, date: str = "", city: str = "gdansk")
             cached = _line_schedule_cache.get(cache_key)
             if cached and time.time() - cached.get("loaded_at", 0) < 1800:
                 return {**cached["data"], "cached": True}
-            result = await _gdynia_line_schedule(route_id)
+            result = await _gdynia_line_schedule(route_id, date)
             _line_schedule_cache[cache_key] = {"loaded_at": time.time(), "data": result}
             return result
         except Exception as error:
