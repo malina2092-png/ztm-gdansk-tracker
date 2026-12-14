@@ -2808,8 +2808,8 @@ window.changeTransportieCity = function(city){
  const picker=document.getElementById('transportieCity');if(picker)picker.value=city;
  const connection=document.getElementById('connection');if(connection)connection.textContent='Łączenie z GPS';
  if(typeof setGpsConnectionStatus==='function')setGpsConnectionStatus('connecting');
- if(typeof loadStops==='function')loadStops();
- if(typeof updateVehicles==='function')updateVehicles();
+ if(typeof loadStops==='function'){if(stopsLoading)window.__stopsReloadPending=true;else loadStops();}
+ if(typeof updateVehicles==='function'){if(vehiclesUpdateInFlight)window.__vehiclesReloadPending=true;else updateVehicles();}
  if(typeof loadScheduleRoutes==='function')loadScheduleRoutes(true);
  if(typeof loadDepartedSessions==='function'&&document.getElementById('wyjechalo')?.classList.contains('active'))loadDepartedSessions(true);
  if(typeof loadVehicleLines==='function'&&document.getElementById('linia')?.classList.contains('active'))loadVehicleLines(true);
@@ -2851,11 +2851,14 @@ window.zoomMap=zoomMap;
 function locateUser(){const button=document.getElementById('myLocation');button.disabled=true;if(!navigator.geolocation){button.disabled=false;return;}navigator.geolocation.getCurrentPosition(pos=>{const lat=pos.coords.latitude,lon=pos.coords.longitude;if(map){if(userLocationMarker)map.removeLayer(userLocationMarker);userLocationMarker=L.circleMarker([lat,lon],{radius:10,color:'#fff',weight:4,fillColor:'#1765d1',fillOpacity:1}).addTo(map).bindPopup('Twoja lokalizacja');map.setView([lat,lon],16);userLocationMarker.openPopup();}button.disabled=false;},()=>{button.disabled=false;},{enableHighAccuracy:true,timeout:15000,maximumAge:30000});}
 function saveLabelSettings(){labelSettings={line:document.getElementById('showLine').checked,brigade:document.getElementById('showBrigade').checked,fleet:document.getElementById('showFleet').checked};localStorage.setItem('transportie-labels',JSON.stringify(labelSettings));const summary=document.getElementById('mapLabelSummary');if(summary)summary.textContent='Etykiety: '+([labelSettings.line?'Linia':null,labelSettings.brigade?'Brygada':null,labelSettings.fleet?'Tabor':null].filter(Boolean).join(' · ')||'wyłączone');refreshTooltips();}
 async function loadStops(){
- if(stopsLoading||!map||!window.L)return;
+ if(stopsLoading){window.__stopsReloadPending=true;return;}
+ if(!map||!window.L)return;
+ const requestedCity=window.transportieCity;
  stopsLoading=true;
  try{
   const response=await fetch('/api/stops',{cache:'no-store'});
   const data=await response.json().catch(()=>({}));
+  if(requestedCity!==window.transportieCity)return;
   if(!response.ok)throw new Error(data.error||'Nie udało się pobrać przystanków: HTTP '+response.status);
   allStops=Array.isArray(data.stops)?data.stops:[];
   console.info('[Przystanki] pobrano:',allStops.length,'źródło:',data.source||'ZTM');
@@ -2886,7 +2889,7 @@ async function loadStops(){
   console.error('[Przystanki] błąd:',e);
   const results=document.getElementById('stopSearchResults');
   if(results)results.innerHTML='<div class="empty">Nie udało się pobrać przystanków ZTM: '+safe(e.message)+'</div>';
- }finally{stopsLoading=false;}
+ }finally{stopsLoading=false;if(window.__stopsReloadPending){window.__stopsReloadPending=false;loadStops();}}
 }
 function parseStopTime(value){if(!value)return null;const raw=String(value).trim();let date=new Date(raw);if(!isNaN(date.getTime()))return date;const match=raw.match(/(?:T|^)(\d{1,2}):(\d{2})(?::(\d{2}))?/);if(match){date=new Date();date.setHours(Number(match[1]),Number(match[2]),Number(match[3]||0),0);if(date.getTime()<Date.now()-60000)date.setDate(date.getDate()+1);return date;}return null;}
 function stopDepartureMarkup(d){const rawTime=d.estimatedTime||d.estimated_time||d.estimatedDepartureTime||d.estimated_departure_time||d.expectedTime||d.plannedDepartureTime||d.planned_departure_time||d.departureTime||d.departure_time||d.arrivalTime||d.arrival_time||d.time||d.theoreticalTime||d.theoretical_time||d.theoreticalDepartureTime||d.theoretical_departure_time||d.scheduledTime||d.scheduled_time;const dt=parseStopTime(rawTime);const t=dt?dt.toLocaleTimeString('pl-PL',{hour:'2-digit',minute:'2-digit'}):(rawTime?String(rawTime).match(/\\d{1,2}:\\d{2}/)?.[0]||'—':'—');const wait=dt?Math.max(0,Math.round((dt.getTime()-Date.now())/60000)):null;const delay=d.delayInSeconds??d.delay_in_seconds;const mins=wait!==null?(wait===0?'teraz':'za '+wait+' min'):(delay==null?'':(delay>0?'+':'')+Math.round(delay/60)+' min');const line=d.routeShortName||d.route||d.routeId||d.route_id||'—';const direction=d.headsign||d.direction||d.destination||'kierunek nieznany';const fleet=d.vehicleCode??d.vehicleId??d.vehicleNumber??d.fleetNumber;const clickable=fleet!=null&&fleet!=='';return '<div class="departure-row'+(clickable?' departure-row-clickable':'')+'"'+(clickable?' role="button" tabindex="0" data-departure-vehicle="'+safe(fleet)+'" aria-label="Pokaż pojazd '+safe(fleet)+' na mapie"':'')+'><span><b>'+safe(line)+'</b> · '+safe(direction)+(clickable?'<span class="departure-fleet" aria-hidden="true">#'+safe(fleet)+'</span>':'<small class="small-note">pojazd niepodany w danych</small>')+'</span><span><b>'+safe(mins||'—')+'</b><br><small>'+safe(t)+'</small></span></div>';}
@@ -3619,6 +3622,12 @@ function renderVehicleLines(){
 }
 async function loadVehicleSessions(line){
  const box=document.getElementById('lineResults');if(!box)return;
+ if(window.transportieCity==='gdynia'){
+  const rows=vehicles.filter(v=>String(v.routeShortName||'')===String(line));
+  box.innerHTML='<div class="vehicle-history-heading"><button type="button" class="vehicle-lines-back" data-vehicle-lines-back>← WSZYSTKIE LINIE</button><h3>Linia '+safe(line)+'</h3><span>GPS na żywo</span></div>'+
+   (rows.length?'<div class="vehicle-history-table-wrap"><table class="vehicle-history-table"><thead><tr><th>POJAZD</th><th>LINIA</th><th>KIERUNEK</th></tr></thead><tbody>'+rows.map(v=>'<tr><td><button type="button" data-departed-vehicle="'+safe(v.vehicleCode)+'">#'+safe(v.vehicleCode)+'</button></td><td>'+safe(v.routeShortName)+'</td><td>'+safe(v.headsign||'—')+'</td></tr>').join('')+'</tbody></table></div>':'<div class="empty">Brak aktywnych pojazdów tej linii w ostatnim odczycie GPS.</div>');
+  return;
+ }
  box.innerHTML='<div class="empty">Pobieranie historii pojazdów linii '+safe(line)+'…</div>';
  try{
   const response=await fetch('/api/vehicle-sessions?line='+encodeURIComponent(line),{cache:'no-store'});
@@ -3637,12 +3646,15 @@ window.addFavorite=addFavorite;window.toggleFavorite=toggleFavorite;window.filte
 document.addEventListener('click',function(event){const carrierTab=event.target.closest('[data-departed-carrier]');if(carrierTab){departedCarrier=carrierTab.getAttribute('data-departed-carrier');document.querySelectorAll('[data-departed-carrier]').forEach(button=>{const active=button===carrierTab;button.classList.toggle('active',active);button.setAttribute('aria-selected',String(active));});renderActiveTable();return;}const departedVehicle=event.target.closest('[data-departed-vehicle]');if(departedVehicle){const code=departedVehicle.getAttribute('data-departed-vehicle');const vehicle=vehicles.find(item=>String(item.vehicleCode||'')===String(code));if(vehicle&&map&&Number.isFinite(Number(vehicle.lat))&&Number.isFinite(Number(vehicle.lon))){showSection('mapa',document.querySelector('nav button'));map.setView([Number(vehicle.lat),Number(vehicle.lon)],17);if(markers[String(code)])openVehicleDetails(vehicle);}return;}const favoriteVehicle=event.target.closest('[data-favorite-vehicle]');if(favoriteVehicle){const code=favoriteVehicle.getAttribute('data-favorite-vehicle');const vehicle=vehicles.find(item=>String(item.vehicleCode||'')===String(code));if(vehicle&&map&&Number.isFinite(Number(vehicle.lat))&&Number.isFinite(Number(vehicle.lon))){const mapButton=[...document.querySelectorAll('nav button')].find(b=>(b.getAttribute('onclick')||'').includes("'mapa'"));showSection('mapa',mapButton||null);map.setView([Number(vehicle.lat),Number(vehicle.lon)],17);const marker=markers[String(code)];if(marker)openVehicleDetails(vehicle);}else{favoriteVehicle.title='Ten pojazd nie raportuje teraz pozycji GPS.';}return;}const historyLine=event.target.closest('[data-vehicle-history-line]');if(historyLine){selectedVehicleHistoryLine=historyLine.getAttribute('data-vehicle-history-line');loadVehicleSessions(selectedVehicleHistoryLine);return;}if(event.target.closest('[data-vehicle-lines-back]')){selectedVehicleHistoryLine=null;renderVehicleLines();return;}const courseLink=event.target.closest('[data-course-vehicle]');if(courseLink){const code=courseLink.getAttribute('data-course-vehicle');const vehicle=vehicles.find(item=>String(item.vehicleCode||'')===String(code));if(vehicle&&map&&Number.isFinite(Number(vehicle.lat))&&Number.isFinite(Number(vehicle.lon))){closeStopDepartures();showSection('mapa',document.querySelector('nav button'));map.setView([Number(vehicle.lat),Number(vehicle.lon)],17);if(markers[String(code)])openVehicleDetails(vehicle);}else{courseLink.title='Ten pojazd nie raportuje teraz pozycji GPS.';}return;}const fleetLink=event.target.closest('[data-departure-vehicle]');if(fleetLink){const code=fleetLink.getAttribute('data-departure-vehicle');const vehicle=vehicles.find(item=>String(item.vehicleCode||'')===String(code));if(vehicle&&map&&Number.isFinite(Number(vehicle.lat))&&Number.isFinite(Number(vehicle.lon))){closeStopDepartures();showSection('mapa',document.querySelector('nav button'));map.setView([Number(vehicle.lat),Number(vehicle.lon)],17);const vehicleMarker=markers[String(code)];if(vehicleMarker)openVehicleDetails(vehicle);}else{fleetLink.title='Ten pojazd nie raportuje teraz pozycji GPS.';}return;}const button=event.target.closest('[data-favorite]');if(button)toggleFavorite(button.getAttribute('data-favorite'));const stopButton=event.target.closest('[data-stop-departures]');if(stopButton)showStopDepartures(stopButton.getAttribute('data-stop-departures'),stopButton.getAttribute('data-stop-name'));const stopChoice=event.target.closest('[data-stop-select]');if(stopChoice)showStopDepartures(stopChoice.getAttribute('data-stop-select'),stopChoice.getAttribute('data-stop-name'));const scheduleChoice=event.target.closest('[data-schedule-route]');if(scheduleChoice)selectScheduleLine(scheduleChoice.getAttribute('data-schedule-route'));const vehicleChoice=event.target.closest('[data-map-vehicle]');if(vehicleChoice){const id=vehicleChoice.getAttribute('data-map-vehicle'),v=vehicles.find(item=>String(item.vehicleCode||'')===id);if(v&&map&&Number.isFinite(Number(v.lat))&&Number.isFinite(Number(v.lon))){showSection('mapa',document.querySelector('nav button'));requestAnimationFrame(()=>{map.invalidateSize();map.setView([Number(v.lat),Number(v.lon)],17);openVehicleDetails(v);});}const box=document.getElementById('mapVehicleSearchResults'),input=document.getElementById('mapVehicleSearch');if(box)box.style.display='none';if(input)input.value=v?(String(v.vehicleCode||'')+' · linia '+String(v.routeShortName||'')):id;}});
 function setGpsConnectionStatus(state){const badge=document.getElementById("gpsConnectionStatus");if(!badge)return;badge.classList.remove("is-connecting","is-connected","is-disconnected");badge.classList.add(state==="connected"?"is-connected":state==="disconnected"?"is-disconnected":"is-connecting");const label=badge.querySelector("span");if(label)label.textContent=state==="connected"?"GPS połączony":state==="disconnected"?"GPS rozłączony":"Łączenie GPS…";}
 async function updateVehicles(){
- if(vehiclesUpdateInFlight||document.hidden)return;
+ if(vehiclesUpdateInFlight){window.__vehiclesReloadPending=true;return;}
+ if(document.hidden)return;
+ const requestedCity=window.transportieCity;
  vehiclesUpdateInFlight=true;
  try{
   setGpsConnectionStatus("connecting");
   const response=await fetch('/api/live',{cache:'no-store'});
   const data=await response.json();
+  if(requestedCity!==window.transportieCity)return;
   if(!response.ok||data.error)throw new Error(data.error||('Błąd API GPS ('+response.status+')'));
   vehicles=Array.isArray(data.vehicles)?data.vehicles:[];
   setGpsConnectionStatus("connected");
@@ -3681,7 +3693,7 @@ async function updateVehicles(){
   document.getElementById('vehicleCountSettings').textContent='Widoczne pojazdy: —';
   document.getElementById('lastUpdateSettings').textContent='Ostatnia aktualizacja: —';
   document.getElementById('dataStatus').textContent='GPS: '+String(error&&error.message||'błąd połączenia').slice(0,180);
- }finally{vehiclesUpdateInFlight=false;}
+ }finally{vehiclesUpdateInFlight=false;if(window.__vehiclesReloadPending){window.__vehiclesReloadPending=false;updateVehicles();}}
 }
 const summary=document.getElementById('mapLabelSummary');if(summary)summary.textContent='Etykiety: '+([labelSettings.line?'Linia':null,labelSettings.brigade?'Brygada':null,labelSettings.fleet?'Tabor':null].filter(Boolean).join(' · ')||'wyłączone');
 updateVehicles();if(map)loadStops();refreshAccount();setInterval(updateVehicles,30000);document.addEventListener('visibilitychange',()=>{if(!document.hidden)updateVehicles();});
@@ -5743,6 +5755,7 @@ async def get_announcements(city: str = "gdansk"):
 @app.get("/api/stop-schedule/{stop_id}")
 async def get_stop_schedule(stop_id: str, city: str = "gdansk"):
     """Build the stop timetable from the selected city's official GTFS feed."""
+    global _stop_schedule_cache, _gtfs_feed_bytes, _gtfs_feed_loaded_at
     if city == "gdynia":
         try:
             cache_key = "gdynia:" + datetime.now(ZoneInfo("Europe/Warsaw")).strftime("%Y-%m-%d") + ":" + str(stop_id)
@@ -5754,7 +5767,6 @@ async def get_stop_schedule(stop_id: str, city: str = "gdansk"):
             return result
         except Exception as error:
             return JSONResponse(status_code=502, content={"stopId": stop_id, "lines": [], "error": "Nie udało się pobrać rozkładu Gdyni: " + str(error)[:200]})
-    global _stop_schedule_cache, _gtfs_feed_bytes, _gtfs_feed_loaded_at
     today_dt = datetime.now(ZoneInfo("Europe/Warsaw"))
     today = today_dt.strftime("%Y-%m-%d")
     today_gtfs = today_dt.strftime("%Y%m%d")
@@ -5925,6 +5937,7 @@ async def get_stop_schedule(stop_id: str, city: str = "gdansk"):
 @app.get("/api/line-schedule/{route_id}")
 async def get_line_schedule(route_id: str, date: str = "", city: str = "gdansk"):
     """Return today's timetable grouped into individual courses for one line."""
+    global _stops_cache, _stops_loaded_at, _line_schedule_cache
     if city == "gdynia":
         try:
             cache_key = "gdynia:" + datetime.now(ZoneInfo("Europe/Warsaw")).strftime("%Y-%m-%d") + ":" + str(route_id)
@@ -5936,7 +5949,6 @@ async def get_line_schedule(route_id: str, date: str = "", city: str = "gdansk")
             return result
         except Exception as error:
             return JSONResponse(status_code=502, content={"courses": [], "error": "Nie udało się pobrać rozkładu linii Gdyni: " + str(error)[:200]})
-    global _stops_cache, _stops_loaded_at, _line_schedule_cache
     try:
         today = datetime.now(ZoneInfo("Europe/Warsaw")).strftime("%Y-%m-%d")
         if date:
