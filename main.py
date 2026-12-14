@@ -2610,6 +2610,11 @@ body.panel-open #panelBack{display:grid!important;place-items:center!important;v
  line-height:1.4;
 }
 
+
+.city-switch{display:flex;align-items:center;gap:7px;flex-shrink:0;padding:5px 9px;border:1px solid var(--border,#29483b);border-radius:12px;background:var(--panel,#10251d);color:var(--text,#f2f7f3);font-size:12px;font-weight:700}
+.city-switch select{max-width:118px;border:0;outline:0;background:transparent;color:inherit;font:inherit;font-size:13px;font-weight:800}
+.city-switch select option{color:#17251e;background:#fff}
+@media(max-width:600px){header{gap:7px!important}.city-switch{padding:5px 7px;gap:4px}.city-switch label{display:none}.city-switch select{max-width:92px;font-size:12px}.brand .subtitle{font-size:10px}}
 </style>
 </head>
 <body class="menu-closed">
@@ -2622,6 +2627,7 @@ body.panel-open #panelBack{display:grid!important;place-items:center!important;v
 <button id="myLocation" onclick="locateUser()" aria-label="Pokaż moją lokalizację"><span class="loc-icon" aria-hidden="true"><svg viewBox="0 0 32 32" width="27" height="27" fill="none" xmlns="http://www.w3.org/2000/svg"><circle cx="16" cy="16" r="9" stroke="currentColor" stroke-width="2.2"/><circle cx="16" cy="16" r="3.2" fill="currentColor"/><path d="M16 2.5v6M16 23.5v6M2.5 16h6M23.5 16h6" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"/></svg></span></button>
 <header>
  <div class="brand"><div class="logo"><img class="transportie-logo-img" src="/transportie-icon.png?v=6" alt="Transportie"></div><div><h1>Transportie</h1><div class="subtitle">Gdańsk · tracker komunikacji miejskiej</div></div></div>
+ <div class="city-switch"><label for="transportieCity">Miasto</label><select id="transportieCity" aria-label="Wybierz miasto" onchange="changeTransportieCity(this.value)"><option value="gdansk">Gdańsk</option><option value="gdynia">Gdynia</option></select></div>
  <div class="live-pill"><span class="dot"></span><span id="connection">Łączenie z GPS</span></div>
 </header>
 <nav>
@@ -2754,7 +2760,7 @@ let map=null;let allStops=[];let stopRenderer=null;let vehiclesUpdateInFlight=fa
 function initMap(){
  try{
   if(!window.L||map)return;
-  map=L.map('map',{zoomControl:false,attributionControl:false,preferCanvas:true}).setView([54.3520,18.6466],12);if(!map.getPane('stopsPane')){map.createPane('stopsPane');map.getPane('stopsPane').classList.add('leaflet-stop-pane');map.getPane('stopsPane').style.zIndex='680';map.getPane('stopsPane').style.pointerEvents='none';}L.control.attribution({prefix:'🇵🇱'}).addTo(map);map.whenReady(()=>{if(typeof loadStops==='function')loadStops();});map.on('zoomend',()=>{updateStopMarkerVisibility();refreshTooltips();});map.on('moveend',refreshTooltips);map.on('click',function(event){if(!map)return;const tap=map.latLngToContainerPoint(event.latlng);let nearestId=null,nearest=null,nearestDistance=34;Object.entries(stopMarkers).forEach(([id,marker])=>{if(!map.hasLayer(marker))return;const point=map.latLngToContainerPoint(marker.getLatLng()),distance=point.distanceTo(tap);if(distance<nearestDistance){nearestDistance=distance;nearest=marker;nearestId=id;}});if(nearest&&nearestId){const stop=allStops.find(item=>String(item.stopId??item.stop_id??item.id??'')===String(nearestId));showStopDepartures(nearestId,stop?.stopName||stop?.stopDesc||'Przystanek');}});stopRenderer=L.svg({padding:0.5});
+  map=L.map('map',{zoomControl:false,attributionControl:false,preferCanvas:true}).setView(window.transportieCity==='gdynia'?[54.518,18.538]:[54.3520,18.6466],12);if(!map.getPane('stopsPane')){map.createPane('stopsPane');map.getPane('stopsPane').classList.add('leaflet-stop-pane');map.getPane('stopsPane').style.zIndex='680';map.getPane('stopsPane').style.pointerEvents='none';}L.control.attribution({prefix:'🇵🇱'}).addTo(map);map.whenReady(()=>{if(typeof loadStops==='function')loadStops();});map.on('zoomend',()=>{updateStopMarkerVisibility();refreshTooltips();});map.on('moveend',refreshTooltips);map.on('click',function(event){if(!map)return;const tap=map.latLngToContainerPoint(event.latlng);let nearestId=null,nearest=null,nearestDistance=34;Object.entries(stopMarkers).forEach(([id,marker])=>{if(!map.hasLayer(marker))return;const point=map.latLngToContainerPoint(marker.getLatLng()),distance=point.distanceTo(tap);if(distance<nearestDistance){nearestDistance=distance;nearest=marker;nearestId=id;}});if(nearest&&nearestId){const stop=allStops.find(item=>String(item.stopId??item.stop_id??item.id??'')===String(nearestId));showStopDepartures(nearestId,stop?.stopName||stop?.stopDesc||'Przystanek');}});stopRenderer=L.svg({padding:0.5});
   mapDarkTiles=L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png',{attribution:'© OpenStreetMap contributors',subdomains:'abc',maxZoom:19,className:'transportie-dark-tiles'}).addTo(map);
   mapLightTiles=L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png',{attribution:'© OpenStreetMap contributors',subdomains:'abc',maxZoom:19});
  }catch(e){console.error('Map init:',e);}
@@ -2774,7 +2780,53 @@ function loadMapLibrary(){
  };
  document.head.appendChild(script);
 }
+
+window.transportieCity = (localStorage.getItem('transportie-city') === 'gdynia') ? 'gdynia' : 'gdansk';
+const __transportieFetch = window.fetch.bind(window);
+window.fetch = function(input, init){
+ let url = typeof input === 'string' ? input : (input && input.url);
+ if(typeof url === 'string' && url.startsWith('/api/') && !url.startsWith('/api/auth/')){
+  const parsed = new URL(url, window.location.origin);
+  parsed.searchParams.set('city', window.transportieCity);
+  input = parsed.pathname + parsed.search + parsed.hash;
+ }
+ return __transportieFetch(input, init);
+};
+window.changeTransportieCity = function(city){
+ if(!['gdansk','gdynia'].includes(city) || city === window.transportieCity)return;
+ window.transportieCity = city;
+ try{localStorage.setItem('transportie-city',city);}catch(e){}
+ const gdynia = city === 'gdynia';
+ const subtitle = gdynia ? 'Gdynia · komunikacja miejska' : 'Gdańsk · tracker komunikacji miejskiej';
+ document.querySelectorAll('header .subtitle').forEach(el=>el.textContent=subtitle);
+ const navSmall=document.querySelector('.nav-brand small');if(navSmall)navSmall.textContent=gdynia?'Gdynia · komunikacja miejska':'Gdańsk · komunikacja miejska';
+ document.title = gdynia ? 'Transportie – komunikacja miejska Gdyni' : 'Transportie – mapa komunikacji miejskiej Gdańska';
+ allStops=[];vehicles=[];scheduleRoutes=[];
+ if(typeof selectedVehicleHistoryLine!=='undefined')selectedVehicleHistoryLine=null;
+ if(typeof vehicleRouteDataCache!=='undefined')vehicleRouteDataCache.clear();
+ Object.keys(markers).forEach(id=>{if(map&&markers[id])map.removeLayer(markers[id]);delete markers[id];});
+ Object.keys(stopMarkers).forEach(id=>{if(map&&stopMarkers[id])map.removeLayer(stopMarkers[id]);delete stopMarkers[id];});
+ if(map)map.setView(gdynia?[54.518,18.538]:[54.3520,18.6466],12);
+ const picker=document.getElementById('transportieCity');if(picker)picker.value=city;
+ const connection=document.getElementById('connection');if(connection)connection.textContent='Łączenie z GPS';
+ if(typeof setGpsConnectionStatus==='function')setGpsConnectionStatus('connecting');
+ if(typeof loadStops==='function'){if(stopsLoading)window.__stopsReloadPending=true;else loadStops();}
+ if(typeof updateVehicles==='function'){if(vehiclesUpdateInFlight)window.__vehiclesReloadPending=true;else updateVehicles();}
+ if(typeof loadScheduleRoutes==='function')loadScheduleRoutes(true);
+ if(typeof loadDepartedSessions==='function'&&document.getElementById('wyjechalo')?.classList.contains('active'))loadDepartedSessions(true);
+ if(typeof loadVehicleLines==='function'&&document.getElementById('linia')?.classList.contains('active'))loadVehicleLines(true);
+ if(typeof loadAnnouncements==='function'&&document.getElementById('komunikaty')?.classList.contains('active'))loadAnnouncements();
+ if(typeof loadFleetDatabase==='function'&&document.getElementById('baza')?.classList.contains('active'))loadFleetDatabase(true);
+};
+
 const markers={};let stopMarkers={};let vehicles=[];let userLocationMarker=null;
+const cityPicker=document.getElementById('transportieCity');if(cityPicker)cityPicker.value=window.transportieCity;
+if(window.transportieCity==='gdynia'){
+ const initialSubtitle='Gdynia · komunikacja miejska';
+ document.querySelectorAll('header .subtitle').forEach(el=>el.textContent=initialSubtitle);
+ const initialNavSmall=document.querySelector('.nav-brand small');if(initialNavSmall)initialNavSmall.textContent=initialSubtitle;
+ document.title='Transportie – komunikacja miejska Gdyni';
+}
 loadMapLibrary();
 let labelSettings={line:true,brigade:true,fleet:true};
 try{const saved=JSON.parse(localStorage.getItem('transportie-labels')||'null');if(saved)labelSettings={...labelSettings,...saved};}catch(e){}
@@ -2807,11 +2859,14 @@ window.zoomMap=zoomMap;
 function locateUser(){const button=document.getElementById('myLocation');button.disabled=true;if(!navigator.geolocation){button.disabled=false;return;}navigator.geolocation.getCurrentPosition(pos=>{const lat=pos.coords.latitude,lon=pos.coords.longitude;if(map){if(userLocationMarker)map.removeLayer(userLocationMarker);userLocationMarker=L.circleMarker([lat,lon],{radius:10,color:'#fff',weight:4,fillColor:'#1765d1',fillOpacity:1}).addTo(map).bindPopup('Twoja lokalizacja');map.setView([lat,lon],16);userLocationMarker.openPopup();}button.disabled=false;},()=>{button.disabled=false;},{enableHighAccuracy:true,timeout:15000,maximumAge:30000});}
 function saveLabelSettings(){labelSettings={line:document.getElementById('showLine').checked,brigade:document.getElementById('showBrigade').checked,fleet:document.getElementById('showFleet').checked};localStorage.setItem('transportie-labels',JSON.stringify(labelSettings));const summary=document.getElementById('mapLabelSummary');if(summary)summary.textContent='Etykiety: '+([labelSettings.line?'Linia':null,labelSettings.brigade?'Brygada':null,labelSettings.fleet?'Tabor':null].filter(Boolean).join(' · ')||'wyłączone');refreshTooltips();}
 async function loadStops(){
- if(stopsLoading||!map||!window.L)return;
+ if(stopsLoading){window.__stopsReloadPending=true;return;}
+ if(!map||!window.L)return;
+ const requestedCity=window.transportieCity;
  stopsLoading=true;
  try{
   const response=await fetch('/api/stops',{cache:'no-store'});
   const data=await response.json().catch(()=>({}));
+  if(requestedCity!==window.transportieCity)return;
   if(!response.ok)throw new Error(data.error||'Nie udało się pobrać przystanków: HTTP '+response.status);
   allStops=Array.isArray(data.stops)?data.stops:[];
   console.info('[Przystanki] pobrano:',allStops.length,'źródło:',data.source||'ZTM');
@@ -2842,7 +2897,7 @@ async function loadStops(){
   console.error('[Przystanki] błąd:',e);
   const results=document.getElementById('stopSearchResults');
   if(results)results.innerHTML='<div class="empty">Nie udało się pobrać przystanków ZTM: '+safe(e.message)+'</div>';
- }finally{stopsLoading=false;}
+ }finally{stopsLoading=false;if(window.__stopsReloadPending){window.__stopsReloadPending=false;loadStops();}}
 }
 function parseStopTime(value){if(!value)return null;const raw=String(value).trim();let date=new Date(raw);if(!isNaN(date.getTime()))return date;const match=raw.match(/(?:T|^)(\d{1,2}):(\d{2})(?::(\d{2}))?/);if(match){date=new Date();date.setHours(Number(match[1]),Number(match[2]),Number(match[3]||0),0);if(date.getTime()<Date.now()-60000)date.setDate(date.getDate()+1);return date;}return null;}
 function stopDepartureMarkup(d){const rawTime=d.estimatedTime||d.estimated_time||d.estimatedDepartureTime||d.estimated_departure_time||d.expectedTime||d.plannedDepartureTime||d.planned_departure_time||d.departureTime||d.departure_time||d.arrivalTime||d.arrival_time||d.time||d.theoreticalTime||d.theoretical_time||d.theoreticalDepartureTime||d.theoretical_departure_time||d.scheduledTime||d.scheduled_time;const dt=parseStopTime(rawTime);const t=dt?dt.toLocaleTimeString('pl-PL',{hour:'2-digit',minute:'2-digit'}):(rawTime?String(rawTime).match(/\\d{1,2}:\\d{2}/)?.[0]||'—':'—');const wait=dt?Math.max(0,Math.round((dt.getTime()-Date.now())/60000)):null;const delay=d.delayInSeconds??d.delay_in_seconds;const mins=wait!==null?(wait===0?'teraz':'za '+wait+' min'):(delay==null?'':(delay>0?'+':'')+Math.round(delay/60)+' min');const line=d.routeShortName||d.route||d.routeId||d.route_id||'—';const direction=d.headsign||d.direction||d.destination||'kierunek nieznany';const fleet=d.vehicleCode??d.vehicleId??d.vehicleNumber??d.fleetNumber;const clickable=fleet!=null&&fleet!=='';return '<div class="departure-row'+(clickable?' departure-row-clickable':'')+'"'+(clickable?' role="button" tabindex="0" data-departure-vehicle="'+safe(fleet)+'" aria-label="Pokaż pojazd '+safe(fleet)+' na mapie"':'')+'><span><b>'+safe(line)+'</b> · '+safe(direction)+(clickable?'<span class="departure-fleet" aria-hidden="true">#'+safe(fleet)+'</span>':'<small class="small-note">pojazd niepodany w danych</small>')+'</span><span><b>'+safe(mins||'—')+'</b><br><small>'+safe(t)+'</small></span></div>';}
@@ -2890,7 +2945,7 @@ async function loadStopSchedule(stopId,stopName){
   if(!lines.length){box.innerHTML='<div class="empty">Brak kursów w dzisiejszym rozkładzie dla tego słupka.</div>';return;}
   window.stopScheduleByStop=window.stopScheduleByStop||{};
   window.stopScheduleByStop[String(stopId)]=data;
-  box.innerHTML='<div class="small-note">Oficjalny rozkład ZTM · '+safe(data.date||'dzisiaj')+' · wybierz linię</div>'+
+  box.innerHTML='<div class="small-note">'+safe(data.source||'Oficjalny rozkład ZTM')+' · '+safe(data.date||'dzisiaj')+' · wybierz linię</div>'+
    '<div class="stop-line-buttons">'+lines.map(line=>'<button type="button" class="stop-line-button" data-stop-route="'+safe(line.routeId)+'"><b>'+safe(line.routeShortName||'—')+'</b><small>'+(Array.isArray(line.departures)?line.departures.length:0)+' odjazdów</small></button>').join('')+'</div>';
   box.querySelectorAll('[data-stop-route]').forEach(button=>button.addEventListener('click',()=>{
    const selected=lines.find(line=>String(line.routeId)===String(button.getAttribute('data-stop-route')));
@@ -3129,7 +3184,7 @@ async function loadVehicleRouteStops(routeId,tripId,vehicleCode,vehicle,forceRef
   const service=vehicle&&vehicle.vehicleService!=null?vehicle.vehicleService:'';
   const startTime=vehicle&&vehicle.scheduledTripStartTime?vehicle.scheduledTripStartTime:'';
   const query='?lat='+encodeURIComponent(lat)+'&lon='+encodeURIComponent(lon)+'&delay='+encodeURIComponent(delay)+'&vehicle_service='+encodeURIComponent(service)+'&scheduled_trip_start_time='+encodeURIComponent(startTime);
-  const routeCacheKey=String(routeId)+':'+String(tripId)+':'+String(vehicleCode);
+  const routeCacheKey=String(window.transportieCity||'gdansk')+':'+String(routeId)+':'+String(tripId)+':'+String(vehicleCode);
   let data=null;
   const cachedRoute=vehicleRouteDataCache.get(routeCacheKey);
   if(cachedRoute&&!forceRefresh&&Date.now()-cachedRoute.at<60000){data=cachedRoute.data;}
@@ -3331,7 +3386,7 @@ async function selectStopForBoard(id,name,platform){
  const platformLabel=String(platform||'').trim();
  if(input)input.value=stopName+(platformLabel?' '+platformLabel:'');
  if(results)results.innerHTML='<button type="button" class="stop-board-change" data-stop-change>Zmień przystanek</button>';
- box.innerHTML='<div class="stop-board-heading"><div><small>AKTUALNE ODJAZDY ZTM</small><h3>'+safe(stopName)+(platformLabel?' · '+safe(platformLabel):'')+'</h3></div><span class="stop-board-live"><i></i> Na żywo</span></div><div class="empty">Pobieranie odjazdów…</div>';
+ box.innerHTML='<div class="stop-board-heading"><div><small>'+(window.transportieCity==='gdynia'?'ODJAZDY WG ROZKŁADU ZKM':'AKTUALNE ODJAZDY ZTM')+'</small><h3>'+safe(stopName)+(platformLabel?' · '+safe(platformLabel):'')+'</h3></div><span class="stop-board-live"><i></i> '+(window.transportieCity==='gdynia'?'Rozkład':'Na żywo')+'</span></div><div class="empty">Pobieranie odjazdów…</div>';
  try{
   const response=await fetch('/api/departures/'+encodeURIComponent(id),{cache:'no-store'});
   const data=await response.json();
@@ -3525,6 +3580,11 @@ function safe(value){return String(value==null?'—':value).replace(/[&<>"']/g,c
 function table(rows,emptyText){if(!rows.length)return '<div class="empty">'+safe(emptyText)+'</div>';return '<div class="table-wrap"><table><thead><tr><th>Tabor</th><th>Linia</th><th>Brygada</th><th>Przewoźnik</th><th>Akcja</th></tr></thead><tbody>'+rows.map(v=>'<tr><td><button type="button" class="departure-fleet" data-course-vehicle="'+safe(v.vehicleCode)+'">#'+safe(v.vehicleCode)+'</button></td><td><span class="tag">'+safe(v.routeShortName)+'</span></td><td>'+safe(brigadeFor(v))+'</td><td>'+safe(v.carrier)+'</td><td><button class="secondary" data-favorite="'+safe(v.vehicleCode)+'">☆ Ulubione</button></td></tr>').join('')+'</tbody></table></div>';}
 let departedSessions=[];let departedCarrier='GAiT';let departedSessionsLoaded=false;let departedSessionsLoading=false;let departedSessionsLastAttempt=0;
 async function loadDepartedSessions(force=false){
+ if(window.transportieCity==='gdynia'){
+  const box=document.getElementById('activeTable');
+  if(box)box.innerHTML='<div class="empty">Historia wyjazdów jest obecnie dostępna tylko dla Gdańska. W Gdyni mapa, linie i lokalizacje pojazdów działają niezależnie.</div>';
+  return;
+ }
  if(departedSessionsLoading)return;
  if(departedSessionsLoaded&&!force){renderActiveTable();return;}
  if(!force&&Date.now()-departedSessionsLastAttempt<5000)return;
@@ -3570,6 +3630,12 @@ function renderVehicleLines(){
 }
 async function loadVehicleSessions(line){
  const box=document.getElementById('lineResults');if(!box)return;
+ if(window.transportieCity==='gdynia'){
+  const rows=vehicles.filter(v=>String(v.routeShortName||'')===String(line));
+  box.innerHTML='<div class="vehicle-history-heading"><button type="button" class="vehicle-lines-back" data-vehicle-lines-back>← WSZYSTKIE LINIE</button><h3>Linia '+safe(line)+'</h3><span>GPS na żywo</span></div>'+
+   (rows.length?'<div class="vehicle-history-table-wrap"><table class="vehicle-history-table"><thead><tr><th>POJAZD</th><th>LINIA</th><th>KIERUNEK</th></tr></thead><tbody>'+rows.map(v=>'<tr><td><button type="button" data-departed-vehicle="'+safe(v.vehicleCode)+'">#'+safe(v.vehicleCode)+'</button></td><td>'+safe(v.routeShortName)+'</td><td>'+safe(v.headsign||'—')+'</td></tr>').join('')+'</tbody></table></div>':'<div class="empty">Brak aktywnych pojazdów tej linii w ostatnim odczycie GPS.</div>');
+  return;
+ }
  box.innerHTML='<div class="empty">Pobieranie historii pojazdów linii '+safe(line)+'…</div>';
  try{
   const response=await fetch('/api/vehicle-sessions?line='+encodeURIComponent(line),{cache:'no-store'});
@@ -3588,12 +3654,15 @@ window.addFavorite=addFavorite;window.toggleFavorite=toggleFavorite;window.filte
 document.addEventListener('click',function(event){const carrierTab=event.target.closest('[data-departed-carrier]');if(carrierTab){departedCarrier=carrierTab.getAttribute('data-departed-carrier');document.querySelectorAll('[data-departed-carrier]').forEach(button=>{const active=button===carrierTab;button.classList.toggle('active',active);button.setAttribute('aria-selected',String(active));});renderActiveTable();return;}const departedVehicle=event.target.closest('[data-departed-vehicle]');if(departedVehicle){const code=departedVehicle.getAttribute('data-departed-vehicle');const vehicle=vehicles.find(item=>String(item.vehicleCode||'')===String(code));if(vehicle&&map&&Number.isFinite(Number(vehicle.lat))&&Number.isFinite(Number(vehicle.lon))){showSection('mapa',document.querySelector('nav button'));map.setView([Number(vehicle.lat),Number(vehicle.lon)],17);if(markers[String(code)])openVehicleDetails(vehicle);}return;}const favoriteVehicle=event.target.closest('[data-favorite-vehicle]');if(favoriteVehicle){const code=favoriteVehicle.getAttribute('data-favorite-vehicle');const vehicle=vehicles.find(item=>String(item.vehicleCode||'')===String(code));if(vehicle&&map&&Number.isFinite(Number(vehicle.lat))&&Number.isFinite(Number(vehicle.lon))){const mapButton=[...document.querySelectorAll('nav button')].find(b=>(b.getAttribute('onclick')||'').includes("'mapa'"));showSection('mapa',mapButton||null);map.setView([Number(vehicle.lat),Number(vehicle.lon)],17);const marker=markers[String(code)];if(marker)openVehicleDetails(vehicle);}else{favoriteVehicle.title='Ten pojazd nie raportuje teraz pozycji GPS.';}return;}const historyLine=event.target.closest('[data-vehicle-history-line]');if(historyLine){selectedVehicleHistoryLine=historyLine.getAttribute('data-vehicle-history-line');loadVehicleSessions(selectedVehicleHistoryLine);return;}if(event.target.closest('[data-vehicle-lines-back]')){selectedVehicleHistoryLine=null;renderVehicleLines();return;}const courseLink=event.target.closest('[data-course-vehicle]');if(courseLink){const code=courseLink.getAttribute('data-course-vehicle');const vehicle=vehicles.find(item=>String(item.vehicleCode||'')===String(code));if(vehicle&&map&&Number.isFinite(Number(vehicle.lat))&&Number.isFinite(Number(vehicle.lon))){closeStopDepartures();showSection('mapa',document.querySelector('nav button'));map.setView([Number(vehicle.lat),Number(vehicle.lon)],17);if(markers[String(code)])openVehicleDetails(vehicle);}else{courseLink.title='Ten pojazd nie raportuje teraz pozycji GPS.';}return;}const fleetLink=event.target.closest('[data-departure-vehicle]');if(fleetLink){const code=fleetLink.getAttribute('data-departure-vehicle');const vehicle=vehicles.find(item=>String(item.vehicleCode||'')===String(code));if(vehicle&&map&&Number.isFinite(Number(vehicle.lat))&&Number.isFinite(Number(vehicle.lon))){closeStopDepartures();showSection('mapa',document.querySelector('nav button'));map.setView([Number(vehicle.lat),Number(vehicle.lon)],17);const vehicleMarker=markers[String(code)];if(vehicleMarker)openVehicleDetails(vehicle);}else{fleetLink.title='Ten pojazd nie raportuje teraz pozycji GPS.';}return;}const button=event.target.closest('[data-favorite]');if(button)toggleFavorite(button.getAttribute('data-favorite'));const stopButton=event.target.closest('[data-stop-departures]');if(stopButton)showStopDepartures(stopButton.getAttribute('data-stop-departures'),stopButton.getAttribute('data-stop-name'));const stopChoice=event.target.closest('[data-stop-select]');if(stopChoice)showStopDepartures(stopChoice.getAttribute('data-stop-select'),stopChoice.getAttribute('data-stop-name'));const scheduleChoice=event.target.closest('[data-schedule-route]');if(scheduleChoice)selectScheduleLine(scheduleChoice.getAttribute('data-schedule-route'));const vehicleChoice=event.target.closest('[data-map-vehicle]');if(vehicleChoice){const id=vehicleChoice.getAttribute('data-map-vehicle'),v=vehicles.find(item=>String(item.vehicleCode||'')===id);if(v&&map&&Number.isFinite(Number(v.lat))&&Number.isFinite(Number(v.lon))){showSection('mapa',document.querySelector('nav button'));requestAnimationFrame(()=>{map.invalidateSize();map.setView([Number(v.lat),Number(v.lon)],17);openVehicleDetails(v);});}const box=document.getElementById('mapVehicleSearchResults'),input=document.getElementById('mapVehicleSearch');if(box)box.style.display='none';if(input)input.value=v?(String(v.vehicleCode||'')+' · linia '+String(v.routeShortName||'')):id;}});
 function setGpsConnectionStatus(state){const badge=document.getElementById("gpsConnectionStatus");if(!badge)return;badge.classList.remove("is-connecting","is-connected","is-disconnected");badge.classList.add(state==="connected"?"is-connected":state==="disconnected"?"is-disconnected":"is-connecting");const label=badge.querySelector("span");if(label)label.textContent=state==="connected"?"GPS połączony":state==="disconnected"?"GPS rozłączony":"Łączenie GPS…";}
 async function updateVehicles(){
- if(vehiclesUpdateInFlight||document.hidden)return;
+ if(vehiclesUpdateInFlight){window.__vehiclesReloadPending=true;return;}
+ if(document.hidden)return;
+ const requestedCity=window.transportieCity;
  vehiclesUpdateInFlight=true;
  try{
   setGpsConnectionStatus("connecting");
   const response=await fetch('/api/live',{cache:'no-store'});
   const data=await response.json();
+  if(requestedCity!==window.transportieCity)return;
   if(!response.ok||data.error)throw new Error(data.error||('Błąd API GPS ('+response.status+')'));
   vehicles=Array.isArray(data.vehicles)?data.vehicles:[];
   setGpsConnectionStatus("connected");
@@ -3632,7 +3701,7 @@ async function updateVehicles(){
   document.getElementById('vehicleCountSettings').textContent='Widoczne pojazdy: —';
   document.getElementById('lastUpdateSettings').textContent='Ostatnia aktualizacja: —';
   document.getElementById('dataStatus').textContent='GPS: '+String(error&&error.message||'błąd połączenia').slice(0,180);
- }finally{vehiclesUpdateInFlight=false;}
+ }finally{vehiclesUpdateInFlight=false;if(window.__vehiclesReloadPending){window.__vehiclesReloadPending=false;updateVehicles();}}
 }
 const summary=document.getElementById('mapLabelSummary');if(summary)summary.textContent='Etykiety: '+([labelSettings.line?'Linia':null,labelSettings.brigade?'Brygada':null,labelSettings.fleet?'Tabor':null].filter(Boolean).join(' · ')||'wyłączone');
 updateVehicles();if(map)loadStops();refreshAccount();setInterval(updateVehicles,30000);document.addEventListener('visibilitychange',()=>{if(!document.hidden)updateVehicles();});
@@ -4234,7 +4303,9 @@ async def get_all_vehicle_sessions():
     return result
     
 @app.get("/api/fleet")
-async def fleet():
+async def fleet(city: str = "gdansk"):
+    if city == "gdynia":
+        return {"vehicles": [], "count": 0, "source": "ZDiZ Gdynia", "note": "Baza wyposażenia taboru Gdyni nie jest dostępna w tym źródle."}
     global _vehicle_db, _vehicle_db_loaded_at
     try:
         if not _vehicle_db or time.time() - _vehicle_db_loaded_at > 3600:
@@ -4390,7 +4461,9 @@ async def _live_uncached():
 
 
 @app.get("/api/live")
-async def live():
+async def live(city: str = "gdansk"):
+    if city == "gdynia":
+        return await _gdynia_live()
     """Serve one shared GPS refresh to all callers and reuse it briefly.
 
     This prevents the map and history panels from triggering duplicate ZTM
@@ -4700,9 +4773,231 @@ async def admin_set_role(user_id: str, payload: dict, authorization: str = Heade
         return JSONResponse(status_code=502, content={"message": "Nie udało się zmienić rangi. Sprawdź identyfikator konta i konfigurację Supabase."})
 
 
+
+# Gdynia uses its own official GTFS and GTFS-Realtime feeds. Keep its caches
+# separate from Gdansk so stop/route IDs can never be mixed between cities.
+GDYNIA_GTFS_URL = "https://api.zdiz.gdynia.pl/pt/gtfs.zip"
+GDYNIA_VEHICLE_POSITIONS_URL = "https://api.zdiz.gdynia.pl/pt/gdynia-vehiclePositions"
+_gdynia_gtfs_bytes = None
+_gdynia_gtfs_loaded_at = 0
+_gdynia_gtfs_lock = asyncio.Lock()
+_gdynia_gtfs_metadata = None
+_gdynia_live_cache = None
+_gdynia_live_loaded_at = 0
+
+async def _gdynia_feed():
+    global _gdynia_gtfs_bytes, _gdynia_gtfs_loaded_at, _gdynia_gtfs_metadata
+    if not _gdynia_gtfs_bytes or time.time() - _gdynia_gtfs_loaded_at > 21600:
+        async with _gdynia_gtfs_lock:
+            if not _gdynia_gtfs_bytes or time.time() - _gdynia_gtfs_loaded_at > 21600:
+                async with httpx.AsyncClient(timeout=httpx.Timeout(45.0, connect=12.0),
+                                             follow_redirects=True) as client:
+                    response = await client.get(GDYNIA_GTFS_URL)
+                    response.raise_for_status()
+                    if not response.content.startswith(b"PK"):
+                        raise ValueError("ZDiZ Gdynia nie zwrócił prawidłowego pliku GTFS.")
+                    _gdynia_gtfs_bytes = response.content
+                    _gdynia_gtfs_loaded_at = time.time()
+                    _gdynia_gtfs_metadata = None
+    if _gdynia_gtfs_metadata is None:
+        with zipfile.ZipFile(io.BytesIO(_gdynia_gtfs_bytes)) as zf:
+            def read_table(filename):
+                actual = next((name for name in zf.namelist()
+                               if name == filename or name.endswith("/" + filename)), None)
+                if not actual:
+                    return []
+                with zf.open(actual) as raw:
+                    return list(csv.DictReader(io.TextIOWrapper(raw, encoding="utf-8-sig", newline="")))
+            route_rows = read_table("routes.txt")
+            stop_rows = read_table("stops.txt")
+            trip_rows = read_table("trips.txt")
+            _gdynia_gtfs_metadata = {
+                "routes": route_rows,
+                "stops": stop_rows,
+                "trips": {str(row.get("trip_id", "")): row for row in trip_rows},
+                "loaded_at": time.time(),
+            }
+    return _gdynia_gtfs_metadata
+
+def _gdynia_iter_table(filename):
+    if not _gdynia_gtfs_bytes:
+        return
+    with zipfile.ZipFile(io.BytesIO(_gdynia_gtfs_bytes)) as zf:
+        actual = next((name for name in zf.namelist()
+                       if name == filename or name.endswith("/" + filename)), None)
+        if not actual:
+            return
+        with zf.open(actual) as raw:
+            yield from csv.DictReader(io.TextIOWrapper(raw, encoding="utf-8-sig", newline=""))
+
+def _gdynia_active_services(today_dt):
+    today = today_dt.strftime("%Y%m%d")
+    weekday = ("monday", "tuesday", "wednesday", "thursday",
+               "friday", "saturday", "sunday")[today_dt.weekday()]
+    active = set()
+    has_calendar = False
+    for row in _gdynia_iter_table("calendar.txt"):
+        has_calendar = True
+        if row.get("start_date", "") <= today <= row.get("end_date", "") and row.get(weekday) == "1":
+            active.add(str(row.get("service_id", "")))
+    for row in _gdynia_iter_table("calendar_dates.txt"):
+        has_calendar = True
+        if row.get("date") == today:
+            sid = str(row.get("service_id", ""))
+            if row.get("exception_type") == "1":
+                active.add(sid)
+            elif row.get("exception_type") == "2":
+                active.discard(sid)
+    return active, has_calendar
+
+def _gdynia_clock(value):
+    value = str(value or "").strip()
+    return value[:5] if len(value) >= 5 else value
+
+async def _gdynia_stop_schedule(stop_id):
+    feed = await _gdynia_feed()
+    now = datetime.now(ZoneInfo("Europe/Warsaw"))
+    active, has_calendar = _gdynia_active_services(now)
+    route_names = {str(r.get("route_id")): str(r.get("route_short_name") or r.get("route_long_name") or r.get("route_id"))
+                   for r in feed["routes"]}
+    grouped = {}
+    for row in _gdynia_iter_table("stop_times.txt"):
+        if str(row.get("stop_id", "")) != str(stop_id):
+            continue
+        trip = feed["trips"].get(str(row.get("trip_id", "")))
+        if not trip or (has_calendar and str(trip.get("service_id", "")) not in active):
+            continue
+        rid = str(trip.get("route_id", ""))
+        clock = _gdynia_clock(row.get("departure_time") or row.get("arrival_time"))
+        if not rid or not clock:
+            continue
+        grouped.setdefault(rid, []).append({
+            "time": clock, "direction": str(trip.get("trip_headsign") or "Kierunek nieznany"),
+            "service": "", "tripId": str(row.get("trip_id", "")),
+        })
+    lines = [{"routeId": rid, "routeShortName": route_names.get(rid, rid),
+              "departures": sorted(rows, key=lambda x: x["time"])}
+             for rid, rows in grouped.items()]
+    lines.sort(key=lambda x: (not x["routeShortName"].isdigit(), x["routeShortName"]))
+    stop = next((x for x in feed["stops"] if str(x.get("stop_id", "")) == str(stop_id)), {})
+    return {"date": now.strftime("%Y-%m-%d"), "stopId": str(stop_id),
+            "stopName": stop.get("stop_name", ""), "lines": lines, "count": len(lines),
+            "source": "ZDiZ Gdynia GTFS", "partial": False, "unavailableRoutes": []}
+
+async def _gdynia_line_schedule(route_id, date=""):
+    feed = await _gdynia_feed()
+    try:
+        now = datetime.strptime(date, "%Y-%m-%d").replace(tzinfo=ZoneInfo("Europe/Warsaw")) if date else datetime.now(ZoneInfo("Europe/Warsaw"))
+    except ValueError:
+        raise ValueError("Nieprawidłowa data rozkładu.")
+    active, has_calendar = _gdynia_active_services(now)
+    stops = {str(x.get("stop_id", "")): str(x.get("stop_name") or "Przystanek") for x in feed["stops"]}
+    trip_rows = {tid: row for tid, row in feed["trips"].items()
+                 if str(row.get("route_id", "")) == str(route_id)
+                 and (not has_calendar or str(row.get("service_id", "")) in active)}
+    grouped = {}
+    for row in _gdynia_iter_table("stop_times.txt"):
+        tid = str(row.get("trip_id", ""))
+        if tid not in trip_rows:
+            continue
+        sid = str(row.get("stop_id", ""))
+        grouped.setdefault(tid, []).append({
+            "stopId": sid, "name": stops.get(sid, "Przystanek"),
+            "time": _gdynia_clock(row.get("departure_time") or row.get("arrival_time")),
+            "sequence": int(row.get("stop_sequence") or 0), "note": "", "onDemand": False,
+        })
+    courses = []
+    for tid, rows in grouped.items():
+        rows.sort(key=lambda x: x["sequence"])
+        if not rows:
+            continue
+        trip = trip_rows[tid]
+        courses.append({"tripId": tid, "service": "", "order": "",
+                        "direction": str(trip.get("trip_headsign") or rows[-1]["name"]),
+                        "start": next((x["time"] for x in rows if x["time"]), ""),
+                        "stops": rows})
+    courses.sort(key=lambda x: (x["start"] or "99:99", x["direction"]))
+    return {"date": now.strftime("%Y-%m-%d"), "courses": courses, "count": len(courses),
+            "source": "ZDiZ Gdynia GTFS"}
+
+async def _gdynia_live():
+    global _gdynia_live_cache, _gdynia_live_loaded_at
+    if _gdynia_live_cache is not None and time.time() - _gdynia_live_loaded_at < 12:
+        return {**_gdynia_live_cache, "cached": True}
+    try:
+        feed = await _gdynia_feed()
+        route_names = {str(r.get("route_id")): str(r.get("route_short_name") or r.get("route_long_name") or r.get("route_id"))
+                       for r in feed["routes"]}
+        async with httpx.AsyncClient(timeout=httpx.Timeout(18.0, connect=7.0),
+                                     follow_redirects=True,
+                                     headers={"Accept": "application/json", "User-Agent": "Transportie/1.0"}) as client:
+            response = await client.get(GDYNIA_VEHICLE_POSITIONS_URL)
+            response.raise_for_status()
+            raw = response.json()
+        entities = raw.get("entity", []) if isinstance(raw, dict) else []
+        vehicles = []
+        for entity in entities if isinstance(entities, list) else []:
+            if not isinstance(entity, dict) or entity.get("is_deleted"):
+                continue
+            measurement = entity.get("vehicle") or {}
+            position = measurement.get("position") or {}
+            identity = measurement.get("vehicle") or {}
+            trip = measurement.get("trip") or {}
+            try:
+                lat, lon = float(position.get("latitude")), float(position.get("longitude"))
+            except (TypeError, ValueError):
+                continue
+            code = str(identity.get("label") or identity.get("id") or "").strip()
+            if not code:
+                continue
+            route_id = str(trip.get("route_id") or "")
+            vehicles.append({
+                "vehicleCode": code, "vehicleId": code, "routeId": route_id,
+                "routeShortName": route_names.get(route_id, route_id or "—"),
+                "tripId": str(trip.get("trip_id") or ""),
+                "headsign": str(feed["trips"].get(str(trip.get("trip_id") or ""), {}).get("trip_headsign") or ""),
+                "lat": lat, "lon": lon, "speed": None, "delay": None,
+                "delayInSeconds": None, "carrier": "ZKM Gdynia",
+                "vehicleType": "AUTOBUS / TROLEJBUS",
+                "gpsTimestamp": measurement.get("timestamp"),
+                "sourceCity": "gdynia",
+            })
+        result = {"lastUpdate": raw.get("header", {}).get("timestamp") if isinstance(raw, dict) else None,
+                  "vehicles": vehicles, "count": len(vehicles), "source": "ZDiZ Gdynia GTFS-Realtime"}
+        _gdynia_live_cache, _gdynia_live_loaded_at = result, time.time()
+        return result
+    except Exception as error:
+        if _gdynia_live_cache is not None and time.time() - _gdynia_live_loaded_at < 120:
+            return {**_gdynia_live_cache, "cached": True, "stale": True}
+        return JSONResponse(status_code=502, content={"lastUpdate": None, "vehicles": [], "count": 0,
+            "source": "ZDiZ Gdynia GTFS-Realtime", "error": "Nie udało się pobrać GPS Gdyni: " + str(error)[:200]})
+
+
 @app.get("/api/stops")
-async def get_stops(refresh: bool = False):
-    """Serve the stop map quickly, refresh once in the background of concurrent requests."""
+async def get_stops(refresh: bool = False, city: str = "gdansk"):
+    """Serve city-specific stop locations from the official source."""
+    if city == "gdynia":
+        try:
+            feed = await _gdynia_feed()
+            stops = []
+            for item in feed["stops"]:
+                try:
+                    lat, lon = float(item.get("stop_lat")), float(item.get("stop_lon"))
+                except (TypeError, ValueError):
+                    continue
+                if not (54.35 <= lat <= 54.75 and 18.20 <= lon <= 18.70):
+                    continue
+                sid = str(item.get("stop_id") or "").strip()
+                if not sid:
+                    continue
+                stops.append({"stopId": sid, "stopName": str(item.get("stop_name") or "Przystanek"),
+                              "stopCode": str(item.get("stop_code") or ""),
+                              "subName": str(item.get("platform_code") or item.get("stop_code") or ""),
+                              "lat": lat, "lon": lon, "isOnDemand": False})
+            return {"stops": stops, "count": len(stops), "cached": time.time() - feed["loaded_at"] > 0,
+                    "source": "ZDiZ Gdynia GTFS"}
+        except Exception as error:
+            return JSONResponse(status_code=502, content={"stops": [], "error": "Nie udało się pobrać przystanków Gdyni: " + str(error)[:200]})
     global _gdansk_stops_cache, _gdansk_stops_loaded_at
 
     # A cached copy is much faster than downloading and decoding the large CKAN file.
@@ -4819,8 +5114,21 @@ async def get_stops(refresh: bool = False):
 
 
 @app.get("/api/vehicle-route/{route_id}/{trip_id}")
-async def get_vehicle_route(route_id: str, trip_id: str, lat: float = None, lon: float = None, delay: float = None, vehicle_service: str = None, scheduled_trip_start_time: str = None):
+async def get_vehicle_route(route_id: str, trip_id: str, lat: float = None, lon: float = None, delay: float = None, vehicle_service: str = None, scheduled_trip_start_time: str = None, city: str = "gdansk"):
     """Return the ordered passenger stops and timetable times for the exact live trip."""
+    if city == "gdynia":
+        try:
+            feed = await _gdynia_feed()
+            trip = feed["trips"].get(str(trip_id))
+            if not trip:
+                return {"stops": [], "count": 0, "source": "ZDiZ Gdynia GTFS"}
+            route = str(trip.get("route_id") or route_id)
+            data = await _gdynia_line_schedule(route)
+            course = next((item for item in data.get("courses", []) if str(item.get("tripId")) == str(trip_id)), None)
+            return {"stops": course.get("stops", []) if course else [], "count": len(course.get("stops", [])) if course else 0,
+                    "source": "ZDiZ Gdynia GTFS"}
+        except Exception as error:
+            return JSONResponse(status_code=502, content={"stops": [], "error": "Nie udało się pobrać trasy pojazdu Gdyni: " + str(error)[:180]})
     global _stops_in_trips_cache, _stops_in_trips_loaded_at, _stops_cache, _stops_loaded_at
     try:
         async with httpx.AsyncClient(timeout=httpx.Timeout(22.0, connect=5.0), follow_redirects=True) as client:
@@ -5338,8 +5646,20 @@ async def get_vehicle_duty(route_id: str, vehicle_service: str):
         })
 
 @app.get("/api/routes")
-async def get_routes():
-    """Return the current passenger line list from ZTM static data."""
+async def get_routes(city: str = "gdansk"):
+    """Return the current passenger line list for the selected city."""
+    if city == "gdynia":
+        try:
+            feed = await _gdynia_feed()
+            routes = [{"routeId": str(item.get("route_id") or ""),
+                       "routeShortName": str(item.get("route_short_name") or item.get("route_long_name") or item.get("route_id") or ""),
+                       "routeLongName": str(item.get("route_long_name") or "")}
+                      for item in feed["routes"] if item.get("route_id")]
+            routes.sort(key=lambda item: (not item["routeShortName"].isdigit(), item["routeShortName"]))
+            return {"routes": routes, "count": len(routes), "cached": time.time() - feed["loaded_at"] > 0,
+                    "source": "ZDiZ Gdynia GTFS"}
+        except Exception as error:
+            return JSONResponse(status_code=502, content={"routes": [], "error": "Nie udało się pobrać linii Gdyni: " + str(error)[:200]})
     global _routes_cache, _routes_loaded_at
     if _routes_cache is not None and time.time() - _routes_loaded_at < 3600:
         return {"routes": _routes_cache, "cached": True}
@@ -5372,8 +5692,10 @@ async def get_routes():
 
 
 @app.get("/api/announcements")
-async def get_announcements():
-    """Return currently published ZTM service announcements from the official BSK feed."""
+async def get_announcements(city: str = "gdansk"):
+    """Return currently published service announcements for the selected city."""
+    if city == "gdynia":
+        return {"announcements": [], "count": 0, "source": "ZKM Gdynia", "note": "Komunikaty Gdyni nie są jeszcze podłączone."}
     global _announcements_cache, _announcements_loaded_at
     if _announcements_cache is not None and time.time() - _announcements_loaded_at < 120:
         return {**_announcements_cache, "cached": True}
@@ -5443,9 +5765,20 @@ async def get_announcements():
 
 
 @app.get("/api/stop-schedule/{stop_id}")
-async def get_stop_schedule(stop_id: str):
-    """Build the stop timetable directly from the official daily GTFS feed."""
+async def get_stop_schedule(stop_id: str, city: str = "gdansk"):
+    """Build the stop timetable from the selected city's official GTFS feed."""
     global _stop_schedule_cache, _gtfs_feed_bytes, _gtfs_feed_loaded_at
+    if city == "gdynia":
+        try:
+            cache_key = "gdynia:" + datetime.now(ZoneInfo("Europe/Warsaw")).strftime("%Y-%m-%d") + ":" + str(stop_id)
+            cached = _stop_schedule_cache.get(cache_key)
+            if cached and time.time() - cached.get("loaded_at", 0) < 1800:
+                return {**cached["data"], "cached": True}
+            result = await _gdynia_stop_schedule(stop_id)
+            _stop_schedule_cache[cache_key] = {"loaded_at": time.time(), "data": result}
+            return result
+        except Exception as error:
+            return JSONResponse(status_code=502, content={"stopId": stop_id, "lines": [], "error": "Nie udało się pobrać rozkładu Gdyni: " + str(error)[:200]})
     today_dt = datetime.now(ZoneInfo("Europe/Warsaw"))
     today = today_dt.strftime("%Y-%m-%d")
     today_gtfs = today_dt.strftime("%Y%m%d")
@@ -5614,9 +5947,20 @@ async def get_stop_schedule(stop_id: str):
         })
 
 @app.get("/api/line-schedule/{route_id}")
-async def get_line_schedule(route_id: str, date: str = ""):
+async def get_line_schedule(route_id: str, date: str = "", city: str = "gdansk"):
     """Return today's timetable grouped into individual courses for one line."""
     global _stops_cache, _stops_loaded_at, _line_schedule_cache
+    if city == "gdynia":
+        try:
+            cache_key = "gdynia:" + (date or datetime.now(ZoneInfo("Europe/Warsaw")).strftime("%Y-%m-%d")) + ":" + str(route_id)
+            cached = _line_schedule_cache.get(cache_key)
+            if cached and time.time() - cached.get("loaded_at", 0) < 1800:
+                return {**cached["data"], "cached": True}
+            result = await _gdynia_line_schedule(route_id, date)
+            _line_schedule_cache[cache_key] = {"loaded_at": time.time(), "data": result}
+            return result
+        except Exception as error:
+            return JSONResponse(status_code=502, content={"courses": [], "error": "Nie udało się pobrać rozkładu linii Gdyni: " + str(error)[:200]})
     try:
         today = datetime.now(ZoneInfo("Europe/Warsaw")).strftime("%Y-%m-%d")
         if date:
@@ -5750,8 +6094,24 @@ async def get_line_schedule(route_id: str, date: str = ""):
 
 
 @app.get("/api/departures/{stop_id}")
-async def get_departures(stop_id: str):
-    """Return normalized live departures for one physical ZTM stop pole."""
+async def get_departures(stop_id: str, city: str = "gdansk"):
+    """Return departures for one stop pole in the selected city."""
+    if city == "gdynia":
+        try:
+            data = await _gdynia_stop_schedule(stop_id)
+            rows = []
+            for line in data.get("lines", []):
+                for departure in line.get("departures", []):
+                    clock = departure.get("time", "")
+                    rows.append({"routeShortName": line.get("routeShortName", "—"),
+                                 "routeId": line.get("routeId"), "headsign": departure.get("direction", "Kierunek nieznany"),
+                                 "estimatedTime": clock, "theoreticalTime": clock,
+                                 "vehicleCode": None, "live": False})
+            rows.sort(key=lambda item: str(item.get("estimatedTime") or ""))
+            return {"departures": rows[:200], "count": len(rows), "lastUpdate": None,
+                    "source": "ZDiZ Gdynia GTFS (rozkład statyczny)", "live": False}
+        except Exception as error:
+            return JSONResponse(status_code=502, content={"departures": [], "error": "Nie udało się pobrać odjazdów Gdyni: " + str(error)[:200]})
     if not stop_id or not stop_id.strip():
         return JSONResponse(status_code=400, content={"departures": [], "error": "Brak identyfikatora słupka przystankowego."})
 
