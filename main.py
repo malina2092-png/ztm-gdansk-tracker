@@ -3583,7 +3583,7 @@ function renderSelectedScheduleVariants(filter=''){
    (cards||'<div class="empty" style="grid-column:1/-1">'+(selectedScheduleVariants.length?'Brak wariantów pasujących do wyszukiwania.':'Brak wariantów w rozkładzie na wybrany dzień.')+'</div>')+
   '</div>';
  const search=box.querySelector('#scheduleVariantSearch');
- if(search)search.addEventListener('input',()=>renderSelectedScheduleVariants(search.value));
+ if(search)search.addEventListener('input',()=>{const value=search.value;const cursor=search.selectionStart;renderSelectedScheduleVariants(value);const next=box.querySelector('#scheduleVariantSearch');if(next){next.focus();next.setSelectionRange(cursor,cursor);}});
  box.querySelectorAll('[data-schedule-variant]').forEach(button=>button.addEventListener('click',()=>{
   const index=Number(button.getAttribute('data-schedule-variant'));
   if(selectedScheduleVariants[index]){selectedScheduleVariantIndex=index;renderSelectedScheduleStops();}
