@@ -5637,12 +5637,61 @@ async def get_vehicle_route(route_id: str, trip_id: str, lat: float = None, lon:
                               if str(key).endswith(live_trip_id) or live_trip_id.endswith(str(key))), None)
                 if match:
                     static_trip_id, trip = match
+
+            # GTFS-Realtime sometimes identifies the vehicle's block rather than
+            # the static trip. Resolve the current trip from vehicle_service/block_id.
+            wanted_block = str(vehicle_service or "").strip()
+            if wanted_block.startswith("GDYNIA-"):
+                wanted_block = wanted_block[len("GDYNIA-"):]
+            if not wanted_block and live_trip_id:
+                wanted_block = live_trip_id
+            if not trip and wanted_block:
+                now = datetime.now(ZoneInfo("Europe/Warsaw"))
+                active, has_calendar = _gdynia_active_services(now)
+                candidates = {
+                    key: row for key, row in feed["trips"].items()
+                    if str(row.get("block_id") or "").strip() == wanted_block
+                    and (not has_calendar or str(row.get("service_id", "")) in active)
+                    and (not route_id or str(route_id) in ("gdynia", "None", "")
+                         or str(row.get("route_id") or "") == str(route_id))
+                }
+                # If today's calendar has no matching block, still use the
+                # GTFS block assignment; live vehicles can outlast feed calendars.
+                if not candidates:
+                    candidates = {
+                        key: row for key, row in feed["trips"].items()
+                        if str(row.get("block_id") or "").strip() == wanted_block
+                        and (not route_id or str(route_id) in ("gdynia", "None", "")
+                             or str(row.get("route_id") or "") == str(route_id))
+                    }
+                trip_rows = {}
+                for row in _gdynia_iter_table("stop_times.txt"):
+                    tid = str(row.get("trip_id", ""))
+                    if tid in candidates:
+                        trip_rows.setdefault(tid, []).append(row)
+                now_minutes = now.hour * 60 + now.minute
+                def trip_distance(item):
+                    tid, rows = item
+                    rows.sort(key=lambda x: int(x.get("stop_sequence") or 0))
+                    first = _gdynia_clock(rows[0].get("departure_time") or rows[0].get("arrival_time")) if rows else ""
+                    last = _gdynia_clock(rows[-1].get("arrival_time") or rows[-1].get("departure_time")) if rows else ""
+                    def mins(value):
+                        try:
+                            h, m = map(int, value.split(":")[:2])
+                            return h * 60 + m
+                        except Exception:
+                            return 10**9
+                    a, b = mins(first), mins(last)
+                    distance = 0 if a <= now_minutes <= b else min(abs(now_minutes-a), abs(now_minutes-b))
+                    return distance, a
+                chosen = min(trip_rows.items(), key=trip_distance, default=None)
+                if chosen:
+                    static_trip_id = chosen[0]
+                    trip = candidates.get(static_trip_id)
+
             if not trip:
                 return {"stops": [], "count": 0, "source": "ZDiZ Gdynia GTFS",
-                        "error": "Nie znaleziono kursu GPS w statycznym GTFS Gdyni."}
-            # Build the vehicle route directly from stop_times.txt. Do not use
-            # _gdynia_line_schedule here: its daily service-calendar filter can
-            # hide a valid live trip and produce an empty vehicle card.
+                        "error": "Nie udało się dopasować aktywnego kursu do bloku pojazdu."}
             stop_lookup = {str(row.get("stop_id", "")): row for row in feed.get("stops", [])}
             rows = []
             for row in _gdynia_iter_table("stop_times.txt"):
@@ -5666,10 +5715,12 @@ async def get_vehicle_route(route_id: str, trip_id: str, lat: float = None, lon:
             rows.sort(key=lambda item: item["sequence"])
             if not rows:
                 return {"stops": [], "count": 0, "source": "ZDiZ Gdynia GTFS",
-                        "error": "Kurs znaleziono, ale nie ma dla niego przystanków w stop_times.txt."}
+                        "error": "Dopasowany kurs nie ma przystanków w stop_times.txt."}
             return {"stops": rows, "count": len(rows), "currentIndex": 0,
+                    "tripId": static_trip_id, "blockId": str(trip.get("block_id") or ""),
                     "source": "ZDiZ Gdynia GTFS"}
         except Exception as error:
+            print("[GDYNIA ROUTE] " + repr(error))
             return JSONResponse(status_code=502, content={"stops": [], "error": "Nie udało się pobrać trasy pojazdu Gdyni: " + str(error)[:180]})
     global _stops_in_trips_cache, _stops_in_trips_loaded_at, _stops_cache, _stops_loaded_at
     try:
@@ -6049,34 +6100,68 @@ async def get_vehicle_duty(route_id: str, vehicle_service: str, city: str = "gda
     if city == "gdynia":
         try:
             service = str(vehicle_service or "").strip()
-            if service and service.startswith("GDYNIA-"):
-                block_result = await _gdynia_block_schedule(service)
+            block_id = service[len("GDYNIA-"):] if service.startswith("GDYNIA-") else ""
+            if not block_id and trip_id:
+                feed = await _gdynia_feed()
+                live_id = str(trip_id).strip()
+                trip = feed["trips"].get(live_id)
+                if not trip:
+                    match = next((row for key, row in feed["trips"].items()
+                                  if str(key).endswith(live_id) or live_id.endswith(str(key))), None)
+                    trip = match
+                block_id = str((trip or {}).get("block_id") or "").strip()
+            if block_id:
+                block_result = await _gdynia_block_schedule("GDYNIA-" + block_id)
                 if block_result.get("courses"):
                     return block_result
-            # First try the actual operator brigade supplied by CristalBUS.
-            if service and service not in ("—", "None", "null"):
-                try:
-                    cristal = await _cristalbus_duty_schedule(service)
-                    if cristal.get("courses"):
-                        return cristal
-                except Exception as cristal_error:
-                    print("[CRISTALBUS] duty lookup failed: " + str(cristal_error)[:160])
-            # If GPS did not include a block, resolve it from this live trip_id.
-            if trip_id:
+                # Calendar exceptions can hide an assigned live block. Retry
+                # with every trip assigned to that block, preserving GTFS stop times.
                 feed = await _gdynia_feed()
-                live_trip_id = str(trip_id).strip()
-                trip = feed["trips"].get(live_trip_id)
-                if not trip:
-                    trip = next((row for key, row in feed["trips"].items()
-                                 if str(key).endswith(live_trip_id) or live_trip_id.endswith(str(key))), None)
-                block_id = str((trip or {}).get("block_id") or "").strip()
-                if block_id:
-                    return await _gdynia_block_schedule("GDYNIA-" + block_id)
+                block_trips = {tid: row for tid, row in feed["trips"].items()
+                               if str(row.get("block_id") or "").strip() == block_id}
+                stop_names = {str(x.get("stop_id", "")): str(x.get("stop_name") or "Przystanek")
+                              for x in feed["stops"]}
+                grouped = {}
+                for row in _gdynia_iter_table("stop_times.txt"):
+                    tid = str(row.get("trip_id", ""))
+                    if tid not in block_trips:
+                        continue
+                    sid = str(row.get("stop_id", ""))
+                    grouped.setdefault(tid, []).append({
+                        "stopId": sid, "name": stop_names.get(sid, "Przystanek"),
+                        "time": _gdynia_clock(row.get("departure_time") or row.get("arrival_time")),
+                        "sequence": int(row.get("stop_sequence") or 0), "note": "", "onDemand": False})
+                courses = []
+                for tid, rows in grouped.items():
+                    rows.sort(key=lambda x: x["sequence"])
+                    if rows:
+                        trip = block_trips[tid]
+                        times = [x["time"] for x in rows if x["time"]]
+                        route_id_value = str(trip.get("route_id") or "")
+                        route_name = next((str(x.get("route_short_name") or x.get("route_long_name") or route_id_value)
+                                           for x in feed["routes"] if str(x.get("route_id")) == route_id_value), route_id_value)
+                        courses.append({"tripId": tid, "routeId": route_id_value,
+                            "routeShortName": route_name, "service": "GDYNIA-" + block_id,
+                            "startTime": times[0] if times else "", "endTime": times[-1] if times else "",
+                            "direction": str(trip.get("trip_headsign") or ""), "stops": rows})
+                courses.sort(key=lambda x: (x["startTime"] or "99:99", str(x["routeShortName"])))
+                if courses:
+                    return {"date": datetime.now(ZoneInfo("Europe/Warsaw")).strftime("%Y-%m-%d"),
+                            "vehicleService": "GDYNIA-" + block_id, "blockId": block_id,
+                            "courses": courses, "count": len(courses),
+                            "source": "ZDiZ Gdynia GTFS · block_id"}
+            # Last fallback: public CristalBUS operator duty, if an actual service
+            # identifier (not a synthetic GTFS block) was supplied.
+            if service and not service.startswith("GDYNIA-"):
+                cristal = await _cristalbus_duty_schedule(service)
+                if cristal.get("courses"):
+                    return cristal
             return {"date": datetime.now(ZoneInfo("Europe/Warsaw")).strftime("%Y-%m-%d"),
                     "vehicleService": service, "courses": [], "count": 0,
                     "source": "ZDiZ Gdynia GTFS / CristalBUS",
-                    "error": "Nie udało się dopasować brygady ani bloku GTFS do kursu pojazdu."}
+                    "error": "Nie znaleziono kursów dla bloku pojazdu w GTFS Gdyni."}
         except Exception as error:
+            print("[GDYNIA DUTY] " + repr(error))
             return JSONResponse(status_code=502, content={"courses": [],
                 "error": "Nie udało się pobrać rozkładu brygady Gdyni: " + str(error)[:200]})
     global _stops_cache, _stops_loaded_at, _stop_times_cache
