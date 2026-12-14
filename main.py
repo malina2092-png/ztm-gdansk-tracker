@@ -4700,6 +4700,202 @@ async def admin_set_role(user_id: str, payload: dict, authorization: str = Heade
         return JSONResponse(status_code=502, content={"message": "Nie udało się zmienić rangi. Sprawdź identyfikator konta i konfigurację Supabase."})
 
 
+
+# Gdynia uses its own official GTFS and GTFS-Realtime feeds. Keep its caches
+# separate from Gdansk so stop/route IDs can never be mixed between cities.
+GDYNIA_GTFS_URL = "https://api.zdiz.gdynia.pl/pt/gtfs.zip"
+GDYNIA_VEHICLE_POSITIONS_URL = "https://api.zdiz.gdynia.pl/pt/gdynia-vehiclePositions"
+_gdynia_gtfs_bytes = None
+_gdynia_gtfs_loaded_at = 0
+_gdynia_gtfs_lock = asyncio.Lock()
+_gdynia_gtfs_metadata = None
+_gdynia_live_cache = None
+_gdynia_live_loaded_at = 0
+
+async def _gdynia_feed():
+    global _gdynia_gtfs_bytes, _gdynia_gtfs_loaded_at, _gdynia_gtfs_metadata
+    if not _gdynia_gtfs_bytes or time.time() - _gdynia_gtfs_loaded_at > 21600:
+        async with _gdynia_gtfs_lock:
+            if not _gdynia_gtfs_bytes or time.time() - _gdynia_gtfs_loaded_at > 21600:
+                async with httpx.AsyncClient(timeout=httpx.Timeout(45.0, connect=12.0),
+                                             follow_redirects=True) as client:
+                    response = await client.get(GDYNIA_GTFS_URL)
+                    response.raise_for_status()
+                    if not response.content.startswith(b"PK"):
+                        raise ValueError("ZDiZ Gdynia nie zwrócił prawidłowego pliku GTFS.")
+                    _gdynia_gtfs_bytes = response.content
+                    _gdynia_gtfs_loaded_at = time.time()
+                    _gdynia_gtfs_metadata = None
+    if _gdynia_gtfs_metadata is None:
+        with zipfile.ZipFile(io.BytesIO(_gdynia_gtfs_bytes)) as zf:
+            def read_table(filename):
+                actual = next((name for name in zf.namelist()
+                               if name == filename or name.endswith("/" + filename)), None)
+                if not actual:
+                    return []
+                with zf.open(actual) as raw:
+                    return list(csv.DictReader(io.TextIOWrapper(raw, encoding="utf-8-sig", newline="")))
+            route_rows = read_table("routes.txt")
+            stop_rows = read_table("stops.txt")
+            trip_rows = read_table("trips.txt")
+            _gdynia_gtfs_metadata = {
+                "routes": route_rows,
+                "stops": stop_rows,
+                "trips": {str(row.get("trip_id", "")): row for row in trip_rows},
+                "loaded_at": time.time(),
+            }
+    return _gdynia_gtfs_metadata
+
+def _gdynia_iter_table(filename):
+    if not _gdynia_gtfs_bytes:
+        return
+    with zipfile.ZipFile(io.BytesIO(_gdynia_gtfs_bytes)) as zf:
+        actual = next((name for name in zf.namelist()
+                       if name == filename or name.endswith("/" + filename)), None)
+        if not actual:
+            return
+        with zf.open(actual) as raw:
+            yield from csv.DictReader(io.TextIOWrapper(raw, encoding="utf-8-sig", newline=""))
+
+def _gdynia_active_services(today_dt):
+    today = today_dt.strftime("%Y%m%d")
+    weekday = ("monday", "tuesday", "wednesday", "thursday",
+               "friday", "saturday", "sunday")[today_dt.weekday()]
+    active = set()
+    has_calendar = False
+    for row in _gdynia_iter_table("calendar.txt"):
+        has_calendar = True
+        if row.get("start_date", "") <= today <= row.get("end_date", "") and row.get(weekday) == "1":
+            active.add(str(row.get("service_id", "")))
+    for row in _gdynia_iter_table("calendar_dates.txt"):
+        has_calendar = True
+        if row.get("date") == today:
+            sid = str(row.get("service_id", ""))
+            if row.get("exception_type") == "1":
+                active.add(sid)
+            elif row.get("exception_type") == "2":
+                active.discard(sid)
+    return active, has_calendar
+
+def _gdynia_clock(value):
+    value = str(value or "").strip()
+    return value[:5] if len(value) >= 5 else value
+
+async def _gdynia_stop_schedule(stop_id):
+    feed = await _gdynia_feed()
+    now = datetime.now(ZoneInfo("Europe/Warsaw"))
+    active, has_calendar = _gdynia_active_services(now)
+    route_names = {str(r.get("route_id")): str(r.get("route_short_name") or r.get("route_long_name") or r.get("route_id"))
+                   for r in feed["routes"]}
+    grouped = {}
+    for row in _gdynia_iter_table("stop_times.txt"):
+        if str(row.get("stop_id", "")) != str(stop_id):
+            continue
+        trip = feed["trips"].get(str(row.get("trip_id", "")))
+        if not trip or (has_calendar and str(trip.get("service_id", "")) not in active):
+            continue
+        rid = str(trip.get("route_id", ""))
+        clock = _gdynia_clock(row.get("departure_time") or row.get("arrival_time"))
+        if not rid or not clock:
+            continue
+        grouped.setdefault(rid, []).append({
+            "time": clock, "direction": str(trip.get("trip_headsign") or "Kierunek nieznany"),
+            "service": "", "tripId": str(row.get("trip_id", "")),
+        })
+    lines = [{"routeId": rid, "routeShortName": route_names.get(rid, rid),
+              "departures": sorted(rows, key=lambda x: x["time"])}
+             for rid, rows in grouped.items()]
+    lines.sort(key=lambda x: (not x["routeShortName"].isdigit(), x["routeShortName"]))
+    stop = next((x for x in feed["stops"] if str(x.get("stop_id", "")) == str(stop_id)), {})
+    return {"date": now.strftime("%Y-%m-%d"), "stopId": str(stop_id),
+            "stopName": stop.get("stop_name", ""), "lines": lines, "count": len(lines),
+            "source": "ZDiZ Gdynia GTFS", "partial": False, "unavailableRoutes": []}
+
+async def _gdynia_line_schedule(route_id):
+    feed = await _gdynia_feed()
+    now = datetime.now(ZoneInfo("Europe/Warsaw"))
+    active, has_calendar = _gdynia_active_services(now)
+    stops = {str(x.get("stop_id", "")): str(x.get("stop_name") or "Przystanek") for x in feed["stops"]}
+    trip_rows = {tid: row for tid, row in feed["trips"].items()
+                 if str(row.get("route_id", "")) == str(route_id)
+                 and (not has_calendar or str(row.get("service_id", "")) in active)}
+    grouped = {}
+    for row in _gdynia_iter_table("stop_times.txt"):
+        tid = str(row.get("trip_id", ""))
+        if tid not in trip_rows:
+            continue
+        sid = str(row.get("stop_id", ""))
+        grouped.setdefault(tid, []).append({
+            "stopId": sid, "name": stops.get(sid, "Przystanek"),
+            "time": _gdynia_clock(row.get("departure_time") or row.get("arrival_time")),
+            "sequence": int(row.get("stop_sequence") or 0), "note": "", "onDemand": False,
+        })
+    courses = []
+    for tid, rows in grouped.items():
+        rows.sort(key=lambda x: x["sequence"])
+        if not rows:
+            continue
+        trip = trip_rows[tid]
+        courses.append({"tripId": tid, "service": "", "order": "",
+                        "direction": str(trip.get("trip_headsign") or rows[-1]["name"]),
+                        "start": next((x["time"] for x in rows if x["time"]), ""),
+                        "stops": rows})
+    courses.sort(key=lambda x: (x["start"] or "99:99", x["direction"]))
+    return {"date": now.strftime("%Y-%m-%d"), "courses": courses, "count": len(courses),
+            "source": "ZDiZ Gdynia GTFS"}
+
+async def _gdynia_live():
+    global _gdynia_live_cache, _gdynia_live_loaded_at
+    if _gdynia_live_cache is not None and time.time() - _gdynia_live_loaded_at < 12:
+        return {**_gdynia_live_cache, "cached": True}
+    try:
+        feed = await _gdynia_feed()
+        route_names = {str(r.get("route_id")): str(r.get("route_short_name") or r.get("route_long_name") or r.get("route_id"))
+                       for r in feed["routes"]}
+        async with httpx.AsyncClient(timeout=httpx.Timeout(18.0, connect=7.0),
+                                     follow_redirects=True,
+                                     headers={"Accept": "application/json", "User-Agent": "Transportie/1.0"}) as client:
+            response = await client.get(GDYNIA_VEHICLE_POSITIONS_URL)
+            response.raise_for_status()
+            raw = response.json()
+        entities = raw.get("entity", []) if isinstance(raw, dict) else []
+        vehicles = []
+        for entity in entities if isinstance(entities, list) else []:
+            if not isinstance(entity, dict) or entity.get("is_deleted"):
+                continue
+            measurement = entity.get("vehicle") or {}
+            position = measurement.get("position") or {}
+            identity = measurement.get("vehicle") or {}
+            trip = measurement.get("trip") or {}
+            try:
+                lat, lon = float(position.get("latitude")), float(position.get("longitude"))
+            except (TypeError, ValueError):
+                continue
+            code = str(identity.get("label") or identity.get("id") or "").strip()
+            if not code:
+                continue
+            route_id = str(trip.get("route_id") or "")
+            vehicles.append({
+                "vehicleCode": code, "vehicleId": code, "routeId": route_id,
+                "routeShortName": route_names.get(route_id, route_id or "—"),
+                "tripId": str(trip.get("trip_id") or ""),
+                "lat": lat, "lon": lon, "speed": None, "delay": None,
+                "delayInSeconds": None, "carrier": "ZKM Gdynia",
+                "vehicleType": "AUTOBUS / TROLEJBUS",
+                "gpsTimestamp": measurement.get("timestamp"),
+                "sourceCity": "gdynia",
+            })
+        result = {"lastUpdate": raw.get("header", {}).get("timestamp") if isinstance(raw, dict) else None,
+                  "vehicles": vehicles, "count": len(vehicles), "source": "ZDiZ Gdynia GTFS-Realtime"}
+        _gdynia_live_cache, _gdynia_live_loaded_at = result, time.time()
+        return result
+    except Exception as error:
+        if _gdynia_live_cache is not None and time.time() - _gdynia_live_loaded_at < 120:
+            return {**_gdynia_live_cache, "cached": True, "stale": True}
+        return JSONResponse(status_code=502, content={"lastUpdate": None, "vehicles": [], "count": 0,
+            "source": "ZDiZ Gdynia GTFS-Realtime", "error": "Nie udało się pobrać GPS Gdyni: " + str(error)[:200]})
+
+
 @app.get("/api/stops")
 async def get_stops(refresh: bool = False):
     """Serve the stop map quickly, refresh once in the background of concurrent requests."""
