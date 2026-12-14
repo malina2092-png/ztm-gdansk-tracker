@@ -3441,7 +3441,7 @@ async function loadScheduleRoutes(force=false){
  const box=document.getElementById('routeSearchResults');if(!box)return;
  if(scheduleRoutes.length&&!force){filterScheduleLines();return;}
  box.innerHTML='<div class="empty">Pobieranie listy linii ZTM…</div>';
- try{const response=await fetch('/api/routes?city='+encodeURIComponent(window.transportieCity||'gdansk'));const data=await response.json();if(!response.ok)throw new Error(data.error||'Błąd listy linii');scheduleRoutes=Array.isArray(data.routes)?data.routes:[];filterScheduleLines();}
+ try{const response=await fetch('/api/routes?city='+encodeURIComponent(window.transportieCity||'gdansk'));const data=await response.json();if(!response.ok)throw new Error(data.error||'Błąd listy linii');scheduleRoutes=Array.isArray(data.routes)?data.routes:[];if(!scheduleRoutes.length)throw new Error(data.error||'Źródło ZTM zwróciło pustą listę linii.');filterScheduleLines();}
  catch(error){box.innerHTML='<div class="empty">Nie udało się pobrać listy linii ZTM. Spróbuj ponownie.</div>';console.warn('Linie:',error);}
 }
 let scheduleAlerts=[];
@@ -6157,6 +6157,10 @@ async def get_routes(city: str = "gdansk"):
         routes = [item for item in records if isinstance(item, dict)
                   and item.get("routeId") is not None
                   and str(item.get("routeShortName") or "").strip()]
+        # A successful HTTP 200 with an empty/unexpected JSON payload must also
+        # trigger GTFS fallback; otherwise the timetable screen silently stays blank.
+        if not routes:
+            routes = await _gdansk_gtfs_routes()
         routes.sort(key=lambda item: (not str(item.get("routeShortName") or "").isdigit(),
                                       str(item.get("routeShortName") or "")))
         _routes_cache = routes
