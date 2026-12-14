@@ -3583,8 +3583,8 @@ function scheduleStopIsOnDemand(stop,index,variant){
  if(isGdansk&&/^N/.test(routeName)){
   const normalize=value=>String(value||'').normalize('NFD').replace(/\p{M}/gu,'').toLowerCase().replace(/[^a-z0-9]+/g,' ').trim();
   const name=normalize(stop.name);
-  const exceptions=['dworzec glowny','brama w yzynna','brama wyzynna','hucisko','wrzeszcz pkp','port lotniczy'];
-  const isException=exceptions.some(item=>name===item||name.startsWith(item+' '));
+  const exceptions=['dworzec glowny','brama wyzynna','hucisko','wrzeszcz pkp','port lotniczy'];
+  const isException=exceptions.some(item=>name.includes(item));
   const isTerminal=index===0||index===variant.stops.length-1;
   return !isTerminal&&!isException;
  }
