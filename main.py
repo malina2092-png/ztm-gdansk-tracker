@@ -5601,37 +5601,53 @@ async def get_line_schedule(route_id: str, date: str = ""):
         cached = _line_schedule_cache.get(cache_key)
         if cached and time.time() - cached.get("loaded_at", 0) < 1800:
             return {**cached["data"], "cached": True}
-        async with httpx.AsyncClient(timeout=25, follow_redirects=True) as client:
-            schedule_response = await client.get("https://ckan2.multimediagdansk.pl/stopTimes",
-                                                 params={"date": today, "routeId": route_id})
-            schedule_response.raise_for_status()
-            raw_schedule = schedule_response.json()
-            rows = raw_schedule if isinstance(raw_schedule, list) else []
-            if isinstance(raw_schedule, dict):
-                rows = raw_schedule.get("stopTimes") or raw_schedule.get("stop_times") or raw_schedule.get("results") or []
-                if not rows:
-                    for value in raw_schedule.values():
-                        if isinstance(value, dict):
-                            rows = value.get("stopTimes") or value.get("stop_times") or value.get("results") or []
-                            if rows:
-                                break
-            rows = _trim_records_in_place(rows, _STOP_TIME_FIELDS)
-            # Keep only this line before constructing grouped courses.
-            rows = [row for row in rows if str(row.get("routeId", row.get("route_id", route_id))) == str(route_id)]
-            if not _stops_cache or time.time() - _stops_loaded_at > 86400:
+        async with httpx.AsyncClient(timeout=httpx.Timeout(18.0, connect=5.0), follow_redirects=True) as client:
+            # Reuse the same compact route cache as the vehicle card.
+            shared_key = today + ":" + str(route_id)
+            shared = _stop_times_cache.get(shared_key)
+            need_stops = not _stops_cache or time.time() - _stops_loaded_at > 86400
+            async def fetch_schedule_rows():
+                if shared and time.time() - shared.get("loaded_at", 0) < 1800:
+                    return shared.get("records", [])
+                schedule_response = await client.get(
+                    "https://ckan2.multimediagdansk.pl/stopTimes",
+                    params={"date": today, "routeId": route_id})
+                schedule_response.raise_for_status()
+                raw_schedule = schedule_response.json()
+                found = raw_schedule if isinstance(raw_schedule, list) else []
+                if isinstance(raw_schedule, dict):
+                    found = raw_schedule.get("stopTimes") or raw_schedule.get("stop_times") or raw_schedule.get("results") or raw_schedule.get("data") or []
+                    if not found:
+                        for value in raw_schedule.values():
+                            if isinstance(value, dict):
+                                found = value.get("stopTimes") or value.get("stop_times") or value.get("results") or []
+                                if found:
+                                    break
+                _store_stop_times_cache(shared_key, found)
+                return _stop_times_cache.get(shared_key, {}).get("records", [])
+            async def fetch_stop_rows():
                 stop_response = await client.get(STOPS_URL)
                 stop_response.raise_for_status()
                 raw_stops = stop_response.json()
-                stop_rows = raw_stops if isinstance(raw_stops, list) else []
+                found = raw_stops if isinstance(raw_stops, list) else []
                 if isinstance(raw_stops, dict):
-                    stop_rows = raw_stops.get("stops") or raw_stops.get("results") or raw_stops.get("data") or []
-                    if not stop_rows:
+                    found = raw_stops.get("stops") or raw_stops.get("results") or raw_stops.get("data") or []
+                    if not found:
                         dated = [(key, value.get("stops")) for key, value in raw_stops.items()
                                  if isinstance(value, dict) and isinstance(value.get("stops"), list)]
                         if dated:
-                            stop_rows = sorted(dated, key=lambda item: item[0])[-1][1]
-                _stops_cache = _trim_records_in_place(stop_rows, _STOPS_FIELDS)
+                            found = sorted(dated, key=lambda item: item[0])[-1][1]
+                return _trim_records_in_place(found, _STOPS_FIELDS)
+            tasks = [fetch_schedule_rows()]
+            if need_stops:
+                tasks.append(fetch_stop_rows())
+            loaded = await asyncio.gather(*tasks)
+            rows = loaded[0]
+            if need_stops:
+                _stops_cache = loaded[1]
                 _stops_loaded_at = time.time()
+            rows = [row for row in rows if isinstance(row, dict)
+                    and str(row.get("routeId", row.get("route_id", route_id))) == str(route_id)]
 
         stop_lookup = {}
         for item in _stops_cache:
@@ -5697,8 +5713,8 @@ async def get_line_schedule(route_id: str, date: str = ""):
         # Keep a small rolling cache so switching between recently viewed lines is instant.
         # Keep only two full line timetables in memory on the small Render worker.
         _line_schedule_cache[cache_key] = {"loaded_at": time.time(), "data": result}
-        if len(_line_schedule_cache) > 2:
-            oldest_keys = sorted(_line_schedule_cache, key=lambda key: _line_schedule_cache[key].get("loaded_at", 0))[:-2]
+        if len(_line_schedule_cache) > 12:
+            oldest_keys = sorted(_line_schedule_cache, key=lambda key: _line_schedule_cache[key].get("loaded_at", 0))[:-12]
             for old_key in oldest_keys:
                 _line_schedule_cache.pop(old_key, None)
         return result
