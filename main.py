@@ -15,6 +15,7 @@ import re
 import unicodedata
 from datetime import datetime, timedelta
 from zoneinfo import ZoneInfo
+from html.parser import HTMLParser
 
 app = FastAPI(
     title="Transportie",
@@ -5009,6 +5010,237 @@ async def _gdynia_block_schedule(block_id, date=""):
             "note": "Blok GTFS grupuje kursy przypisane do tego samego pojazdu; nie jest potwierdzonym numerem brygady operatora."}
 
 
+
+
+# CristalBUS publishes the current vehicle-to-brigade assignment and the
+# detailed timetable for a brigade. Treat it as an enrichment source; official
+# ZDiZ GTFS remains the fallback for routes and stop data.
+CRISTALBUS_HISTORY_URL = "https://www.cristalbus.pl/History.php"
+CRISTALBUS_TIMETABLE_URL = "https://www.cristalbus.pl/Timetable.php"
+_cristalbus_history_cache = {}
+_cristalbus_history_loaded_at = 0
+_cristalbus_history_task = None
+_cristalbus_duty_cache = {}
+
+
+class _CristalBusTableParser(HTMLParser):
+    def __init__(self):
+        super().__init__(convert_charrefs=True)
+        self.rows = []
+        self.row = None
+        self.cell = None
+        self.in_cell = False
+        self.cell_links = []
+        self.links = []
+        self.text_parts = []
+
+    def handle_starttag(self, tag, attrs):
+        attrs = dict(attrs)
+        if tag == "tr":
+            self.row = []
+        elif tag in ("td", "th") and self.row is not None:
+            self.cell = []
+            self.cell_links = []
+            self.in_cell = True
+        elif tag == "a":
+            href = attrs.get("href") or ""
+            if href:
+                self.links.append(href)
+                if self.in_cell:
+                    self.cell_links.append(href)
+
+    def handle_data(self, data):
+        if not data:
+            return
+        self.text_parts.append(data)
+        # Some CristalBUS timetable layouts place the course heading outside
+        # the table row; preserve it in document order for the same parser.
+        if not self.in_cell and re.search(r"Kurs\s+nr\s*\d+", data, re.I):
+            self.rows.append([{"text": " ".join(data.split()), "links": []}])
+        if self.in_cell and self.cell is not None:
+            self.cell.append(data)
+
+    def handle_endtag(self, tag):
+        if tag in ("td", "th") and self.in_cell and self.row is not None:
+            self.row.append({
+                "text": " ".join(" ".join(self.cell or []).split()),
+                "links": list(self.cell_links),
+            })
+            self.cell = None
+            self.cell_links = []
+            self.in_cell = False
+        elif tag == "tr" and self.row is not None:
+            if self.row:
+                self.rows.append(self.row)
+            self.row = None
+
+
+def _cristalbus_service_from_link(links):
+    for href in links or []:
+        match = re.search(r"(?:[?&])Service=([^&]+)", href, re.I)
+        if match:
+            from urllib.parse import unquote
+            return unquote(match.group(1)).strip()
+    return ""
+
+
+def _parse_cristalbus_history(html):
+    parser = _CristalBusTableParser()
+    parser.feed(html or "")
+    result = {}
+    current_vehicle = ""
+    for row in parser.rows:
+        cells = [cell.get("text", "").strip() for cell in row]
+        if not cells:
+            continue
+        first = cells[0]
+        if first.isdigit():
+            current_vehicle = first
+        service = _cristalbus_service_from_link(
+            [href for cell in row for href in cell.get("links", [])]
+        )
+        if not service or not current_vehicle:
+            continue
+        times = [value for value in cells if re.fullmatch(r"\d{1,2}:\d{2}", value)]
+        if len(times) < 2:
+            continue
+        model = cells[1] if len(cells) > 1 and cells[1] not in ("^", "") else ""
+        result.setdefault(current_vehicle, []).append({
+            "vehicleCode": current_vehicle,
+            "vehicleService": service,
+            "brigade": service,
+            "model": model,
+            "startTime": times[-2],
+            "endTime": times[-1],
+            "source": "CristalBUS",
+        })
+    return result
+
+
+async def _load_cristalbus_history():
+    global _cristalbus_history_cache, _cristalbus_history_loaded_at
+    if _cristalbus_history_cache and time.time() - _cristalbus_history_loaded_at < 120:
+        return _cristalbus_history_cache
+    async with httpx.AsyncClient(
+        timeout=httpx.Timeout(8.0, connect=3.0),
+        follow_redirects=True,
+        headers={"User-Agent": "Transportie/1.0", "Accept": "text/html"},
+    ) as client:
+        response = await client.get(CRISTALBUS_HISTORY_URL)
+        response.raise_for_status()
+        parsed = _parse_cristalbus_history(response.text)
+    if parsed:
+        _cristalbus_history_cache = parsed
+        _cristalbus_history_loaded_at = time.time()
+    return _cristalbus_history_cache
+
+
+async def _refresh_cristalbus_history_background():
+    global _cristalbus_history_task
+    try:
+        await _load_cristalbus_history()
+    except Exception as error:
+        print("[CRISTALBUS] history refresh failed: " + str(error)[:160])
+    finally:
+        _cristalbus_history_task = None
+
+
+def _schedule_cristalbus_history_refresh():
+    global _cristalbus_history_task
+    if _cristalbus_history_task is None or _cristalbus_history_task.done():
+        _cristalbus_history_task = asyncio.create_task(_refresh_cristalbus_history_background())
+
+
+def _enrich_gdynia_vehicles_with_cristalbus(vehicles):
+    for vehicle in vehicles:
+        code = str(vehicle.get("vehicleCode") or "").strip()
+        assignments = _cristalbus_history_cache.get(code) or []
+        if not assignments:
+            continue
+        # The history page can contain multiple shifts for one vehicle.
+        # Prefer the assignment whose time window currently contains local time.
+        now = datetime.now(ZoneInfo("Europe/Warsaw")).strftime("%H:%M")
+        current = next((item for item in assignments
+                       if item.get("startTime", "99:99") <= now <= item.get("endTime", "00:00")),
+                      assignments[-1])
+        vehicle["vehicleService"] = current["vehicleService"]
+        vehicle["officialBrigade"] = current["brigade"]
+        vehicle["vehicleDutySource"] = "CristalBUS"
+        vehicle["scheduledDutyStart"] = current.get("startTime")
+        vehicle["scheduledDutyEnd"] = current.get("endTime")
+        if current.get("model"):
+            vehicle["vehicleModel"] = current["model"]
+    return vehicles
+
+
+async def _cristalbus_duty_schedule(service):
+    service = str(service or "").strip()
+    if not service:
+        return {"courses": [], "count": 0, "source": "CristalBUS"}
+    cached = _cristalbus_duty_cache.get(service)
+    if cached and time.time() - cached.get("loaded_at", 0) < 300:
+        return {**cached["data"], "cached": True}
+    from urllib.parse import urlencode
+    url = CRISTALBUS_TIMETABLE_URL + "?" + urlencode({"Service": service})
+    async with httpx.AsyncClient(
+        timeout=httpx.Timeout(12.0, connect=4.0),
+        follow_redirects=True,
+        headers={"User-Agent": "Transportie/1.0", "Accept": "text/html"},
+    ) as client:
+        response = await client.get(url)
+        response.raise_for_status()
+        parser = _CristalBusTableParser()
+        parser.feed(response.text)
+
+    courses = []
+    current = None
+    for row in parser.rows:
+        cells = [cell.get("text", "").strip() for cell in row]
+        row_text = " ".join(value for value in cells if value)
+        heading = re.search(r"Kurs\s+nr\s*(\d+)(?:\s+ jako\s+([A-Za-z0-9-]+))?\s+do\s+(.+)", row_text, re.I)
+        if heading:
+            if current and current["stops"]:
+                courses.append(current)
+            current = {
+                "order": heading.group(1),
+                "routeShortName": heading.group(2) or "",
+                "headsign": heading.group(3).strip(),
+                "direction": heading.group(3).strip(),
+                "stops": [],
+            }
+            continue
+        if not current or len(cells) < 2:
+            continue
+        time_value = next((value for value in reversed(cells)
+                           if re.fullmatch(r"\d{1,2}:\d{2}", value)), "")
+        stop_name = next((value for value in cells
+                          if value and not re.fullmatch(r"\d{1,2}:\d{2}", value)), "")
+        if not stop_name or not time_value or stop_name.startswith("Kurs nr"):
+            continue
+        current["stops"].append({"name": stop_name, "time": time_value, "sequence": len(current["stops"]) + 1})
+    if current and current["stops"]:
+        courses.append(current)
+
+    for course in courses:
+        course["startTime"] = course["stops"][0]["time"]
+        course["endTime"] = course["stops"][-1]["time"]
+    result = {
+        "date": datetime.now(ZoneInfo("Europe/Warsaw")).strftime("%Y-%m-%d"),
+        "vehicleService": service,
+        "brigade": service,
+        "courses": courses,
+        "count": len(courses),
+        "source": "CristalBUS",
+        "note": "Brygada i godziny pochodzą z CristalBUS; oficjalne identyfikatory przystanków i GPS nadal pochodzą z danych ZDiZ.",
+    }
+    _cristalbus_duty_cache[service] = {"loaded_at": time.time(), "data": result}
+    if len(_cristalbus_duty_cache) > 100:
+        oldest = sorted(_cristalbus_duty_cache, key=lambda key: _cristalbus_duty_cache[key]["loaded_at"])[:-100]
+        for key in oldest:
+            _cristalbus_duty_cache.pop(key, None)
+    return result
+
+
 async def _gdynia_live():
     global _gdynia_live_cache, _gdynia_live_loaded_at
     if _gdynia_live_cache is not None and time.time() - _gdynia_live_loaded_at < 12:
@@ -5056,8 +5288,12 @@ async def _gdynia_live():
                 "gpsTimestamp": measurement.get("timestamp"),
                 "sourceCity": "gdynia",
             })
+        # Refresh the public brigade assignment in the background so a slow
+        # third-party page never delays live GPS rendering.
+        _schedule_cristalbus_history_refresh()
+        _enrich_gdynia_vehicles_with_cristalbus(vehicles)
         result = {"lastUpdate": raw.get("header", {}).get("timestamp") if isinstance(raw, dict) else None,
-                  "vehicles": vehicles, "count": len(vehicles), "source": "ZDiZ Gdynia GTFS-Realtime"}
+                  "vehicles": vehicles, "count": len(vehicles), "source": "ZDiZ Gdynia GTFS-Realtime + CristalBUS"}
         _gdynia_live_cache, _gdynia_live_loaded_at = result, time.time()
         return result
     except Exception as error:
@@ -5600,10 +5836,23 @@ async def get_vehicle_duty(route_id: str, vehicle_service: str, city: str = "gda
     """Return all trips and passenger stop times for one vehicle duty/block."""
     if city == "gdynia":
         try:
-            return await _gdynia_block_schedule(vehicle_service)
+            service = str(vehicle_service or "").strip()
+            if service.startswith("GDYNIA-"):
+                return await _gdynia_block_schedule(service)
+            # CristalBUS exposes the operator's actual brigade number (e.g. 29-01)
+            # and its complete daily course/stop sequence.
+            try:
+                cristal = await _cristalbus_duty_schedule(service)
+                if cristal.get("courses"):
+                    return cristal
+            except Exception as cristal_error:
+                print("[CRISTALBUS] duty lookup failed: " + str(cristal_error)[:160])
+            return {"date": datetime.now(ZoneInfo("Europe/Warsaw")).strftime("%Y-%m-%d"),
+                    "vehicleService": service, "courses": [], "count": 0,
+                    "source": "CristalBUS", "error": "CristalBUS nie zwrócił rozkładu tej brygady."}
         except Exception as error:
             return JSONResponse(status_code=502, content={"courses": [],
-                "error": "Nie udało się pobrać rozkładu bloku GTFS Gdyni: " + str(error)[:200]})
+                "error": "Nie udało się pobrać rozkładu brygady Gdyni: " + str(error)[:200]})
     global _stops_cache, _stops_loaded_at, _stop_times_cache
     try:
         today = datetime.now(ZoneInfo("Europe/Warsaw")).strftime("%Y-%m-%d")
