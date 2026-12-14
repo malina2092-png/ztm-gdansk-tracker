@@ -104,9 +104,9 @@ def _extract_fleet_rows(data):
             queue.extend(value for value in node.values() if isinstance(value, (dict, list)))
     return []
 
-# Keep exactly one timetable in RAM on the 512 MB Render instance.
+# Keep a small rolling set of route timetables in RAM so the vehicle card, departures history and timetable panel reuse the same download.
 # The public API returns wide records; only these fields are used by the app.
-_STOP_TIMES_CACHE_MAX_ENTRIES = 1
+_STOP_TIMES_CACHE_MAX_ENTRIES = 12
 _STOP_TIME_FIELDS = {
     "routeId", "route_id", "tripId", "trip_id", "stopId", "stop_id",
     "stopSequence", "stop_sequence", "departureTime", "departure_time",
@@ -3913,33 +3913,49 @@ async def get_vehicle_sessions(line: str = ""):
             if str(row.get("line")) == str(line).strip()]
     route_ids = sorted({str(row.get("routeId") or "") for row in rows if row.get("routeId")})
     schedules = {}
-    try:
-        async with httpx.AsyncClient(timeout=25, follow_redirects=True) as client:
-            for route_id in route_ids:
-                key = today + ":" + route_id
+    schedule_semaphore = asyncio.Semaphore(8)
+    async def load_session_route_schedule(route_id, client):
+        key = today + ":" + route_id
+        cached = _stop_times_cache.get(key)
+        if cached and time.time() - cached.get("loaded_at", 0) <= 1800:
+            return route_id, cached.get("records", [])
+        async with schedule_semaphore:
+            cached = _stop_times_cache.get(key)
+            if cached and time.time() - cached.get("loaded_at", 0) <= 1800:
+                return route_id, cached.get("records", [])
+            try:
+                response = await client.get(
+                    "https://ckan2.multimediagdansk.pl/stopTimes",
+                    params={"date": today, "routeId": route_id},
+                    timeout=httpx.Timeout(12.0, connect=4.0))
+                response.raise_for_status()
+                raw = response.json()
+                records = raw if isinstance(raw, list) else []
+                if isinstance(raw, dict):
+                    records = (raw.get("stopTimes") or raw.get("stop_times") or
+                               raw.get("results") or raw.get("data") or [])
+                    if isinstance(records, dict):
+                        records = (records.get("stopTimes") or records.get("stop_times") or
+                                   records.get("results") or [])
+                    if not records:
+                        for value in raw.values():
+                            if isinstance(value, dict):
+                                records = (value.get("stopTimes") or value.get("stop_times") or
+                                           value.get("results") or [])
+                                if records:
+                                    break
+                _store_stop_times_cache(key, records)
                 cached = _stop_times_cache.get(key)
-                if not cached or time.time() - cached.get("loaded_at", 0) > 1800:
-                    response = await client.get("https://ckan2.multimediagdansk.pl/stopTimes",
-                                                params={"date": today, "routeId": route_id})
-                    response.raise_for_status()
-                    raw = response.json()
-                    records = raw if isinstance(raw, list) else []
-                    if isinstance(raw, dict):
-                        records = (raw.get("stopTimes") or raw.get("stop_times") or
-                                   raw.get("results") or raw.get("data") or [])
-                        if isinstance(records, dict):
-                            records = (records.get("stopTimes") or records.get("stop_times") or
-                                       records.get("results") or [])
-                        if not records:
-                            for value in raw.values():
-                                if isinstance(value, dict):
-                                    records = (value.get("stopTimes") or value.get("stop_times") or
-                                               value.get("results") or [])
-                                    if records:
-                                        break
-                    _store_stop_times_cache(key, records)
-                    cached = _stop_times_cache.get(key)
-                schedules[route_id] = cached.get("records", []) if cached else []
+                return route_id, cached.get("records", []) if cached else []
+            except Exception as error:
+                print("[VEHICLE-SESSIONS] timetable " + route_id + " failed: " + str(error)[:120])
+                return route_id, cached.get("records", []) if cached else []
+    try:
+        async with httpx.AsyncClient(timeout=httpx.Timeout(14.0, connect=5.0), follow_redirects=True) as client:
+            loaded = await asyncio.gather(
+                *(load_session_route_schedule(route_id, client) for route_id in route_ids)
+            )
+            schedules = dict(loaded)
     except Exception as error:
         print("[VEHICLE-SESSIONS] timetable lookup failed: " + str(error)[:160])
 
