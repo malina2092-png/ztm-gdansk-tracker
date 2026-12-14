@@ -1396,10 +1396,11 @@ html body #mapVehicleSearchPanel{
 .vehicle-detail-stops:before{
   content:""!important;
   position:absolute!important;
-  left:13px!important;
+  left:var(--route-axis-left, 13px)!important;
   top:var(--route-axis-top, 0px)!important;
   bottom:var(--route-axis-bottom, 0px)!important;
   width:6px!important;
+  transform:translateX(-50%)!important;
   height:auto!important;
   border:0!important;
   border-radius:3px!important;
@@ -3331,6 +3332,9 @@ async function loadVehicleRouteStops(routeId,tripId,vehicleCode,vehicle,forceRef
    const y=a&&b?a.y+(b.y-a.y)*fraction:0;
    const firstCenter=markerCenter(0),lastCenter=markerCenter(rows.length-1);
    if(firstCenter&&lastCenter){
+    // Oś zielonej linii wyznaczamy z rzeczywistego środka znacznika,
+    // a nie ze stałego przesunięcia CSS — działa identycznie w obu miastach.
+    box.style.setProperty('--route-axis-left',firstCenter.x+'px');
     box.style.setProperty('--route-axis-top',firstCenter.y+'px');
     box.style.setProperty('--route-axis-bottom',Math.max(0,box.clientHeight-lastCenter.y)+'px');
    }
