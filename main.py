@@ -2760,7 +2760,7 @@ let map=null;let allStops=[];let stopRenderer=null;let vehiclesUpdateInFlight=fa
 function initMap(){
  try{
   if(!window.L||map)return;
-  map=L.map('map',{zoomControl:false,attributionControl:false,preferCanvas:true}).setView([54.3520,18.6466],12);if(!map.getPane('stopsPane')){map.createPane('stopsPane');map.getPane('stopsPane').classList.add('leaflet-stop-pane');map.getPane('stopsPane').style.zIndex='680';map.getPane('stopsPane').style.pointerEvents='none';}L.control.attribution({prefix:'🇵🇱'}).addTo(map);map.whenReady(()=>{if(typeof loadStops==='function')loadStops();});map.on('zoomend',()=>{updateStopMarkerVisibility();refreshTooltips();});map.on('moveend',refreshTooltips);map.on('click',function(event){if(!map)return;const tap=map.latLngToContainerPoint(event.latlng);let nearestId=null,nearest=null,nearestDistance=34;Object.entries(stopMarkers).forEach(([id,marker])=>{if(!map.hasLayer(marker))return;const point=map.latLngToContainerPoint(marker.getLatLng()),distance=point.distanceTo(tap);if(distance<nearestDistance){nearestDistance=distance;nearest=marker;nearestId=id;}});if(nearest&&nearestId){const stop=allStops.find(item=>String(item.stopId??item.stop_id??item.id??'')===String(nearestId));showStopDepartures(nearestId,stop?.stopName||stop?.stopDesc||'Przystanek');}});stopRenderer=L.svg({padding:0.5});
+  map=L.map('map',{zoomControl:false,attributionControl:false,preferCanvas:true}).setView(window.transportieCity==='gdynia'?[54.518,18.538]:[54.3520,18.6466],12);if(!map.getPane('stopsPane')){map.createPane('stopsPane');map.getPane('stopsPane').classList.add('leaflet-stop-pane');map.getPane('stopsPane').style.zIndex='680';map.getPane('stopsPane').style.pointerEvents='none';}L.control.attribution({prefix:'🇵🇱'}).addTo(map);map.whenReady(()=>{if(typeof loadStops==='function')loadStops();});map.on('zoomend',()=>{updateStopMarkerVisibility();refreshTooltips();});map.on('moveend',refreshTooltips);map.on('click',function(event){if(!map)return;const tap=map.latLngToContainerPoint(event.latlng);let nearestId=null,nearest=null,nearestDistance=34;Object.entries(stopMarkers).forEach(([id,marker])=>{if(!map.hasLayer(marker))return;const point=map.latLngToContainerPoint(marker.getLatLng()),distance=point.distanceTo(tap);if(distance<nearestDistance){nearestDistance=distance;nearest=marker;nearestId=id;}});if(nearest&&nearestId){const stop=allStops.find(item=>String(item.stopId??item.stop_id??item.id??'')===String(nearestId));showStopDepartures(nearestId,stop?.stopName||stop?.stopDesc||'Przystanek');}});stopRenderer=L.svg({padding:0.5});
   mapDarkTiles=L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png',{attribution:'© OpenStreetMap contributors',subdomains:'abc',maxZoom:19,className:'transportie-dark-tiles'}).addTo(map);
   mapLightTiles=L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png',{attribution:'© OpenStreetMap contributors',subdomains:'abc',maxZoom:19});
  }catch(e){console.error('Map init:',e);}
@@ -2821,6 +2821,12 @@ window.changeTransportieCity = function(city){
 
 const markers={};let stopMarkers={};let vehicles=[];let userLocationMarker=null;
 const cityPicker=document.getElementById('transportieCity');if(cityPicker)cityPicker.value=window.transportieCity;
+if(window.transportieCity==='gdynia'){
+ const initialSubtitle='Gdynia · komunikacja miejska';
+ document.querySelectorAll('header .subtitle').forEach(el=>el.textContent=initialSubtitle);
+ const initialNavSmall=document.querySelector('.nav-brand small');if(initialNavSmall)initialNavSmall.textContent=initialSubtitle;
+ document.title='Transportie – komunikacja miejska Gdyni';
+}
 loadMapLibrary();
 let labelSettings={line:true,brigade:true,fleet:true};
 try{const saved=JSON.parse(localStorage.getItem('transportie-labels')||'null');if(saved)labelSettings={...labelSettings,...saved};}catch(e){}
