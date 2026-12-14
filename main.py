@@ -3333,9 +3333,10 @@ const vehicleDutyBrowserInflight=new Map();
 async function loadVehicleDuty(routeId,service,tripId){
  const requestedVehicleCode=String(selectedVehicleCode||'');
  const box=document.getElementById('vehicleBrigadeCourses');if(!box)return;
- if(routeId==null||!service){box.innerHTML='<div class="vehicle-detail-empty">Brak identyfikatora brygady w danych GPS. Rozkład brygadowy nie może zostać dopasowany automatycznie.</div>';return;}
+ const city=String(window.transportieCity||'gdansk');
+ if(routeId==null||(!service&&!tripId)){box.innerHTML='<div class="vehicle-detail-empty">GPS nie przekazał identyfikatora brygady ani kursu, więc nie można dopasować rozkładu.</div>';return;}
  const today=new Date().toLocaleDateString('sv-SE',{timeZone:'Europe/Warsaw'});
- const cacheKey=(window.transportieCity||'gdansk')+':'+today+':'+String(routeId)+':'+String(service);
+ const cacheKey=city+':'+today+':'+String(routeId)+':'+String(service||'')+':'+String(tripId||'');
  try{
   let data=null;
   const cached=vehicleDutyBrowserCache.get(cacheKey);
@@ -5452,12 +5453,20 @@ async def get_vehicle_route(route_id: str, trip_id: str, lat: float = None, lon:
     if city == "gdynia":
         try:
             feed = await _gdynia_feed()
-            trip = feed["trips"].get(str(trip_id))
+            live_trip_id = str(trip_id or "").strip()
+            static_trip_id = live_trip_id
+            trip = feed["trips"].get(static_trip_id)
+            if not trip and live_trip_id:
+                match = next(((key, row) for key, row in feed["trips"].items()
+                              if str(key).endswith(live_trip_id) or live_trip_id.endswith(str(key))), None)
+                if match:
+                    static_trip_id, trip = match
             if not trip:
-                return {"stops": [], "count": 0, "source": "ZDiZ Gdynia GTFS"}
+                return {"stops": [], "count": 0, "source": "ZDiZ Gdynia GTFS",
+                        "error": "Nie znaleziono kursu GPS w statycznym GTFS Gdyni."}
             route = str(trip.get("route_id") or route_id)
             data = await _gdynia_line_schedule(route)
-            course = next((item for item in data.get("courses", []) if str(item.get("tripId")) == str(trip_id)), None)
+            course = next((item for item in data.get("courses", []) if str(item.get("tripId")) == str(static_trip_id)), None)
             return {"stops": course.get("stops", []) if course else [], "count": len(course.get("stops", [])) if course else 0,
                     "source": "ZDiZ Gdynia GTFS"}
         except Exception as error:
@@ -5855,10 +5864,11 @@ async def get_vehicle_duty(route_id: str, vehicle_service: str, city: str = "gda
             # If GPS did not include a block, resolve it from this live trip_id.
             if trip_id:
                 feed = await _gdynia_feed()
-                trip = feed["trips"].get(str(trip_id))
+                live_trip_id = str(trip_id).strip()
+                trip = feed["trips"].get(live_trip_id)
                 if not trip:
                     trip = next((row for key, row in feed["trips"].items()
-                                 if key.endswith(str(trip_id)) or str(trip_id).endswith(key)), None)
+                                 if str(key).endswith(live_trip_id) or live_trip_id.endswith(str(key))), None)
                 block_id = str((trip or {}).get("block_id") or "").strip()
                 if block_id:
                     return await _gdynia_block_schedule("GDYNIA-" + block_id)
