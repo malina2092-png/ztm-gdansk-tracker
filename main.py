@@ -3133,7 +3133,10 @@ function openVehicleDetails(v){
  const speed=get(v,['speed','speedKmh','velocity']);
  const direction=get(v,['headsign','destination','direction','finalStop','tripHeadsign']);
  const brigade=brigadeFor(v);
- const routeId=get(v,['routeId','route_id']);
+ // GTFS-Realtime in Gdynia may omit route_id even when trip_id is present.
+ // Gdynia endpoints resolve the actual route from trip_id / vehicle block;
+ // keep a non-empty path segment instead of generating a broken // URL.
+ const routeId=get(v,['routeId','route_id'])||(String(window.transportieCity||'gdansk')==='gdynia'?'gdynia':null);
  const tripId=get(v,['tripId','trip_id']);
  const fields=
   vehicleField('Linia',line)+
