@@ -3578,17 +3578,27 @@ function renderSelectedScheduleVariants(){
  }));
 }
 function scheduleStopIsOnDemand(stop,index,variant){
- const routeName=String(selectedScheduleRoute?.routeShortName||'').trim().toUpperCase();
- const isGdansk=String(window.transportieCity||'gdansk')!=='gdynia';
- if(isGdansk&&/^N/.test(routeName)){
-  const normalize=value=>String(value||'').normalize('NFD').replace(/\p{M}/gu,'').toLowerCase().replace(/[^a-z0-9]+/g,' ').trim();
-  const name=normalize(stop.name);
+ // ZTM rule for Gdansk night buses: every intermediate stop is on-demand,
+ // except the five named central/airport stops. Keep Gdynia on its own GTFS flags.
+ const normalize=value=>String(value||'').normalize('NFD').replace(/\p{M}/gu,'').toLowerCase().replace(/[^a-z0-9]+/g,' ').trim();
+ const city=normalize(window.transportieCity||'gdansk').replace(/\s+/g,'');
+ const isGdansk=city!=='gdynia';
+ const rawLine=selectedScheduleRoute?.routeShortName||
+               selectedScheduleRoute?.route_short_name||
+               selectedScheduleRoute?.shortName||'';
+ const lineCode=String(rawLine).toUpperCase().replace(/[^A-Z0-9]/g,'');
+ const gdanskNightLines=new Set(['N1','N2','N3','N4','N5','N6','N8','N9','N14','N16','N78','N89']);
+ if(isGdansk&&gdanskNightLines.has(lineCode)){
+  const name=normalize(stop?.name);
   const exceptions=['dworzec glowny','brama wyzynna','hucisko','wrzeszcz pkp','port lotniczy'];
-  const isException=exceptions.some(item=>name.includes(item));
-  const isTerminal=index===0||index===variant.stops.length-1;
+  const isException=exceptions.some(item=>name===item||name.startsWith(item+' '));
+  const firstStop=normalize(variant?.from);
+  const lastStop=normalize(variant?.to);
+  const isTerminal=index===0||index===variant.stops.length-1||
+                   name===firstStop||name===lastStop;
   return !isTerminal&&!isException;
  }
- return !!stop.onDemand;
+ return !!stop?.onDemand;
 }
 function renderSelectedScheduleStops(){
  const box=document.getElementById('selectedLineSchedule');
