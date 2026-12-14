@@ -5720,6 +5720,39 @@ async def get_vehicle_route(route_id: str, trip_id: str, lat: float = None, lon:
                     static_trip_id = route_choice[0]
                     trip = route_candidates.get(static_trip_id)
 
+            if not trip and vehicle_service and not str(vehicle_service).startswith("GDYNIA-"):
+                # The live vehicle may have a CristalBUS duty assignment rather than a GTFS block.
+                # Use that public duty timetable as a fallback for the vehicle-card route.
+                cristal = await _cristalbus_duty_schedule(str(vehicle_service).strip())
+                cristal_courses = cristal.get("courses", [])
+                if cristal_courses:
+                    route_name = next((str(row.get("route_short_name") or "")
+                                       for row in feed.get("routes", [])
+                                       if str(row.get("route_id") or "") == str(route_id)), "")
+                    matching = [course for course in cristal_courses
+                                if route_name and str(course.get("routeShortName") or "") == route_name]
+                    options = matching or cristal_courses
+                    now_clock = datetime.now(ZoneInfo("Europe/Warsaw")).strftime("%H:%M")
+                    def course_distance(course):
+                        start = str(course.get("startTime") or "99:99")
+                        end = str(course.get("endTime") or "00:00")
+                        if start <= now_clock <= end:
+                            return (0, start)
+                        return (min(abs(_clock_minutes(now_clock) - _clock_minutes(start)),
+                                    abs(_clock_minutes(now_clock) - _clock_minutes(end))), start)
+                    chosen_course = min(options, key=course_distance)
+                    fallback_stops = []
+                    for index, stop in enumerate(chosen_course.get("stops", []), 1):
+                        clock = str(stop.get("time") or "")
+                        fallback_stops.append({
+                            "stopId": "", "code": "", "name": str(stop.get("name") or "Przystanek"),
+                            "time": clock, "scheduledTime": clock, "estimatedTime": clock,
+                            "sequence": index, "lat": None, "lon": None, "isOnDemand": False,
+                        })
+                    if fallback_stops:
+                        return {"stops": fallback_stops, "count": len(fallback_stops),
+                                "currentIndex": 0, "source": "CristalBUS · rozkład brygady",
+                                "direction": chosen_course.get("direction", "")}
             if not trip:
                 return {"stops": [], "count": 0, "source": "ZDiZ Gdynia GTFS",
                         "error": "Nie udało się dopasować aktywnego kursu do bloku pojazdu."}
@@ -6132,6 +6165,12 @@ async def get_vehicle_duty(route_id: str, vehicle_service: str, city: str = "gda
         try:
             service = str(vehicle_service or "").strip()
             block_id = service[len("GDYNIA-"):] if service.startswith("GDYNIA-") else ""
+            # Live Gdynia vehicles are enriched with the operator's current duty
+            # from CristalBUS. Prefer that exact assignment over guessing a GTFS block.
+            if service and not service.startswith("GDYNIA-"):
+                cristal = await _cristalbus_duty_schedule(service)
+                if cristal.get("courses"):
+                    return cristal
             if not block_id and trip_id:
                 feed = await _gdynia_feed()
                 live_id = str(trip_id).strip()
