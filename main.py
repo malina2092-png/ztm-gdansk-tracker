@@ -3560,18 +3560,30 @@ function setScheduleView(view){
 function scheduleVariantLabel(variant){
  return 'Z: '+variant.from+' → DO: '+variant.to;
 }
-function renderSelectedScheduleVariants(){
+function renderSelectedScheduleVariants(filter=''){
  const box=document.getElementById('selectedLineSchedule');
  if(!box||!selectedScheduleRoute)return;
  setScheduleView('variants');
- const cards=selectedScheduleVariants.map((variant,index)=>
+ const query=String(filter||'').trim().toLocaleLowerCase('pl');
+ const matches=selectedScheduleVariants.map((variant,index)=>({variant,index}))
+  .filter(({variant})=>!query||scheduleVariantLabel(variant).toLocaleLowerCase('pl').includes(query)||
+   variant.stops.some(stop=>String(stop.name||'').toLocaleLowerCase('pl').includes(query)));
+ const cards=matches.map(({variant,index})=>
   '<button type="button" class="schedule-direction-card schedule-variant-choice" data-schedule-variant="'+index+'">'+
    '<small>WARIANT TRASY</small><h4>'+safe(scheduleVariantLabel(variant))+'</h4>'+
-   '<span>'+variant.stops.length+' przystanków</span></button>'
+   '<span>'+variant.stops.length+' przystanków · '+variant.courseCount+' kursów</span></button>'
  ).join('');
  box.innerHTML='<button type="button" class="schedule-back" onclick="closeSelectedSchedule()">← Wróć do listy linii</button>'+
-  '<div class="schedule-line-title"><h3>Linia '+safe(selectedScheduleRoute.routeShortName)+'</h3><span class="schedule-date-label">Wybierz wariant · '+safe(selectedScheduleDateLabel)+'</span></div>'+
-  (cards?'<div class="schedule-directions-grid">'+cards+'</div>':'<div class="empty">Brak wariantów w rozkładzie na wybrany dzień.</div>');
+  '<div class="schedule-line-title"><h3>Linia '+safe(selectedScheduleRoute.routeShortName)+'</h3><span class="schedule-date-label">Wybierz kierunek / wariant · '+safe(selectedScheduleDateLabel)+'</span></div>'+
+  '<label class="schedule-variant-search-wrap" style="display:block;margin:12px 0 10px">'+
+   '<span style="display:block;font-size:11px;font-weight:800;letter-spacing:.6px;color:var(--muted);margin:0 0 6px">WYSZUKAJ WARIANT LUB PRZYSTANEK</span>'+
+   '<input id="scheduleVariantSearch" type="search" autocomplete="off" placeholder="Wpisz kierunek lub nazwę przystanku…" value="'+safe(filter)+'" style="width:100%;box-sizing:border-box;min-height:44px;padding:10px 13px;border:1px solid var(--line);border-radius:9px;background:var(--surface);color:var(--ink);font:inherit">'+
+  '</label>'+
+  '<div class="schedule-variant-results" style="display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px">'+
+   (cards||'<div class="empty" style="grid-column:1/-1">'+(selectedScheduleVariants.length?'Brak wariantów pasujących do wyszukiwania.':'Brak wariantów w rozkładzie na wybrany dzień.')+'</div>')+
+  '</div>';
+ const search=box.querySelector('#scheduleVariantSearch');
+ if(search)search.addEventListener('input',()=>renderSelectedScheduleVariants(search.value));
  box.querySelectorAll('[data-schedule-variant]').forEach(button=>button.addEventListener('click',()=>{
   const index=Number(button.getAttribute('data-schedule-variant'));
   if(selectedScheduleVariants[index]){selectedScheduleVariantIndex=index;renderSelectedScheduleStops();}
@@ -3657,7 +3669,9 @@ async function selectScheduleLine(routeId){
    if(!stops.length)return;
    const from=String(stops[0].name||'Początek trasy');
    const to=String(stops[stops.length-1].name||course.direction||'Koniec trasy');
-   const key=String(stops[0].stopId||stops[0].stop_id||from)+'|'+String(stops[stops.length-1].stopId||stops[stops.length-1].stop_id||to);
+   // A route variant is the complete ordered passenger-stop sequence,
+   // not merely a pair of endpoints (different branches can share terminals).
+   const key=stops.map(stop=>String(stop.stopId||stop.stop_id||stop.name||'').trim()).join('>');
    if(!variants.has(key))variants.set(key,{from,to,stops:new Map(),courseCount:0});
    const variant=variants.get(key);variant.courseCount++;
    stops.forEach((stop,index)=>{
