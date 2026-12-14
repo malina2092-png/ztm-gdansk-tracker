@@ -5053,6 +5053,10 @@ class _CristalBusTableParser(HTMLParser):
         if not data:
             return
         self.text_parts.append(data)
+        # Some CristalBUS timetable layouts place the course heading outside
+        # the table row; preserve it in document order for the same parser.
+        if not self.in_cell and re.search(r"Kurs\s+nr\s*\d+", data, re.I):
+            self.rows.append([{"text": " ".join(data.split()), "links": []}])
         if self.in_cell and self.cell is not None:
             self.cell.append(data)
 
