@@ -4823,8 +4823,11 @@ async def get_vehicle_route(route_id: str, trip_id: str, lat: float = None, lon:
     """Return the ordered passenger stops and timetable times for the exact live trip."""
     global _stops_in_trips_cache, _stops_in_trips_loaded_at, _stops_cache, _stops_loaded_at
     try:
-        async with httpx.AsyncClient(timeout=35, follow_redirects=True) as client:
-            if not _stops_in_trips_cache or time.time() - _stops_in_trips_loaded_at > 86400:
+        async with httpx.AsyncClient(timeout=httpx.Timeout(22.0, connect=5.0), follow_redirects=True) as client:
+            need_trip_stops = not _stops_in_trips_cache or time.time() - _stops_in_trips_loaded_at > 86400
+            need_stops = not _stops_cache or time.time() - _stops_loaded_at > 86400
+
+            async def fetch_trip_stops():
                 response = await client.get(STOPS_IN_TRIPS_URL)
                 response.raise_for_status()
                 raw = response.json()
@@ -4832,33 +4835,41 @@ async def get_vehicle_route(route_id: str, trip_id: str, lat: float = None, lon:
                 if isinstance(raw, dict):
                     records = raw.get("stopsInTrip") or raw.get("results") or raw.get("data") or []
                     if not records:
-                        dated = [
-                            (key, value.get("stopsInTrip"))
-                            for key, value in raw.items()
-                            if isinstance(value, dict) and isinstance(value.get("stopsInTrip"), list)
-                        ]
+                        dated = [(key, value.get("stopsInTrip")) for key, value in raw.items()
+                                 if isinstance(value, dict) and isinstance(value.get("stopsInTrip"), list)]
                         if dated:
                             records = sorted(dated, key=lambda entry: entry[0])[-1][1]
-                _stops_in_trips_cache = _trim_records_in_place(records, _STOPS_IN_TRIPS_FIELDS)
-                _stops_in_trips_loaded_at = time.time()
+                return _trim_records_in_place(records, _STOPS_IN_TRIPS_FIELDS)
 
-            if not _stops_cache or time.time() - _stops_loaded_at > 86400:
-                stops_response = await client.get(STOPS_URL)
-                stops_response.raise_for_status()
-                stop_raw = stops_response.json()
-                stop_records = stop_raw if isinstance(stop_raw, list) else []
-                if isinstance(stop_raw, dict):
-                    stop_records = stop_raw.get("stops") or stop_raw.get("results") or stop_raw.get("data") or []
-                    if not stop_records:
-                        dated = [
-                            (key, value.get("stops"))
-                            for key, value in stop_raw.items()
-                            if isinstance(value, dict) and isinstance(value.get("stops"), list)
-                        ]
+            async def fetch_stops():
+                response = await client.get(STOPS_URL)
+                response.raise_for_status()
+                raw = response.json()
+                records = raw if isinstance(raw, list) else []
+                if isinstance(raw, dict):
+                    records = raw.get("stops") or raw.get("results") or raw.get("data") or []
+                    if not records:
+                        dated = [(key, value.get("stops")) for key, value in raw.items()
+                                 if isinstance(value, dict) and isinstance(value.get("stops"), list)]
                         if dated:
-                            stop_records = sorted(dated, key=lambda entry: entry[0])[-1][1]
-                _stops_cache = _trim_records_in_place(stop_records, _STOPS_FIELDS)
-                _stops_loaded_at = time.time()
+                            records = sorted(dated, key=lambda entry: entry[0])[-1][1]
+                return _trim_records_in_place(records, _STOPS_FIELDS)
+
+            tasks = []
+            if need_trip_stops:
+                tasks.append(fetch_trip_stops())
+            if need_stops:
+                tasks.append(fetch_stops())
+            if tasks:
+                loaded = await asyncio.gather(*tasks)
+                offset = 0
+                if need_trip_stops:
+                    _stops_in_trips_cache = loaded[offset]
+                    _stops_in_trips_loaded_at = time.time()
+                    offset += 1
+                if need_stops:
+                    _stops_cache = loaded[offset]
+                    _stops_loaded_at = time.time()
 
         stop_lookup = {}
         for stop in _stops_cache:
