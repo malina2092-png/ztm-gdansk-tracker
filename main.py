@@ -3693,7 +3693,7 @@ async function updateVehicles(){
  vehiclesUpdateInFlight=true;
  try{
   setGpsConnectionStatus("connecting");
-  const response=await fetch('/api/live',{cache:'no-store'});
+  const response=await fetch('/api/live?city='+encodeURIComponent(requestedCity||'gdansk'),{cache:'no-store'});
   const data=await response.json();
   if(requestedCity!==window.transportieCity)return;
   if(!response.ok||data.error)throw new Error(data.error||('Błąd API GPS ('+response.status+')'));
