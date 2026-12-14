@@ -53,6 +53,7 @@ _gdansk_stops_lock = asyncio.Lock()
 _stops_in_trips_cache = []
 _stops_in_trips_loaded_at = 0
 _stop_times_cache = {}
+_vehicle_duty_schedule_cache = {}
 _vehicle_db = {}
 _vehicle_db_loaded_at = 0
 # Today's live duty history, observed by the server (Europe/Warsaw).
@@ -4030,20 +4031,32 @@ async def get_all_vehicle_sessions():
 
     route_ids = sorted({str(row.get("routeId") or "") for row in rows if row.get("routeId")})
     schedules = {}
-    # Pobieraj rozkłady kilku tras równolegle. Poprzednia wersja odpytowała
-    # każdą linię po kolei, więc zimny cache potrafił blokować panel przez długi czas.
-    schedule_semaphore = asyncio.Semaphore(6)
+    # Cache'ujemy wyłącznie godziny pierwszego i ostatniego przystanku
+    # każdej brygady. Pełne stopTimes dla wielu tras niepotrzebnie
+    # zużywały RAM i przez limit jednego wpisu były stale pobierane od nowa.
+    schedule_semaphore = asyncio.Semaphore(8)
+
+    def parse_schedule_minutes(value):
+        if value is None:
+            return None
+        match = re.search(r"(\\d{1,2}):(\\d{2})(?::\\d{2})?", str(value).strip())
+        if not match:
+            return None
+        hour, minute = int(match.group(1)), int(match.group(2))
+        return hour * 60 + minute if hour <= 47 and minute <= 59 else None
+
+    def format_schedule_minutes(value):
+        return "{:02d}:{:02d}".format((value // 60) % 24, value % 60)
 
     async def load_route_schedule(route_id, client):
         cache_key = today + ":" + route_id
-        cached = _stop_times_cache.get(cache_key)
+        cached = _vehicle_duty_schedule_cache.get(cache_key)
         if cached and time.time() - cached.get("loaded_at", 0) <= 1800:
-            return route_id, cached.get("records", [])
+            return route_id, cached.get("services", {})
         async with schedule_semaphore:
-            # Ponownie sprawdź cache po wejściu do semafora.
-            cached = _stop_times_cache.get(cache_key)
+            cached = _vehicle_duty_schedule_cache.get(cache_key)
             if cached and time.time() - cached.get("loaded_at", 0) <= 1800:
-                return route_id, cached.get("records", [])
+                return route_id, cached.get("services", {})
             try:
                 response = await client.get(
                     "https://ckan2.multimediagdansk.pl/stopTimes",
@@ -4066,14 +4079,64 @@ async def get_all_vehicle_sessions():
                                            value.get("results") or [])
                                 if records:
                                     break
-                _store_stop_times_cache(cache_key, records)
-                cached = _stop_times_cache.get(cache_key)
-                return route_id, cached.get("records", []) if cached else []
+
+                summaries = {}
+                for item in records:
+                    if not isinstance(item, dict):
+                        continue
+                    service = str(item.get("busServiceName") or item.get("bus_service_name") or
+                                  item.get("vehicleService") or item.get("vehicle_service") or "").strip()
+                    if not service:
+                        continue
+                    try:
+                        sequence = int(float(item.get("stopSequence", item.get("stop_sequence", 0)) or 0))
+                    except (TypeError, ValueError):
+                        sequence = 0
+                    departure = parse_schedule_minutes(item.get("departureTime") or item.get("departure_time"))
+                    arrival = parse_schedule_minutes(item.get("arrivalTime") or item.get("arrival_time"))
+                    summary = summaries.setdefault(service, {
+                        "first_sequence": sequence, "last_sequence": sequence,
+                        "first_departure": None, "last_arrival": None,
+                    })
+                    if sequence < summary["first_sequence"]:
+                        summary["first_sequence"] = sequence
+                        summary["first_departure"] = departure
+                    elif sequence == summary["first_sequence"] and departure is not None:
+                        old = summary["first_departure"]
+                        summary["first_departure"] = departure if old is None else min(old, departure)
+                    if sequence > summary["last_sequence"]:
+                        summary["last_sequence"] = sequence
+                        summary["last_arrival"] = arrival
+                    elif sequence == summary["last_sequence"] and arrival is not None:
+                        old = summary["last_arrival"]
+                        summary["last_arrival"] = arrival if old is None else max(old, arrival)
+                    if summary["first_departure"] is None and sequence == summary["first_sequence"]:
+                        summary["first_departure"] = departure
+                    if summary["last_arrival"] is None and sequence == summary["last_sequence"]:
+                        summary["last_arrival"] = arrival
+
+                compact = {
+                    service: {
+                        "startedAt": format_schedule_minutes(item["first_departure"]) if item["first_departure"] is not None else "—",
+                        "endedAt": format_schedule_minutes(item["last_arrival"]) if item["last_arrival"] is not None else "—",
+                        "scheduledTimesFromZtm": item["first_departure"] is not None or item["last_arrival"] is not None,
+                    }
+                    for service, item in summaries.items()
+                }
+                _vehicle_duty_schedule_cache[cache_key] = {
+                    "loaded_at": time.time(), "services": compact
+                }
+                if len(_vehicle_duty_schedule_cache) > 100:
+                    oldest = sorted(
+                        _vehicle_duty_schedule_cache,
+                        key=lambda key: _vehicle_duty_schedule_cache[key].get("loaded_at", 0)
+                    )[:-100]
+                    for old_key in oldest:
+                        _vehicle_duty_schedule_cache.pop(old_key, None)
+                return route_id, compact
             except Exception as error:
                 print("[VEHICLE-SESSIONS-ALL] timetable " + route_id + " failed: " + str(error)[:120])
-                # Przy chwilowej awarii ZTM zachowaj poprzedni rozkład zamiast
-                # blokować lub czyścić całą tabelę pojazdów.
-                return route_id, cached.get("records", []) if cached else []
+                return route_id, cached.get("services", {}) if cached else {}
 
     try:
         async with httpx.AsyncClient(timeout=httpx.Timeout(14.0, connect=5.0), follow_redirects=True) as client:
@@ -4084,45 +4147,14 @@ async def get_all_vehicle_sessions():
     except Exception as error:
         print("[VEHICLE-SESSIONS-ALL] timetable lookup failed: " + str(error)[:160])
 
-    def parse_minutes(value):
-        if value is None:
-            return None
-        match = re.search(r"(\d{1,2}):(\d{2})(?::\d{2})?", str(value).strip())
-        if not match:
-            return None
-        hour, minute = int(match.group(1)), int(match.group(2))
-        return hour * 60 + minute if hour <= 47 and minute <= 59 else None
-
-    def format_minutes(value):
-        return "{:02d}:{:02d}".format((value // 60) % 24, value % 60)
-
     for row in rows:
         service = str(row.get("vehicleService") or "").strip()
         route_id = str(row.get("routeId") or "")
-        course_times = []
-        for item in schedules.get(route_id, []):
-            if not isinstance(item, dict):
-                continue
-            item_service = str(item.get("busServiceName") or item.get("bus_service_name") or
-                               item.get("vehicleService") or item.get("vehicle_service") or "").strip()
-            if item_service != service:
-                continue
-            try:
-                sequence = int(float(item.get("stopSequence", item.get("stop_sequence", 0)) or 0))
-            except (TypeError, ValueError):
-                sequence = 0
-            departure = parse_minutes(item.get("departureTime") or item.get("departure_time"))
-            arrival = parse_minutes(item.get("arrivalTime") or item.get("arrival_time"))
-            if departure is not None or arrival is not None:
-                course_times.append((sequence, departure, arrival))
-        if course_times:
-            first_sequence = min(item[0] for item in course_times)
-            last_sequence = max(item[0] for item in course_times)
-            first_departures = [item[1] for item in course_times if item[0] == first_sequence and item[1] is not None]
-            last_arrivals = [item[2] for item in course_times if item[0] == last_sequence and item[2] is not None]
-            row["startedAt"] = format_minutes(min(first_departures)) if first_departures else "—"
-            row["endedAt"] = format_minutes(max(last_arrivals)) if last_arrivals else "—"
-            row["scheduledTimesFromZtm"] = bool(first_departures or last_arrivals)
+        summary = schedules.get(route_id, {}).get(service)
+        if summary:
+            row["startedAt"] = summary["startedAt"]
+            row["endedAt"] = summary["endedAt"]
+            row["scheduledTimesFromZtm"] = summary["scheduledTimesFromZtm"]
         else:
             row["startedAt"] = "—"
             row["endedAt"] = "—"
