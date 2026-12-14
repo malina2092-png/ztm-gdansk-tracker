@@ -2615,11 +2615,27 @@ body.panel-open #panelBack{display:grid!important;place-items:center!important;v
 .city-switch select{max-width:118px;border:0;outline:0;background:transparent;color:inherit;font:inherit;font-size:13px;font-weight:800}
 .city-switch select option{color:#17251e;background:#fff}
 @media(max-width:600px){header{gap:7px!important}.city-switch{padding:5px 7px;gap:4px}.city-switch label{display:none}.city-switch select{max-width:92px;font-size:12px}.brand .subtitle{font-size:10px}}
+
+/* Wybór miasta obok stałego logo na górnym pasku */
+#mapTopBar{justify-content:flex-start!important;gap:12px!important}
+#mapTopBar .topbar-city-picker{
+ margin-left:0!important;max-width:170px!important;width:auto!important;
+ min-width:118px!important;padding:8px 30px 8px 11px!important;
+ border:1px solid #53615b!important;border-radius:10px!important;
+ background:#303735!important;color:#f4f6f5!important;
+ font:750 14px/1.2 Inter,-apple-system,BlinkMacSystemFont,"Segoe UI",Arial,sans-serif!important;
+ outline:none!important;cursor:pointer!important;
+}
+#mapTopBar .topbar-city-picker option{background:#242b28!important;color:#f4f6f5!important}
+:root[data-theme="light"] #mapTopBar .topbar-city-picker{background:#303735!important;color:#f4f6f5!important;border-color:#53615b!important}
+:root[data-theme="christmas"] #mapTopBar .topbar-city-picker{background:#174a34!important;color:#effff2!important;border-color:#4b8062!important}
+@media(max-width:520px){#mapTopBar .topbar-city-picker{min-width:108px!important;max-width:138px!important;font-size:13px!important;padding:8px 25px 8px 9px!important}}
+
 </style>
 </head>
 <body class="menu-closed">
 
-<div id="mapTopBar" role="banner"><span class="map-brand-logo" aria-hidden="true"><img class="transportie-logo-img" src="/transportie-icon.png?v=6" alt=""></span><strong>Transportie</strong></div>
+<div id="mapTopBar" role="banner"><span class="map-brand-logo" aria-hidden="true"><img class="transportie-logo-img" src="/transportie-icon.png?v=6" alt=""></span><select id="transportieCity" class="topbar-city-picker" aria-label="Wybierz miasto" onchange="changeTransportieCity(this.value)"><option value="gdansk">Gdańsk</option><option value="gdynia">Gdynia</option></select></div>
 <button id="menuToggle" onclick="toggleMenu()" aria-label="Otwórz lub zamknij menu">☰</button>
 <button id="panelBack" type="button" onclick="goBackPanel()" aria-label="Wróć do poprzedniego panelu" title="Wróć">‹</button>\n
 
@@ -2627,7 +2643,6 @@ body.panel-open #panelBack{display:grid!important;place-items:center!important;v
 <button id="myLocation" onclick="locateUser()" aria-label="Pokaż moją lokalizację"><span class="loc-icon" aria-hidden="true"><svg viewBox="0 0 32 32" width="27" height="27" fill="none" xmlns="http://www.w3.org/2000/svg"><circle cx="16" cy="16" r="9" stroke="currentColor" stroke-width="2.2"/><circle cx="16" cy="16" r="3.2" fill="currentColor"/><path d="M16 2.5v6M16 23.5v6M2.5 16h6M23.5 16h6" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"/></svg></span></button>
 <header>
  <div class="brand"><div class="logo"><img class="transportie-logo-img" src="/transportie-icon.png?v=6" alt="Transportie"></div><div><h1>Transportie</h1><div class="subtitle">Gdańsk · tracker komunikacji miejskiej</div></div></div>
- <div class="city-switch"><label for="transportieCity">Miasto</label><select id="transportieCity" aria-label="Wybierz miasto" onchange="changeTransportieCity(this.value)"><option value="gdansk">Gdańsk</option><option value="gdynia">Gdynia</option></select></div>
  <div class="live-pill"><span class="dot"></span><span id="connection">Łączenie z GPS</span></div>
 </header>
 <nav>
