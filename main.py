@@ -3581,7 +3581,7 @@ function scheduleStopIsOnDemand(stop,index,variant){
  const routeName=String(selectedScheduleRoute?.routeShortName||'').trim().toUpperCase();
  const isGdansk=String(window.transportieCity||'gdansk')!=='gdynia';
  if(isGdansk&&/^N/.test(routeName)){
-  const normalize=value=>String(value||'').normalize('NFD').replace(/\\p{M}/gu,'').toLowerCase().replace(/[^a-z0-9]+/g,' ').trim();
+  const normalize=value=>String(value||'').normalize('NFD').replace(/\p{M}/gu,'').toLowerCase().replace(/[^a-z0-9]+/g,' ').trim();
   const name=normalize(stop.name);
   const exceptions=['dworzec glowny','brama w yzynna','brama wyzynna','hucisko','wrzeszcz pkp','port lotniczy'];
   const isException=exceptions.some(item=>name===item||name.startsWith(item+' '));
