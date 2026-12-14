@@ -6049,11 +6049,9 @@ async def _gdansk_gtfs_line_schedule(route_id, date=""):
     today_gtfs = service_date.strftime("%Y%m%d")
     weekday = ("monday", "tuesday", "wednesday", "thursday",
                "friday", "saturday", "sunday")[service_date.weekday()]
-    routes, stops, trips, stop_times, calendar, exceptions = await asyncio.gather(
-        _gdansk_gtfs_table("routes.txt"),
+    stops, trips, calendar, exceptions = await asyncio.gather(
         _gdansk_gtfs_table("stops.txt"),
         _gdansk_gtfs_table("trips.txt"),
-        _gdansk_gtfs_table("stop_times.txt"),
         _gdansk_gtfs_table("calendar.txt"),
         _gdansk_gtfs_table("calendar_dates.txt"),
     )
@@ -6082,22 +6080,29 @@ async def _gdansk_gtfs_line_schedule(route_id, date=""):
         if trip_id:
             wanted_trips[trip_id] = trip
     grouped = {}
-    for row in stop_times:
-        trip_id = str(row.get("trip_id") or "")
-        if trip_id not in wanted_trips:
-            continue
-        clock = str(row.get("departure_time") or row.get("arrival_time") or "").strip()
-        if not clock:
-            continue
-        try:
-            sequence = int(float(row.get("stop_sequence") or 0))
-        except (TypeError, ValueError):
-            sequence = 0
-        sid = str(row.get("stop_id") or "")
-        grouped.setdefault(trip_id, []).append({
-            "stopId": sid, "name": stop_names.get(sid, "Przystanek"),
-            "time": clock[:5], "sequence": sequence, "note": "", "onDemand": False,
-        })
+    # Stream the large stop_times table instead of materializing it in RAM.
+    with zipfile.ZipFile(io.BytesIO(_gtfs_feed_bytes)) as zf:
+        actual = next((name for name in zf.namelist()
+                       if name == "stop_times.txt" or name.endswith("/stop_times.txt")), None)
+        if not actual:
+            raise ValueError("W pliku GTFS brakuje tabeli stop_times.txt")
+        with zf.open(actual) as raw:
+            for row in csv.DictReader(io.TextIOWrapper(raw, encoding="utf-8-sig", newline="")):
+                trip_id = str(row.get("trip_id") or "")
+                if trip_id not in wanted_trips:
+                    continue
+                clock = str(row.get("departure_time") or row.get("arrival_time") or "").strip()
+                if not clock:
+                    continue
+                try:
+                    sequence = int(float(row.get("stop_sequence") or 0))
+                except (TypeError, ValueError):
+                    sequence = 0
+                sid = str(row.get("stop_id") or "")
+                grouped.setdefault(trip_id, []).append({
+                    "stopId": sid, "name": stop_names.get(sid, "Przystanek"),
+                    "time": clock[:5], "sequence": sequence, "note": "", "onDemand": False,
+                })
     courses = []
     for trip_id, course_stops in grouped.items():
         course_stops.sort(key=lambda item: item["sequence"])
