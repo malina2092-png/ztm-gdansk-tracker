@@ -3062,10 +3062,10 @@ overlay.classList.add('open');
  vehicleRouteStopsTimer=setInterval(()=>{
   if(String(selectedVehicleCode)!==String(v.vehicleCode||''))return;
   const latest=Array.isArray(vehicles)?vehicles.find(item=>String(item.vehicleCode||'')===String(v.vehicleCode||'')):null;
-  if(latest)loadVehicleRouteStops(routeId,tripId,selectedVehicleCode,latest);
+  if(latest)loadVehicleRouteStops(routeId,tripId,selectedVehicleCode,latest,true);
  },15000);
 }
-async function loadVehicleRouteStops(routeId,tripId,vehicleCode,vehicle){
+async function loadVehicleRouteStops(routeId,tripId,vehicleCode,vehicle,forceRefresh=false){
  const box=document.getElementById('vehicleRouteStops');
  if(!box)return;
  vehicleRouteStopsInFlight=true;
@@ -3085,7 +3085,7 @@ async function loadVehicleRouteStops(routeId,tripId,vehicleCode,vehicle){
   const routeCacheKey=String(routeId)+':'+String(tripId)+':'+String(vehicleCode);
   let data=null;
   const cachedRoute=vehicleRouteDataCache.get(routeCacheKey);
-  if(cachedRoute&&Date.now()-cachedRoute.at<10000){data=cachedRoute.data;}
+  if(cachedRoute&&!forceRefresh&&Date.now()-cachedRoute.at<60000){data=cachedRoute.data;}
   else{
    let request=vehicleRouteDataInflight.get(routeCacheKey);
    if(!request){
