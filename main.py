@@ -2564,6 +2564,52 @@ body.panel-open #panelBack{display:grid!important;place-items:center!important;v
  .stop-board-clock{font-size:14px}
  .stop-board-map{font-size:11px;padding:3px 5px}
 }
+
+/* Końcowa poprawka przewijania: każda zakładka ma pełny, niezależny scroll
+   i dodatkowy zapas na dole, aby ostatni rekord nie chował się pod nawigacją. */
+@media(max-width:850px){
+ html body main>section:not(#mapa).active{
+  display:block!important;
+  height:100%!important;
+  min-height:0!important;
+  max-height:100%!important;
+  overflow-x:hidden!important;
+  overflow-y:auto!important;
+  -webkit-overflow-scrolling:touch!important;
+  overscroll-behavior-y:contain!important;
+  touch-action:pan-y!important;
+  padding-bottom:calc(132px + env(safe-area-inset-bottom,0px))!important;
+  scroll-padding-bottom:calc(132px + env(safe-area-inset-bottom,0px))!important;
+ }
+ html body main>section:not(#mapa).active .surface,
+ html body main>section:not(#mapa).active .schedule-browser,
+ html body main>section:not(#mapa).active #selectedLineSchedule{
+  min-height:0!important;
+  overflow:visible!important;
+ }
+ #rozklady.active{
+  bottom:calc(66px + env(safe-area-inset-bottom,0px))!important;
+  padding-bottom:calc(132px + env(safe-area-inset-bottom,0px))!important;
+  -webkit-overflow-scrolling:touch!important;
+ }
+ #rozklady .schedule-stop-list{padding-bottom:28px!important}
+}
+@media(min-width:851px){
+ html body main>section:not(#mapa).active{
+  overflow-x:hidden!important;overflow-y:auto!important;
+  -webkit-overflow-scrolling:touch!important;
+  padding-bottom:52px!important;
+ }
+}
+#rozklady .schedule-stop-label{
+ display:block!important;
+ min-width:0;
+ padding:2px 0;
+ text-align:left;
+ overflow-wrap:anywhere;
+ line-height:1.4;
+}
+
 </style>
 </head>
 <body class="menu-closed">
@@ -3380,7 +3426,7 @@ function renderSelectedScheduleStops(){
  setScheduleView('stops');
  const stopsMarkup=variant.stops.map((stop,stopIndex)=>
   '<button type="button" class="schedule-stop-choice" data-schedule-stop-index="'+stopIndex+'">'+
-   '<span class="schedule-stop-sequence">'+(stopIndex+1)+'</span><span>'+safe(stop.name)+'</span>'+
+   '<span class="schedule-stop-label">'+(stopIndex+1)+'. '+safe(stop.name)+'</span>'+
    (stop.onDemand?'<small class="schedule-demand-mark">N/Ż</small>':'')+'</button>'
  ).join('');
  box.innerHTML='<button type="button" class="schedule-back" onclick="renderSelectedScheduleVariants()">← Wróć do wyboru wariantu</button>'+
