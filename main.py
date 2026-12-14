@@ -2741,7 +2741,7 @@ applyTheme();
 let fleetDatabaseRows=[];
 async function loadFleetDatabase(force){const status=document.getElementById('fleetDatabaseStatus'),box=document.getElementById('fleetDatabaseTable');if(!status||!box)return;status.textContent='Pobieranie oficjalnej bazy pojazdów ZTM…';if(force)box.innerHTML='';try{const response=await fetch('/api/fleet',{cache:force?'no-store':'default'});const data=await response.json();if(!response.ok||data.error)throw new Error(data.error||'Błąd pobierania bazy');fleetDatabaseRows=Array.isArray(data.vehicles)?data.vehicles:[];status.textContent='Pojazdy w bazie: '+fleetDatabaseRows.length+' · Źródło: '+(data.source||'ZTM Gdańsk')+' · Aktualizacja: '+(data.lastUpdate||'brak informacji');renderFleetDatabase();}catch(error){status.textContent='Nie udało się pobrać bazy pojazdów: '+error.message;box.innerHTML='<div class="empty">Dane źródłowe są chwilowo niedostępne. Spróbuj ponownie później.</div>';}}
 function renderFleetDatabase(){const box=document.getElementById('fleetDatabaseTable');if(!box)return;const q=(document.getElementById('fleetDatabaseSearch')?.value||'').trim().toLowerCase();const rows=fleetDatabaseRows.filter(v=>Object.values(v).some(x=>x!=null&&String(x).toLowerCase().includes(q)));if(!rows.length){box.innerHTML='<div class="empty">Brak pojazdów pasujących do wyszukiwania.</div>';return;}const val=(v,keys)=>{for(const k of keys){if(v[k]!=null&&String(v[k]).trim()!=='')return String(v[k]);}return '—';};box.innerHTML='<div class="table-wrap"><table><thead><tr><th>Nr taborowy</th><th>Marka / model</th><th>Przewoźnik</th><th>Typ</th><th>Rok</th></tr></thead><tbody>'+rows.map(v=>'<tr><td><b>#'+safe(val(v,['vehicleCode','fleetNumber','fleet','number']))+'</b></td><td>'+safe([val(v,['brand','make','manufacturer']) ,val(v,['model','vehicleModel'])].filter(x=>x!=='—').join(' ')||'—')+'</td><td>'+safe(val(v,['carrier','carrirer','operator']))+'</td><td>'+safe(val(v,['vehicleType','type','category']))+'</td><td>'+safe(val(v,['productionYear','year','manufactureYear']))+'</td></tr>').join('')+'</tbody></table></div>';}const panelHistory=[];
-function showSection(id,button,fromHistory=false){const currentPanel=document.querySelector('main section.active');if(!fromHistory&&currentPanel&&currentPanel.id!==id){panelHistory.push(currentPanel.id);if(panelHistory.length>30)panelHistory.shift();}document.body.classList.toggle('map-controls-hidden',id!=='mapa');document.querySelectorAll('main section').forEach(s=>s.classList.remove('active'));document.querySelectorAll('nav button').forEach(b=>b.classList.remove('active'));document.getElementById(id).classList.add('active');document.body.classList.toggle('panel-open',id!=='mapa');if(typeof syncPanelBack==='function')syncPanelBack();if(button)button.classList.add('active');if(window.innerWidth<=850){document.body.classList.add('menu-closed');document.body.classList.remove('mobile-menu-open');document.querySelectorAll('#bottomNav button').forEach(b=>b.classList.toggle('active',b.getAttribute('onclick')&&b.getAttribute('onclick').includes("'"+id+"'")));}if(id==='mapa'&&map)setTimeout(()=>map.invalidateSize(),180);if(id==='ulubione')renderFavorites();if(id==='wyjechalo')loadDepartedSessions();if(id==='komunikaty')loadAnnouncements();if(id==='baza')loadFleetDatabase(false);if(id==='konto')refreshAccount();if(id==='rozklady'){const picker=document.getElementById('scheduleDate');if(picker&&!picker.value)picker.value=new Date().toLocaleDateString('en-CA',{timeZone:'Europe/Warsaw'});loadScheduleAlerts();loadScheduleRoutes();}if(id==='linia'){loadVehicleLines();}if(id==='odjazdy'){if(!allStops.length)loadStops();}}
+function showSection(id,button,fromHistory=false){const currentPanel=document.querySelector('main section.active');if(!fromHistory&&currentPanel&&currentPanel.id!==id){panelHistory.push(currentPanel.id);if(panelHistory.length>30)panelHistory.shift();}document.body.classList.toggle('map-controls-hidden',id!=='mapa');document.querySelectorAll('main section').forEach(s=>s.classList.remove('active'));document.querySelectorAll('nav button').forEach(b=>b.classList.remove('active'));document.getElementById(id).classList.add('active');document.body.classList.toggle('panel-open',id!=='mapa');if(typeof syncPanelBack==='function')syncPanelBack();if(button)button.classList.add('active');if(window.innerWidth<=850){document.body.classList.add('menu-closed');document.body.classList.remove('mobile-menu-open');document.querySelectorAll('#bottomNav button').forEach(b=>b.classList.toggle('active',b.getAttribute('onclick')&&b.getAttribute('onclick').includes("'"+id+"'")));}if(id==='mapa'&&map)setTimeout(()=>map.invalidateSize(),180);if(id==='ulubione')renderFavorites();if(id==='wyjechalo')loadDepartedSessions(true);if(id==='komunikaty')loadAnnouncements();if(id==='baza')loadFleetDatabase(false);if(id==='konto')refreshAccount();if(id==='rozklady'){const picker=document.getElementById('scheduleDate');if(picker&&!picker.value)picker.value=new Date().toLocaleDateString('en-CA',{timeZone:'Europe/Warsaw'});loadScheduleAlerts();loadScheduleRoutes();}if(id==='linia'){loadVehicleLines();}if(id==='odjazdy'){if(!allStops.length)loadStops();}}
  window.showSection=showSection;
 function goBackPanel(){const target=panelHistory.pop()||'mapa';showSection(target,null,true);}
 window.goBackPanel=goBackPanel;
@@ -3453,8 +3453,26 @@ function getWarsawClock(){return new Intl.DateTimeFormat('pl-PL',{timeZone:'Euro
 setInterval(()=>{const now=getWarsawClock();document.querySelectorAll('[data-session-current-time]').forEach(node=>{node.textContent=now;});},1000);
 function safe(value){return String(value==null?'—':value).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));}
 function table(rows,emptyText){if(!rows.length)return '<div class="empty">'+safe(emptyText)+'</div>';return '<div class="table-wrap"><table><thead><tr><th>Tabor</th><th>Linia</th><th>Brygada</th><th>Przewoźnik</th><th>Akcja</th></tr></thead><tbody>'+rows.map(v=>'<tr><td><button type="button" class="departure-fleet" data-course-vehicle="'+safe(v.vehicleCode)+'">#'+safe(v.vehicleCode)+'</button></td><td><span class="tag">'+safe(v.routeShortName)+'</span></td><td>'+safe(brigadeFor(v))+'</td><td>'+safe(v.carrier)+'</td><td><button class="secondary" data-favorite="'+safe(v.vehicleCode)+'">☆ Ulubione</button></td></tr>').join('')+'</tbody></table></div>';}
-let departedSessions=[];let departedCarrier='GAiT';let departedSessionsLoaded=false;let departedSessionsLoading=false;
-async function loadDepartedSessions(force=false){if(departedSessionsLoading)return;if(departedSessionsLoaded&&!force){renderActiveTable();return;}departedSessionsLoading=true;const box=document.getElementById('activeTable');if(box)box.innerHTML='<div class="empty">Pobieranie dzisiejszych wyjazdów…</div>';try{const response=await fetch('/api/vehicle-sessions-all',{cache:'no-store'});const data=await response.json();if(!response.ok)throw new Error(data.error||'Błąd historii wyjazdów');departedSessions=Array.isArray(data.sessions)?data.sessions:[];departedSessionsLoaded=true;renderActiveTable();}catch(error){if(box)box.innerHTML='<div class="empty">Nie udało się pobrać historii wyjazdów: '+safe(error.message)+'</div>';}finally{departedSessionsLoading=false;}}
+let departedSessions=[];let departedCarrier='GAiT';let departedSessionsLoaded=false;let departedSessionsLoading=false;let departedSessionsLastAttempt=0;
+async function loadDepartedSessions(force=false){
+ if(departedSessionsLoading)return;
+ if(departedSessionsLoaded&&!force){renderActiveTable();return;}
+ if(!force&&Date.now()-departedSessionsLastAttempt<5000)return;
+ departedSessionsLoading=true;departedSessionsLastAttempt=Date.now();
+ const box=document.getElementById('activeTable');
+ if(box)box.innerHTML='<div class="empty">Pobieranie dzisiejszych wyjazdów…</div>';
+ try{
+  const response=await fetch('/api/vehicle-sessions-all?refresh='+(force?'1':'0'),{cache:'no-store',headers:{'Accept':'application/json'}});
+  const data=await response.json().catch(()=>({}));
+  if(!response.ok)throw new Error(data.error||'Serwer zwrócił HTTP '+response.status);
+  if(!Array.isArray(data.sessions))throw new Error('Serwer nie zwrócił listy wyjazdów.');
+  departedSessions=data.sessions;departedSessionsLoaded=true;renderActiveTable();
+  if(!departedSessions.length&&box)box.insertAdjacentHTML('beforeend','<div class="small-note" style="text-align:center;margin-top:8px">Brak wykrytych wyjazdów. Lista odświeży się automatycznie.</div>');
+ }catch(error){
+  departedSessionsLoaded=false;
+  if(box)box.innerHTML='<div class="empty">Nie udało się pobrać wyjazdów: '+safe(error.message)+'<br><button type="button" class="secondary" style="margin-top:12px" onclick="loadDepartedSessions(true)">Spróbuj ponownie</button></div>';
+ }finally{departedSessionsLoading=false;}
+}
 function renderActiveTable(){const box=document.getElementById('activeTable');if(!box)return;const q=(document.getElementById('fleetFilter')?.value||'').trim().toLowerCase();const rows=departedSessions.filter(row=>row.carrierGroup===departedCarrier&&(!q||(String(row.vehicleCode||'')+' '+String(row.duty||'')+' '+String(row.line||'')).toLowerCase().includes(q))).slice().sort((a,b)=>String(a.vehicleCode||'').localeCompare(String(b.vehicleCode||''),undefined,{numeric:true}));box.innerHTML=rows.length?'<div class="departed-table-wrap"><table class="departed-table"><thead><tr><th>POJAZD</th><th>BRYGADA</th><th colspan="2">GODZINY</th></tr><tr><th>NUMER POJAZDU</th><th></th><th>OD</th><th>DO</th></tr></thead><tbody>'+rows.map(row=>'<tr><td class="history-fleet"><button type="button" class="departed-vehicle" data-departed-vehicle="'+safe(row.vehicleCode)+'">'+safe(row.vehicleCode)+'</button></td><td>'+safe(row.duty||('Linia '+row.line))+'</td><td>'+safe(row.startedAt||'—')+'</td><td>'+safe(row.endedAt||'—')+'</td></tr>').join('')+'</tbody></table></div>':'<div class="empty">Brak zapisanych dzisiejszych wyjazdów dla '+safe(departedCarrier)+'. Lista uzupełnia się, gdy pojazdy zostaną wykryte w danych GPS ZTM.</div>';}
 function getFavorites(){try{return JSON.parse(localStorage.getItem('transportie-favorites')||'[]');}catch(e){return [];}}
 async function loadAccountFavorites(){const session=getSession();if(!session?.access_token)return;try{const data=await authRequest('/api/account/favorites',null,session.access_token);const remote=Array.isArray(data.favorites)?data.favorites:[];const local=getFavorites();const merged=[...new Set([...remote,...local].map(String).filter(Boolean))];localStorage.setItem('transportie-favorites',JSON.stringify(merged));if(merged.length!==remote.length||merged.some((v,i)=>v!==String(remote[i])))await authRequest('/api/account/favorites',{favorites:merged},session.access_token);renderFavorites();updateVehicleFavoriteButton();}catch(e){showAuthMessage('Nie udało się pobrać ulubionych z konta: '+e.message);}}
@@ -3587,7 +3605,7 @@ def _scheduled_duty_start(vehicle):
 
 
 def _vehicle_carrier_name(info):
-    """Read operator metadata from the different fleet-database field variants."""
+    """Read operator metadata despite inconsistent/nested ZTM fleet field names."""
     if not isinstance(info, dict):
         return ""
     aliases = {
@@ -3595,20 +3613,40 @@ def _vehicle_carrier_name(info):
         "carrier_name", "operator_name", "company", "companyname",
         "przewoznik", "nazwa_przewoznika", "operator_przewoznik",
         "operatorprzewoznik", "przewoznikname", "operatorfullname",
+        "company_name", "operator_full_name", "carrier_full_name",
+        "owner", "operator_description", "carrier_description",
     }
-    for key, value in info.items():
-        normalized_key = re.sub(r"[^a-z0-9]+", "", unicodedata.normalize("NFKD", str(key).casefold()).encode("ascii", "ignore").decode("ascii"))
-        if normalized_key in {re.sub(r"[^a-z0-9]+", "", unicodedata.normalize("NFKD", item).encode("ascii", "ignore").decode("ascii")) for item in aliases}:
-            if isinstance(value, dict):
-                value = value.get("name") or value.get("Name") or value.get("shortName")
-            if value is not None and str(value).strip() and str(value).strip().casefold() not in ("—", "-", "brak", "unknown", "null", "none"):
-                return str(value).strip()
-    for key in ("operatorInfo", "carrierInfo", "operatorData", "carrierData"):
-        nested = info.get(key)
-        if isinstance(nested, dict):
-            found = _vehicle_carrier_name(nested)
-            if found:
-                return found
+
+    def normalize(value):
+        return re.sub(
+            r"[^a-z0-9]+", "",
+            unicodedata.normalize("NFKD", str(value).casefold()).encode("ascii", "ignore").decode("ascii")
+        )
+
+    wanted = {normalize(item) for item in aliases}
+    queue = [info]
+    while queue:
+        node = queue.pop(0)
+        if isinstance(node, dict):
+            for key, value in node.items():
+                key_norm = normalize(key)
+                looks_like_operator = (
+                    key_norm in wanted
+                    or any(token in key_norm for token in ("carrier", "operator", "przewoznik", "company"))
+                )
+                if looks_like_operator:
+                    if isinstance(value, dict):
+                        value = (value.get("name") or value.get("Name") or
+                                 value.get("shortName") or value.get("description") or
+                                 value.get("value"))
+                    if isinstance(value, (str, int)) and str(value).strip().casefold() not in (
+                        "", "—", "-", "brak", "unknown", "null", "none", "n/a"
+                    ):
+                        return str(value).strip()
+                if isinstance(value, (dict, list)):
+                    queue.append(value)
+        elif isinstance(node, list):
+            queue.extend(value for value in node if isinstance(value, (dict, list)))
     return ""
 
 
