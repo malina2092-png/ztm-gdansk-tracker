@@ -5464,10 +5464,34 @@ async def get_vehicle_route(route_id: str, trip_id: str, lat: float = None, lon:
             if not trip:
                 return {"stops": [], "count": 0, "source": "ZDiZ Gdynia GTFS",
                         "error": "Nie znaleziono kursu GPS w statycznym GTFS Gdyni."}
-            route = str(trip.get("route_id") or route_id)
-            data = await _gdynia_line_schedule(route)
-            course = next((item for item in data.get("courses", []) if str(item.get("tripId")) == str(static_trip_id)), None)
-            return {"stops": course.get("stops", []) if course else [], "count": len(course.get("stops", [])) if course else 0,
+            # Build the vehicle route directly from stop_times.txt. Do not use
+            # _gdynia_line_schedule here: its daily service-calendar filter can
+            # hide a valid live trip and produce an empty vehicle card.
+            stop_lookup = {str(row.get("stop_id", "")): row for row in feed.get("stops", [])}
+            rows = []
+            for row in _gdynia_iter_table("stop_times.txt"):
+                if str(row.get("trip_id", "")) != str(static_trip_id):
+                    continue
+                sid = str(row.get("stop_id", ""))
+                stop = stop_lookup.get(sid, {})
+                clock = _gdynia_clock(row.get("departure_time") or row.get("arrival_time"))
+                try:
+                    stop_lat = float(stop.get("stop_lat")) if stop.get("stop_lat") not in (None, "") else None
+                    stop_lon = float(stop.get("stop_lon")) if stop.get("stop_lon") not in (None, "") else None
+                except (TypeError, ValueError):
+                    stop_lat = stop_lon = None
+                rows.append({
+                    "stopId": sid, "code": str(stop.get("stop_code") or ""),
+                    "name": str(stop.get("stop_name") or "Przystanek"),
+                    "time": clock, "scheduledTime": clock, "estimatedTime": clock,
+                    "sequence": int(row.get("stop_sequence") or 0),
+                    "lat": stop_lat, "lon": stop_lon, "isOnDemand": False,
+                })
+            rows.sort(key=lambda item: item["sequence"])
+            if not rows:
+                return {"stops": [], "count": 0, "source": "ZDiZ Gdynia GTFS",
+                        "error": "Kurs znaleziono, ale nie ma dla niego przystanków w stop_times.txt."}
+            return {"stops": rows, "count": len(rows), "currentIndex": 0,
                     "source": "ZDiZ Gdynia GTFS"}
         except Exception as error:
             return JSONResponse(status_code=502, content={"stops": [], "error": "Nie udało się pobrać trasy pojazdu Gdyni: " + str(error)[:180]})
