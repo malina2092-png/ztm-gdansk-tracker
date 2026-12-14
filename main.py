@@ -761,8 +761,9 @@ body.stop-departures-open #myLocation {
   pointer-events: none !important;
 }
 
-/* Rozszerzanie kart gestem z całej powierzchni — z zachowaniem przewijania listy przystanków. */
-.vehicle-detail-card,.stop-departures-card{touch-action:none;will-change:height;overscroll-behavior:contain}
+/* Rozszerzanie kart tylko uchwytem/nagłówkiem; treść zawsze swobodnie przewijana. */
+.vehicle-detail-card,.stop-departures-card{touch-action:pan-y;will-change:height;overscroll-behavior:contain}
+.vehicle-detail-grabber,.stop-departures-grabber{touch-action:none!important;cursor:ns-resize}
 .vehicle-detail-card.sheet-dragging,.stop-departures-card.sheet-dragging{user-select:none}
 .vehicle-detail-stops,.course-stops{touch-action:pan-y!important;-webkit-overflow-scrolling:touch;overscroll-behavior:contain}
 .vehicle-detail-card{border-radius:22px 22px 0 0!important}
@@ -2913,46 +2914,42 @@ function initBottomSheetDrag(selector){
  const ignored=target=>!!target.closest('button,a,input,select,textarea,[contenteditable="true"],[data-no-sheet-drag],#vehicleRouteStops,.vehicle-tab-panel');
  const finish=()=>{active=false;pointerId=null;touchId=null;card.classList.remove('sheet-dragging');};
  if(isVehicle){
-  // Na telefonie gest można rozpocząć w dowolnym miejscu karty. Jeśli treść
-  // może się jeszcze przewijać, zachowujemy jej naturalne przewijanie.
-  card.addEventListener('touchstart',event=>{
-   if(event.touches.length!==1||ignored(event.target))return;
-   const touch=event.touches[0],content=document.getElementById('vehicleDetailContent');
-   active=true;touchId=touch.identifier;startY=touch.clientY;startHeight=card.getBoundingClientRect().height;startScroll=content?content.scrollTop:0;
-  },{passive:true});
-  card.addEventListener('touchmove',event=>{
-   if(!active||touchId===null)return;
-   const touch=Array.from(event.touches).find(item=>item.identifier===touchId);if(!touch)return;
-   const delta=startY-touch.clientY,content=document.getElementById('vehicleDetailContent');
-   const canExpand=delta>0&&card.getBoundingClientRect().height<maxHeight()-2;
-   const canCollapse=delta<0&&(!content||startScroll<=0);
-   if(!canExpand&&!canCollapse)return;
-   if(event.cancelable)event.preventDefault();
-   card.classList.add('sheet-dragging');
-   setHeight(startHeight+delta);
-  },{passive:false});
-  card.addEventListener('touchend',finish,{passive:true});
-  card.addEventListener('touchcancel',finish,{passive:true});
-  // Obsługa przeciągania myszą również działa z dowolnego miejsca karty.
-  card.addEventListener('pointerdown',event=>{
-   if(event.pointerType==='touch'||event.button!==0||ignored(event.target))return;
+  // Kartę można rozszerzać uchwytem/nagłówkiem, a treść pozostaje zawsze
+  // dostępna do naturalnego przewijania palcem.
+  const handle=card.querySelector('.vehicle-detail-grabber')||card.querySelector('.vehicle-detail-head')||card;
+  handle.style.touchAction='none';
+  handle.addEventListener('pointerdown',event=>{
+   if(event.pointerType==='mouse'&&event.button!==0)return;
+   if(ignored(event.target))return;
    active=true;pointerId=event.pointerId;startY=event.clientY;startHeight=card.getBoundingClientRect().height;
+   card.classList.add('sheet-dragging');
   });
-  window.addEventListener('pointermove',event=>{
+  const moveVehicle=event=>{
    if(!active||pointerId!==event.pointerId)return;
-   if(event.cancelable)event.preventDefault();card.classList.add('sheet-dragging');setHeight(startHeight+startY-event.clientY);
-  },{passive:false});
-  window.addEventListener('pointerup',finish);window.addEventListener('pointercancel',finish);
+   if(event.cancelable)event.preventDefault();
+   setHeight(startHeight+startY-event.clientY);
+  };
+  const finishVehicle=event=>{
+   if(!active||(event&&event.pointerId!==undefined&&event.pointerId!==pointerId))return;
+   finish();
+  };
+  window.addEventListener('pointermove',moveVehicle,{passive:false});
+  window.addEventListener('pointerup',finishVehicle);
+  window.addEventListener('pointercancel',finishVehicle);
   return;
  }
- const handle=card;
+ // Karta odjazdów jest przewijana w treści; zmiana jej wysokości działa
+ // wyłącznie z małego uchwytu, nigdy z obszaru listy.
+ const handle=card.querySelector('.stop-departures-grabber')||card.querySelector('.stop-card-heading')||card;
+ handle.style.touchAction='none';
  let stopActive=false,stopStartY=0,stopStartHeight=0;
  handle.addEventListener('pointerdown',event=>{
   if(event.pointerType==='mouse'&&event.button!==0)return;
-  if(stopActive)return;
+  if(ignored(event.target)||stopActive)return;
   stopActive=true;pointerId=event.pointerId;stopStartY=event.clientY;stopStartHeight=card.getBoundingClientRect().height;
-  card.classList.add('sheet-dragging');if(event.cancelable)event.preventDefault();
+  card.classList.add('sheet-dragging');
  });
+
  const stopMove=event=>{
   if(!stopActive||event.pointerId!==pointerId)return;
   if(event.cancelable)event.preventDefault();
