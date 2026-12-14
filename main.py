@@ -4234,7 +4234,9 @@ async def get_all_vehicle_sessions():
     return result
     
 @app.get("/api/fleet")
-async def fleet():
+async def fleet(city: str = "gdansk"):
+    if city == "gdynia":
+        return {"vehicles": [], "count": 0, "source": "ZDiZ Gdynia", "note": "Baza wyposażenia taboru Gdyni nie jest dostępna w tym źródle."}
     global _vehicle_db, _vehicle_db_loaded_at
     try:
         if not _vehicle_db or time.time() - _vehicle_db_loaded_at > 3600:
@@ -4390,7 +4392,9 @@ async def _live_uncached():
 
 
 @app.get("/api/live")
-async def live():
+async def live(city: str = "gdansk"):
+    if city == "gdynia":
+        return await _gdynia_live()
     """Serve one shared GPS refresh to all callers and reuse it briefly.
 
     This prevents the map and history panels from triggering duplicate ZTM
@@ -4897,8 +4901,30 @@ async def _gdynia_live():
 
 
 @app.get("/api/stops")
-async def get_stops(refresh: bool = False):
-    """Serve the stop map quickly, refresh once in the background of concurrent requests."""
+async def get_stops(refresh: bool = False, city: str = "gdansk"):
+    """Serve city-specific stop locations from the official source."""
+    if city == "gdynia":
+        try:
+            feed = await _gdynia_feed()
+            stops = []
+            for item in feed["stops"]:
+                try:
+                    lat, lon = float(item.get("stop_lat")), float(item.get("stop_lon"))
+                except (TypeError, ValueError):
+                    continue
+                if not (54.35 <= lat <= 54.75 and 18.20 <= lon <= 18.70):
+                    continue
+                sid = str(item.get("stop_id") or "").strip()
+                if not sid:
+                    continue
+                stops.append({"stopId": sid, "stopName": str(item.get("stop_name") or "Przystanek"),
+                              "stopCode": str(item.get("stop_code") or ""),
+                              "subName": str(item.get("platform_code") or item.get("stop_code") or ""),
+                              "lat": lat, "lon": lon, "isOnDemand": False})
+            return {"stops": stops, "count": len(stops), "cached": time.time() - feed["loaded_at"] > 0,
+                    "source": "ZDiZ Gdynia GTFS"}
+        except Exception as error:
+            return JSONResponse(status_code=502, content={"stops": [], "error": "Nie udało się pobrać przystanków Gdyni: " + str(error)[:200]})
     global _gdansk_stops_cache, _gdansk_stops_loaded_at
 
     # A cached copy is much faster than downloading and decoding the large CKAN file.
@@ -5534,8 +5560,20 @@ async def get_vehicle_duty(route_id: str, vehicle_service: str):
         })
 
 @app.get("/api/routes")
-async def get_routes():
-    """Return the current passenger line list from ZTM static data."""
+async def get_routes(city: str = "gdansk"):
+    """Return the current passenger line list for the selected city."""
+    if city == "gdynia":
+        try:
+            feed = await _gdynia_feed()
+            routes = [{"routeId": str(item.get("route_id") or ""),
+                       "routeShortName": str(item.get("route_short_name") or item.get("route_long_name") or item.get("route_id") or ""),
+                       "routeLongName": str(item.get("route_long_name") or "")}
+                      for item in feed["routes"] if item.get("route_id")]
+            routes.sort(key=lambda item: (not item["routeShortName"].isdigit(), item["routeShortName"]))
+            return {"routes": routes, "count": len(routes), "cached": time.time() - feed["loaded_at"] > 0,
+                    "source": "ZDiZ Gdynia GTFS"}
+        except Exception as error:
+            return JSONResponse(status_code=502, content={"routes": [], "error": "Nie udało się pobrać linii Gdyni: " + str(error)[:200]})
     global _routes_cache, _routes_loaded_at
     if _routes_cache is not None and time.time() - _routes_loaded_at < 3600:
         return {"routes": _routes_cache, "cached": True}
@@ -5568,8 +5606,10 @@ async def get_routes():
 
 
 @app.get("/api/announcements")
-async def get_announcements():
-    """Return currently published ZTM service announcements from the official BSK feed."""
+async def get_announcements(city: str = "gdansk"):
+    """Return currently published service announcements for the selected city."""
+    if city == "gdynia":
+        return {"announcements": [], "count": 0, "source": "ZKM Gdynia", "note": "Komunikaty Gdyni nie są jeszcze podłączone."}
     global _announcements_cache, _announcements_loaded_at
     if _announcements_cache is not None and time.time() - _announcements_loaded_at < 120:
         return {**_announcements_cache, "cached": True}
@@ -5639,8 +5679,19 @@ async def get_announcements():
 
 
 @app.get("/api/stop-schedule/{stop_id}")
-async def get_stop_schedule(stop_id: str):
-    """Build the stop timetable directly from the official daily GTFS feed."""
+async def get_stop_schedule(stop_id: str, city: str = "gdansk"):
+    """Build the stop timetable from the selected city's official GTFS feed."""
+    if city == "gdynia":
+        try:
+            cache_key = "gdynia:" + datetime.now(ZoneInfo("Europe/Warsaw")).strftime("%Y-%m-%d") + ":" + str(stop_id)
+            cached = _stop_schedule_cache.get(cache_key)
+            if cached and time.time() - cached.get("loaded_at", 0) < 1800:
+                return {**cached["data"], "cached": True}
+            result = await _gdynia_stop_schedule(stop_id)
+            _stop_schedule_cache[cache_key] = {"loaded_at": time.time(), "data": result}
+            return result
+        except Exception as error:
+            return JSONResponse(status_code=502, content={"stopId": stop_id, "lines": [], "error": "Nie udało się pobrać rozkładu Gdyni: " + str(error)[:200]})
     global _stop_schedule_cache, _gtfs_feed_bytes, _gtfs_feed_loaded_at
     today_dt = datetime.now(ZoneInfo("Europe/Warsaw"))
     today = today_dt.strftime("%Y-%m-%d")
@@ -5810,8 +5861,19 @@ async def get_stop_schedule(stop_id: str):
         })
 
 @app.get("/api/line-schedule/{route_id}")
-async def get_line_schedule(route_id: str, date: str = ""):
+async def get_line_schedule(route_id: str, date: str = "", city: str = "gdansk"):
     """Return today's timetable grouped into individual courses for one line."""
+    if city == "gdynia":
+        try:
+            cache_key = "gdynia:" + datetime.now(ZoneInfo("Europe/Warsaw")).strftime("%Y-%m-%d") + ":" + str(route_id)
+            cached = _line_schedule_cache.get(cache_key)
+            if cached and time.time() - cached.get("loaded_at", 0) < 1800:
+                return {**cached["data"], "cached": True}
+            result = await _gdynia_line_schedule(route_id)
+            _line_schedule_cache[cache_key] = {"loaded_at": time.time(), "data": result}
+            return result
+        except Exception as error:
+            return JSONResponse(status_code=502, content={"courses": [], "error": "Nie udało się pobrać rozkładu linii Gdyni: " + str(error)[:200]})
     global _stops_cache, _stops_loaded_at, _line_schedule_cache
     try:
         today = datetime.now(ZoneInfo("Europe/Warsaw")).strftime("%Y-%m-%d")
@@ -5946,8 +6008,24 @@ async def get_line_schedule(route_id: str, date: str = ""):
 
 
 @app.get("/api/departures/{stop_id}")
-async def get_departures(stop_id: str):
-    """Return normalized live departures for one physical ZTM stop pole."""
+async def get_departures(stop_id: str, city: str = "gdansk"):
+    """Return departures for one stop pole in the selected city."""
+    if city == "gdynia":
+        try:
+            data = await _gdynia_stop_schedule(stop_id)
+            rows = []
+            for line in data.get("lines", []):
+                for departure in line.get("departures", []):
+                    clock = departure.get("time", "")
+                    rows.append({"routeShortName": line.get("routeShortName", "—"),
+                                 "routeId": line.get("routeId"), "headsign": departure.get("direction", "Kierunek nieznany"),
+                                 "estimatedTime": clock, "theoreticalTime": clock,
+                                 "vehicleCode": None, "live": False})
+            rows.sort(key=lambda item: str(item.get("estimatedTime") or ""))
+            return {"departures": rows[:200], "count": len(rows), "lastUpdate": None,
+                    "source": "ZDiZ Gdynia GTFS (rozkład statyczny)", "live": False}
+        except Exception as error:
+            return JSONResponse(status_code=502, content={"departures": [], "error": "Nie udało się pobrać odjazdów Gdyni: " + str(error)[:200]})
     if not stop_id or not stop_id.strip():
         return JSONResponse(status_code=400, content={"departures": [], "error": "Brak identyfikatora słupka przystankowego."})
 
