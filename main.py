@@ -1398,10 +1398,10 @@ html body #mapVehicleSearchPanel{
   position:absolute!important;
   left:var(--route-axis-left, 13px)!important;
   top:var(--route-axis-top, 0px)!important;
-  bottom:var(--route-axis-bottom, 0px)!important;
+  bottom:auto!important;
+  height:var(--route-axis-height, 0px)!important;
   width:6px!important;
   transform:translateX(-50%)!important;
-  height:auto!important;
   border:0!important;
   border-radius:3px!important;
   background:#00c477!important;
@@ -3307,7 +3307,11 @@ async function loadVehicleRouteStops(routeId,tripId,vehicleCode,vehicle,forceRef
     ?'<span class="course-stop-time"><s>'+safe(stop.scheduledTime)+'</s><strong>'+safe(stop.estimatedTime)+'</strong></span>'
     :'<span class="course-stop-time">'+safe(stop.estimatedTime||stop.scheduledTime||'—')+'</span>';
    const passed=index<Math.floor(currentIndex)?' passed':'';
-   const stopName=stop.name||'Przystanek';const stopCode=String(stop.code||'').trim();const stopLabel=stopCode&&!String(stopName).endsWith(stopCode)?stopCode+'. '+stopName:stopName;
+   const stopName=stop.name||'Przystanek';
+   // Numer na liście oznacza kolejność przystanku w kursie, nie stop_code/platform_code.
+   const stopOrder=Number(stop.sequence??stop.stopSequence??stop.stop_sequence);
+   const stopNumber=Number.isFinite(stopOrder)&&stopOrder>0?String(stopOrder).padStart(2,'0'):String(index+1).padStart(2,'0');
+   const stopLabel=stopNumber+'. '+stopName;
    const demandTag=stop.isOnDemand?' <small class="course-stop-demand">(n/z)</small>':'';
    return '<div class="course-stop'+passed+'" data-stop-index="'+index+'"><span class="course-stop-marker" aria-hidden="true"></span><span class="course-stop-name"><b>'+safe(stopLabel)+'</b>'+demandTag+'</span>'+time+'</div>';
   }).join('')+'<div class="course-route-end">KONIEC TRASY</div>';
@@ -3336,7 +3340,7 @@ async function loadVehicleRouteStops(routeId,tripId,vehicleCode,vehicle,forceRef
     // a nie ze stałego przesunięcia CSS — działa identycznie w obu miastach.
     box.style.setProperty('--route-axis-left',firstCenter.x+'px');
     box.style.setProperty('--route-axis-top',firstCenter.y+'px');
-    box.style.setProperty('--route-axis-bottom',Math.max(0,box.clientHeight-lastCenter.y)+'px');
+    box.style.setProperty('--route-axis-height',Math.max(0,lastCenter.y-firstCenter.y)+'px');
    }
    box.style.position='relative';
    if(fraction>0.08&&position<stops.length-1){
@@ -3352,6 +3356,20 @@ async function loadVehicleRouteStops(routeId,tripId,vehicleCode,vehicle,forceRef
    window.setTimeout(()=>{
     if(String(selectedVehicleCode)!==String(vehicleCode))return;
     box.querySelectorAll('.course-stop.passed').forEach(row=>row.remove());
+    // Po usunięciu zaliczonych przystanków oś biegnie od pierwszej
+    // widocznej kropki do ostatniej, na pełnej wysokości przewijanej zawartości.
+    const axisRows=box.querySelectorAll('.course-stop:not(.passed)');
+    const axisCenter=row=>{
+     const marker=row?.querySelector('.course-stop-marker')?.getBoundingClientRect();
+     const br=box.getBoundingClientRect();
+     return marker?{x:marker.left-br.left+marker.width/2,y:marker.top-br.top+box.scrollTop+marker.height/2}:null;
+    };
+    const axisFirst=axisCenter(axisRows[0]),axisLast=axisCenter(axisRows[axisRows.length-1]);
+    if(axisFirst&&axisLast){
+     box.style.setProperty('--route-axis-left',axisFirst.x+'px');
+     box.style.setProperty('--route-axis-top',axisFirst.y+'px');
+     box.style.setProperty('--route-axis-height',Math.max(0,axisLast.y-axisFirst.y)+'px');
+    }
     const liveBus=box.querySelector('.course-live-bus');
     const visibleRows=box.querySelectorAll('.course-stop:not(.passed)');
     const markerAt=row=>row?.querySelector('.course-stop-marker')?.getBoundingClientRect();
