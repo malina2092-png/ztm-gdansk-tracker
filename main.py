@@ -3252,7 +3252,7 @@ async function loadVehicleRouteStops(routeId,tripId,vehicleCode,vehicle,forceRef
  if(!box)return;
  vehicleRouteStopsInFlight=true;
  const previousScrollTop=box.scrollTop;
- if(routeId==null||tripId==null){
+ if(routeId==null){
   vehicleRouteStopsInFlight=false;
   box.innerHTML='<div class="vehicle-detail-empty">GPS nie przekazał identyfikatora wariantu kursu, więc nie można dopasować dokładnej listy przystanków.</div>';
   return;
