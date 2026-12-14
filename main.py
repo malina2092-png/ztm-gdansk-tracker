@@ -3577,6 +3577,19 @@ function renderSelectedScheduleVariants(){
   if(selectedScheduleVariants[index]){selectedScheduleVariantIndex=index;renderSelectedScheduleStops();}
  }));
 }
+function scheduleStopIsOnDemand(stop,index,variant){
+ const routeName=String(selectedScheduleRoute?.routeShortName||'').trim().toUpperCase();
+ const isGdansk=String(window.transportieCity||'gdansk')!=='gdynia';
+ if(isGdansk&&/^N/.test(routeName)){
+  const normalize=value=>String(value||'').normalize('NFD').replace(/[\\u0300-\\u036f]/g,'').toLowerCase().replace(/[^a-z0-9]+/g,' ').trim();
+  const name=normalize(stop.name);
+  const exceptions=['dworzec glowny','brama w yzynna','brama wyzynna','hucisko','wrzeszcz pkp','port lotniczy'];
+  const isException=exceptions.some(item=>name===item||name.startsWith(item+' '));
+  const isTerminal=index===0||index===variant.stops.length-1;
+  return !isTerminal&&!isException;
+ }
+ return !!stop.onDemand;
+}
 function renderSelectedScheduleStops(){
  const box=document.getElementById('selectedLineSchedule');
  const variant=selectedScheduleVariants[selectedScheduleVariantIndex];
@@ -3585,7 +3598,7 @@ function renderSelectedScheduleStops(){
  const stopsMarkup=variant.stops.map((stop,stopIndex)=>
   '<button type="button" class="schedule-stop-choice" data-schedule-stop-index="'+stopIndex+'">'+
    '<span class="schedule-stop-label">'+(stopIndex+1)+'. '+safe(stop.name)+'</span>'+
-   (stop.onDemand?'<small class="schedule-demand-mark">N/Ż</small>':'')+'</button>'
+   (scheduleStopIsOnDemand(stop,stopIndex,variant)?'<small class="schedule-demand-mark">N/Ż</small>':'')+'</button>'
  ).join('');
  box.innerHTML='<button type="button" class="schedule-back" onclick="renderSelectedScheduleVariants()">← Wróć do wyboru wariantu</button>'+
   '<div class="schedule-line-title"><h3>Linia '+safe(selectedScheduleRoute.routeShortName)+'</h3><span class="schedule-date-label">'+safe(selectedScheduleDateLabel)+'</span></div>'+
