@@ -2937,7 +2937,7 @@ async function loadStopSchedule(stopId,stopName){
   if(!lines.length){box.innerHTML='<div class="empty">Brak kursów w dzisiejszym rozkładzie dla tego słupka.</div>';return;}
   window.stopScheduleByStop=window.stopScheduleByStop||{};
   window.stopScheduleByStop[String(stopId)]=data;
-  box.innerHTML='<div class="small-note">Oficjalny rozkład ZTM · '+safe(data.date||'dzisiaj')+' · wybierz linię</div>'+
+  box.innerHTML='<div class="small-note">'+safe(data.source||'Oficjalny rozkład ZTM')+' · '+safe(data.date||'dzisiaj')+' · wybierz linię</div>'+
    '<div class="stop-line-buttons">'+lines.map(line=>'<button type="button" class="stop-line-button" data-stop-route="'+safe(line.routeId)+'"><b>'+safe(line.routeShortName||'—')+'</b><small>'+(Array.isArray(line.departures)?line.departures.length:0)+' odjazdów</small></button>').join('')+'</div>';
   box.querySelectorAll('[data-stop-route]').forEach(button=>button.addEventListener('click',()=>{
    const selected=lines.find(line=>String(line.routeId)===String(button.getAttribute('data-stop-route')));
@@ -3574,7 +3574,7 @@ let departedSessions=[];let departedCarrier='GAiT';let departedSessionsLoaded=fa
 async function loadDepartedSessions(force=false){
  if(window.transportieCity==='gdynia'){
   const box=document.getElementById('activeTable');
-  if(box)box.innerHTML='<div class="empty">Historia wyjazdów jest obecnie dostępna tylko dla Gdańska. W Gdyni mapa i GPS pojazdów działają niezależnie.</div>';
+  if(box)box.innerHTML='<div class="empty">Historia wyjazdów jest obecnie dostępna tylko dla Gdańska. W Gdyni mapa, linie i lokalizacje pojazdów działają niezależnie.</div>';
   return;
  }
  if(departedSessionsLoading)return;
@@ -4944,6 +4944,7 @@ async def _gdynia_live():
                 "vehicleCode": code, "vehicleId": code, "routeId": route_id,
                 "routeShortName": route_names.get(route_id, route_id or "—"),
                 "tripId": str(trip.get("trip_id") or ""),
+                "headsign": str(feed["trips"].get(str(trip.get("trip_id") or ""), {}).get("trip_headsign") or ""),
                 "lat": lat, "lon": lon, "speed": None, "delay": None,
                 "delayInSeconds": None, "carrier": "ZKM Gdynia",
                 "vehicleType": "AUTOBUS / TROLEJBUS",
