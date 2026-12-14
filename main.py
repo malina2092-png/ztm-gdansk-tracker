@@ -3189,7 +3189,7 @@ overlay.classList.add('open');
  if(vehicleRouteStopsTimer){clearInterval(vehicleRouteStopsTimer);vehicleRouteStopsTimer=null;}
  vehicleRouteLastProgress=null;vehicleRouteStopsInFlight=false;
  loadVehicleRouteStops(routeId,tripId,selectedVehicleCode,v);
- loadVehicleDuty(routeId,get(v,['vehicleService','vehicle_service','BusServiceName','busServiceName']));
+ loadVehicleDuty(routeId,get(v,['vehicleService','vehicle_service','BusServiceName','busServiceName']),tripId);
  vehicleRouteStopsTimer=setInterval(()=>{
   if(String(selectedVehicleCode)!==String(v.vehicleCode||''))return;
   const latest=Array.isArray(vehicles)?vehicles.find(item=>String(item.vehicleCode||'')===String(v.vehicleCode||'')):null;
@@ -3330,7 +3330,7 @@ function formatZtmTimestamp(value){if(!value)return '';const d=new Date(value);r
 function jumpToCurrentVehicleCourse(){const box=document.getElementById('vehicleBrigadeCourses');if(!box)return;const current=box.querySelector('.vehicle-duty-course.is-current');if(current)current.scrollIntoView({behavior:'smooth',block:'center'});else{const note=box.querySelector('.vehicle-duty-current-note');if(note)note.textContent='Teraz nie trwa żaden kurs tej brygady według godzin rozkładowych.';}}
 const vehicleDutyBrowserCache=new Map();
 const vehicleDutyBrowserInflight=new Map();
-async function loadVehicleDuty(routeId,service){
+async function loadVehicleDuty(routeId,service,tripId){
  const requestedVehicleCode=String(selectedVehicleCode||'');
  const box=document.getElementById('vehicleBrigadeCourses');if(!box)return;
  if(routeId==null||!service){box.innerHTML='<div class="vehicle-detail-empty">Brak identyfikatora brygady w danych GPS. Rozkład brygadowy nie może zostać dopasowany automatycznie.</div>';return;}
@@ -3343,7 +3343,7 @@ async function loadVehicleDuty(routeId,service){
   if(!data){
    let request=vehicleDutyBrowserInflight.get(cacheKey);
    if(!request){
-    request=(async()=>{const response=await fetch('/api/vehicle-duty/'+encodeURIComponent(routeId)+'/'+encodeURIComponent(service)+'?city='+encodeURIComponent(window.transportieCity||'gdansk'),{cache:'default'});const payload=await response.json();if(!response.ok)throw new Error(payload.error||'Nie udało się pobrać rozkładu brygady.');vehicleDutyBrowserCache.set(cacheKey,{at:Date.now(),data:payload});while(vehicleDutyBrowserCache.size>80)vehicleDutyBrowserCache.delete(vehicleDutyBrowserCache.keys().next().value);return payload;})();
+    request=(async()=>{const response=await fetch('/api/vehicle-duty/'+encodeURIComponent(routeId||'')+'/'+encodeURIComponent(service||'—')+'?city='+encodeURIComponent(window.transportieCity||'gdansk')+'&trip_id='+encodeURIComponent(tripId||''),{cache:'no-store'});const payload=await response.json();if(!response.ok)throw new Error(payload.error||'Nie udało się pobrać rozkładu brygady.');vehicleDutyBrowserCache.set(cacheKey,{at:Date.now(),data:payload});while(vehicleDutyBrowserCache.size>80)vehicleDutyBrowserCache.delete(vehicleDutyBrowserCache.keys().next().value);return payload;})();
     vehicleDutyBrowserInflight.set(cacheKey,request);
    }
    try{data=await request;}finally{if(vehicleDutyBrowserInflight.get(cacheKey)===request)vehicleDutyBrowserInflight.delete(cacheKey);}
@@ -5835,24 +5835,37 @@ async def get_vehicle_route(route_id: str, trip_id: str, lat: float = None, lon:
         )
 
 @app.get("/api/vehicle-duty/{route_id}/{vehicle_service}")
-async def get_vehicle_duty(route_id: str, vehicle_service: str, city: str = "gdansk"):
+async def get_vehicle_duty(route_id: str, vehicle_service: str, city: str = "gdansk", trip_id: str = ""):
     """Return all trips and passenger stop times for one vehicle duty/block."""
     if city == "gdynia":
         try:
             service = str(vehicle_service or "").strip()
-            if service.startswith("GDYNIA-"):
-                return await _gdynia_block_schedule(service)
-            # CristalBUS exposes the operator's actual brigade number (e.g. 29-01)
-            # and its complete daily course/stop sequence.
-            try:
-                cristal = await _cristalbus_duty_schedule(service)
-                if cristal.get("courses"):
-                    return cristal
-            except Exception as cristal_error:
-                print("[CRISTALBUS] duty lookup failed: " + str(cristal_error)[:160])
+            if service and service.startswith("GDYNIA-"):
+                block_result = await _gdynia_block_schedule(service)
+                if block_result.get("courses"):
+                    return block_result
+            # First try the actual operator brigade supplied by CristalBUS.
+            if service and service not in ("—", "None", "null"):
+                try:
+                    cristal = await _cristalbus_duty_schedule(service)
+                    if cristal.get("courses"):
+                        return cristal
+                except Exception as cristal_error:
+                    print("[CRISTALBUS] duty lookup failed: " + str(cristal_error)[:160])
+            # If GPS did not include a block, resolve it from this live trip_id.
+            if trip_id:
+                feed = await _gdynia_feed()
+                trip = feed["trips"].get(str(trip_id))
+                if not trip:
+                    trip = next((row for key, row in feed["trips"].items()
+                                 if key.endswith(str(trip_id)) or str(trip_id).endswith(key)), None)
+                block_id = str((trip or {}).get("block_id") or "").strip()
+                if block_id:
+                    return await _gdynia_block_schedule("GDYNIA-" + block_id)
             return {"date": datetime.now(ZoneInfo("Europe/Warsaw")).strftime("%Y-%m-%d"),
                     "vehicleService": service, "courses": [], "count": 0,
-                    "source": "CristalBUS", "error": "CristalBUS nie zwrócił rozkładu tej brygady."}
+                    "source": "ZDiZ Gdynia GTFS / CristalBUS",
+                    "error": "Nie udało się dopasować brygady ani bloku GTFS do kursu pojazdu."}
         except Exception as error:
             return JSONResponse(status_code=502, content={"courses": [],
                 "error": "Nie udało się pobrać rozkładu brygady Gdyni: " + str(error)[:200]})
