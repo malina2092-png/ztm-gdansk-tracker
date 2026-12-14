@@ -5689,6 +5689,37 @@ async def get_vehicle_route(route_id: str, trip_id: str, lat: float = None, lon:
                     static_trip_id = chosen[0]
                     trip = candidates.get(static_trip_id)
 
+            # Realtime trip IDs may not exist in static GTFS and can lack a block_id.
+            # Resolve the current run by route and timetable window as a fallback.
+            if not trip and route_id and str(route_id) not in ("gdynia", "None", ""):
+                route_candidates = {key: row for key, row in feed["trips"].items()
+                                    if str(row.get("route_id") or "") == str(route_id)}
+                route_rows = {}
+                for row in _gdynia_iter_table("stop_times.txt"):
+                    tid = str(row.get("trip_id", ""))
+                    if tid in route_candidates:
+                        route_rows.setdefault(tid, []).append(row)
+                now_route = datetime.now(ZoneInfo("Europe/Warsaw"))
+                now_minutes_route = now_route.hour * 60 + now_route.minute
+                def route_trip_distance(item):
+                    tid, rows = item
+                    rows.sort(key=lambda x: int(x.get("stop_sequence") or 0))
+                    def minute_value(row, fields):
+                        value = next((row.get(field) for field in fields if row.get(field)), "")
+                        try:
+                            hh, mm = map(int, str(value).split(":")[:2])
+                            return hh * 60 + mm
+                        except Exception:
+                            return 10**9
+                    first = minute_value(rows[0], ("departure_time", "arrival_time")) if rows else 10**9
+                    last = minute_value(rows[-1], ("arrival_time", "departure_time")) if rows else 10**9
+                    distance = 0 if first <= now_minutes_route <= last else min(abs(now_minutes_route-first), abs(now_minutes_route-last))
+                    return distance, abs(now_minutes_route-first)
+                route_choice = min(route_rows.items(), key=route_trip_distance, default=None)
+                if route_choice:
+                    static_trip_id = route_choice[0]
+                    trip = route_candidates.get(static_trip_id)
+
             if not trip:
                 return {"stops": [], "count": 0, "source": "ZDiZ Gdynia GTFS",
                         "error": "Nie udało się dopasować aktywnego kursu do bloku pojazdu."}
@@ -6110,6 +6141,34 @@ async def get_vehicle_duty(route_id: str, vehicle_service: str, city: str = "gda
                                   if str(key).endswith(live_id) or live_id.endswith(str(key))), None)
                     trip = match
                 block_id = str((trip or {}).get("block_id") or "").strip()
+            if not block_id and trip_id:
+                # Resolve unmatched realtime trip IDs by route and current timetable.
+                feed = await _gdynia_feed()
+                now = datetime.now(ZoneInfo("Europe/Warsaw"))
+                now_minutes = now.hour * 60 + now.minute
+                candidates = {tid: row for tid, row in feed["trips"].items()
+                              if route_id and str(row.get("route_id") or "") == str(route_id)}
+                grouped = {}
+                for row in _gdynia_iter_table("stop_times.txt"):
+                    tid = str(row.get("trip_id", ""))
+                    if tid in candidates:
+                        grouped.setdefault(tid, []).append(row)
+                def distance(item):
+                    tid, rows = item
+                    rows.sort(key=lambda x: int(x.get("stop_sequence") or 0))
+                    def to_min(row, keys):
+                        value = next((row.get(key) for key in keys if row.get(key)), "")
+                        try:
+                            hh, mm = map(int, str(value).split(":")[:2])
+                            return hh * 60 + mm
+                        except Exception:
+                            return 10**9
+                    first = to_min(rows[0], ("departure_time", "arrival_time")) if rows else 10**9
+                    last = to_min(rows[-1], ("arrival_time", "departure_time")) if rows else 10**9
+                    return (0 if first <= now_minutes <= last else min(abs(now_minutes-first), abs(now_minutes-last)), abs(now_minutes-first))
+                selected = min(grouped.items(), key=distance, default=None)
+                if selected:
+                    block_id = str(candidates[selected[0]].get("block_id") or "").strip()
             if block_id:
                 block_result = await _gdynia_block_schedule("GDYNIA-" + block_id)
                 if block_result.get("courses"):
