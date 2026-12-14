@@ -2753,8 +2753,24 @@ body.panel-open #panelBack{display:grid!important;place-items:center!important;v
  </div><p class="small-note">Widoczne będą wyłącznie dane potwierdzone w źródłach ZTM.</p><div class="theme-setting"><h3>Wygląd aplikacji</h3><p class="small-note">Wybierz motyw Transportie.</p><div class="theme-options"><button type="button" id="themeLight" onclick="setTheme('light')" aria-pressed="false">☀️ Jasny</button><button type="button" id="themeDark" onclick="setTheme('dark')" aria-pressed="false">🌙 Ciemny</button><button type="button" id="themeSystem" onclick="setTheme('system')" aria-pressed="false">⚙️ Systemowy</button></div></div><div class="small-note" id="mapLabelSummary">Etykiety: —</div><div class="small-note" id="dataStatus">Połączenie z danymi: oczekiwanie…</div><div class="small-note" id="lastUpdateSettings">Ostatnia aktualizacja: —</div><div class="small-note" id="vehicleCountSettings">Widoczne pojazdy: —</div></div>
 </section>
 <section id="baza">
- <div class="section-head"><div><h2>Baza pojazdów ZTM</h2><div class="hint">Katalog pojazdów na podstawie danych źródłowych ZTM Gdańsk</div></div></div>
- <div class="surface"><div class="toolbar"><input id="fleetDatabaseSearch" type="search" placeholder="Szukaj: numer taborowy, model, przewoźnik…" oninput="renderFleetDatabase()"><button class="primary" onclick="loadFleetDatabase(true)">Odśwież</button></div><div class="small-note" id="fleetDatabaseStatus">Pobieranie bazy pojazdów…</div><div id="fleetDatabaseTable"></div></div>
+ <div class="section-head"><div><h2 id="fleetDatabaseTitle">Baza pojazdów ZTM</h2><div class="hint" id="fleetDatabaseHint">Katalog pojazdów na podstawie danych źródłowych ZTM Gdańsk</div></div></div>
+ <div class="surface">
+  <div id="gdyniaFleetEditor" style="display:none;border:1px solid var(--line);border-radius:14px;padding:14px;margin-bottom:14px">
+   <b>Dodaj pojazd do bazy ZKM Gdynia</b>
+   <form onsubmit="addGdyniaFleetVehicle(event)" style="display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:9px;margin-top:10px">
+    <input id="gdFleetCode" required maxlength="24" placeholder="Numer taborowy *">
+    <input id="gdFleetBrand" maxlength="60" placeholder="Marka">
+    <input id="gdFleetModel" maxlength="100" placeholder="Model">
+    <input id="gdFleetCarrier" maxlength="100" placeholder="Przewoźnik">
+    <select id="gdFleetType"><option value="">Typ pojazdu</option><option>Autobus</option><option>Trolejbus</option><option>Tramwaj</option></select>
+    <input id="gdFleetYear" maxlength="4" inputmode="numeric" placeholder="Rok produkcji">
+    <input id="gdFleetNotes" maxlength="300" placeholder="Uwagi">
+    <button class="primary" type="submit">Dodaj pojazd</button>
+   </form>
+   <div class="small-note" id="gdyniaFleetEditorStatus" aria-live="polite"></div>
+  </div>
+  <div class="toolbar"><input id="fleetDatabaseSearch" type="search" placeholder="Szukaj: numer taborowy, model, przewoźnik…" oninput="renderFleetDatabase()"><button class="primary" onclick="loadFleetDatabase(true)">Odśwież</button></div><div class="small-note" id="fleetDatabaseStatus">Pobieranie bazy pojazdów…</div><div id="fleetDatabaseTable"></div>
+ </div>
 </section>
 <section id="konto">
  <div class="section-head"><div><h2>Konto użytkownika</h2><div class="hint">Konto Transportie — bez adresu e-mail</div></div></div>
@@ -2865,8 +2881,43 @@ function setTheme(theme){if(!['light','dark','system'].includes(theme))return;tr
 if(window.matchMedia){const themeMedia=window.matchMedia('(prefers-color-scheme: dark)');if(themeMedia.addEventListener)themeMedia.addEventListener('change',()=>{if(getThemePreference()==='system')applyTheme();});}
 applyTheme();
 let fleetDatabaseRows=[];
-async function loadFleetDatabase(force){const status=document.getElementById('fleetDatabaseStatus'),box=document.getElementById('fleetDatabaseTable');if(!status||!box)return;status.textContent='Pobieranie oficjalnej bazy pojazdów ZTM…';if(force)box.innerHTML='';try{const response=await fetch('/api/fleet',{cache:force?'no-store':'default'});const data=await response.json();if(!response.ok||data.error)throw new Error(data.error||'Błąd pobierania bazy');fleetDatabaseRows=Array.isArray(data.vehicles)?data.vehicles:[];status.textContent='Pojazdy w bazie: '+fleetDatabaseRows.length+' · Źródło: '+(data.source||'ZTM Gdańsk')+' · Aktualizacja: '+(data.lastUpdate||'brak informacji');renderFleetDatabase();}catch(error){status.textContent='Nie udało się pobrać bazy pojazdów: '+error.message;box.innerHTML='<div class="empty">Dane źródłowe są chwilowo niedostępne. Spróbuj ponownie później.</div>';}}
-function renderFleetDatabase(){const box=document.getElementById('fleetDatabaseTable');if(!box)return;const q=(document.getElementById('fleetDatabaseSearch')?.value||'').trim().toLowerCase();const rows=fleetDatabaseRows.filter(v=>Object.values(v).some(x=>x!=null&&String(x).toLowerCase().includes(q)));if(!rows.length){box.innerHTML='<div class="empty">Brak pojazdów pasujących do wyszukiwania.</div>';return;}const val=(v,keys)=>{for(const k of keys){if(v[k]!=null&&String(v[k]).trim()!=='')return String(v[k]);}return '—';};box.innerHTML='<div class="table-wrap"><table><thead><tr><th>Nr taborowy</th><th>Marka / model</th><th>Przewoźnik</th><th>Typ</th><th>Rok</th></tr></thead><tbody>'+rows.map(v=>'<tr><td><b>#'+safe(val(v,['vehicleCode','fleetNumber','fleet','number']))+'</b></td><td>'+safe([val(v,['brand','make','manufacturer']) ,val(v,['model','vehicleModel'])].filter(x=>x!=='—').join(' ')||'—')+'</td><td>'+safe(val(v,['carrier','carrirer','operator']))+'</td><td>'+safe(val(v,['vehicleType','type','category']))+'</td><td>'+safe(val(v,['productionYear','year','manufactureYear']))+'</td></tr>').join('')+'</tbody></table></div>';}const panelHistory=[];
+let gdyniaFleetCanEdit=false;
+async function loadFleetDatabase(force){
+ const status=document.getElementById('fleetDatabaseStatus'),box=document.getElementById('fleetDatabaseTable');
+ if(!status||!box)return;
+ const gdynia=window.transportieCity==='gdynia';
+ document.getElementById('fleetDatabaseTitle').textContent=gdynia?'Baza pojazdów ZKM Gdynia':'Baza pojazdów ZTM Gdańsk';
+ document.getElementById('fleetDatabaseHint').textContent=gdynia?'Własna baza taboru ZKM Gdynia · edycja moderatorów i administratorów':'Katalog pojazdów na podstawie danych źródłowych ZTM Gdańsk';
+ const editor=document.getElementById('gdyniaFleetEditor');
+ if(editor)editor.style.display='none';
+ status.textContent=gdynia?'Pobieranie bazy ZKM Gdynia…':'Pobieranie oficjalnej bazy pojazdów ZTM…';
+ if(force)box.innerHTML='';
+ try{
+  if(gdynia){
+   const session=getSession();
+   const access=await authRequest('/api/fleet/gdynia/access',null,session?.access_token);
+   gdyniaFleetCanEdit=!!access.can_edit;
+   if(editor)editor.style.display=gdyniaFleetCanEdit?'block':'none';
+  }
+  const response=await fetch(gdynia?'/api/fleet/gdynia':'/api/fleet',{cache:'no-store'});
+  const data=await response.json();
+  if(!response.ok||data.error)throw new Error(data.error||'Błąd pobierania bazy');
+  fleetDatabaseRows=Array.isArray(data.vehicles)?data.vehicles:[];
+  status.textContent='Pojazdy w bazie: '+fleetDatabaseRows.length+' · Źródło: '+(data.source||(gdynia?'ZKM Gdynia':'ZTM Gdańsk'))+(data.lastUpdate?' · Aktualizacja: '+data.lastUpdate:'');
+  renderFleetDatabase();
+ }catch(error){status.textContent='Nie udało się pobrać bazy pojazdów: '+error.message;box.innerHTML='<div class="empty">Baza jest chwilowo niedostępna. Spróbuj ponownie później.</div>';}
+}
+async function addGdyniaFleetVehicle(event){
+ event.preventDefault();
+ const session=getSession(),status=document.getElementById('gdyniaFleetEditorStatus');
+ if(!session?.access_token){status.textContent='Zaloguj się, aby dodać pojazd.';return;}
+ const payload={vehicleCode:document.getElementById('gdFleetCode').value.trim(),brand:document.getElementById('gdFleetBrand').value,model:document.getElementById('gdFleetModel').value,carrier:document.getElementById('gdFleetCarrier').value,vehicleType:document.getElementById('gdFleetType').value,productionYear:document.getElementById('gdFleetYear').value,notes:document.getElementById('gdFleetNotes').value};
+ const button=event.submitter;if(button)button.disabled=true;
+ try{await authRequest('/api/fleet/gdynia',payload,session.access_token);status.textContent='Pojazd zapisany w bazie ZKM Gdynia.';event.target.reset();await loadFleetDatabase(true);}
+ catch(error){status.textContent=error.message;}
+ finally{if(button)button.disabled=false;}
+}
+function renderFleetDatabase(){const box=document.getElementById('fleetDatabaseTable');if(!box)return;const q=(document.getElementById('fleetDatabaseSearch')?.value||'').trim().toLowerCase();const rows=fleetDatabaseRows.filter(v=>Object.values(v).some(x=>x!=null&&String(x).toLowerCase().includes(q)));if(!rows.length){box.innerHTML='<div class="empty">Brak pojazdów pasujących do wyszukiwania.</div>';return;}const val=(v,keys)=>{for(const k of keys){if(v[k]!=null&&String(v[k]).trim()!=='')return String(v[k]);}return '—';};box.innerHTML='<div class="table-wrap"><table><thead><tr><th>Nr taborowy</th><th>Marka / model</th><th>Przewoźnik</th><th>Typ</th><th>Rok</th></tr></thead><tbody>'+rows.map(v=>'<tr><td><b>#'+safe(val(v,['vehicleCode','fleetNumber','fleet','number']))+'</b></td><td>'+safe([val(v,['brand','make','manufacturer']),val(v,['model','vehicleModel'])].filter(x=>x!=='—').join(' ')||'—')+'</td><td>'+safe(val(v,['carrier','carrirer','operator']))+'</td><td>'+safe(val(v,['vehicleType','type','category']))+'</td><td>'+safe(val(v,['productionYear','year','manufactureYear']))+'</td></tr>').join('')+'</tbody></table></div>';}const panelHistory=[];
 function showSection(id,button,fromHistory=false){const currentPanel=document.querySelector('main section.active');if(!fromHistory&&currentPanel&&currentPanel.id!==id){panelHistory.push(currentPanel.id);if(panelHistory.length>30)panelHistory.shift();}document.body.classList.toggle('map-controls-hidden',id!=='mapa');document.querySelectorAll('main section').forEach(s=>s.classList.remove('active'));document.querySelectorAll('nav button').forEach(b=>b.classList.remove('active'));document.getElementById(id).classList.add('active');document.body.classList.toggle('panel-open',id!=='mapa');if(typeof syncPanelBack==='function')syncPanelBack();if(button)button.classList.add('active');if(window.innerWidth<=850){document.body.classList.add('menu-closed');document.body.classList.remove('mobile-menu-open');document.querySelectorAll('#bottomNav button').forEach(b=>b.classList.toggle('active',b.getAttribute('onclick')&&b.getAttribute('onclick').includes("'"+id+"'")));}if(id==='mapa'&&map)setTimeout(()=>map.invalidateSize(),180);if(id==='ulubione')renderFavorites();if(id==='wyjechalo')loadDepartedSessions(true);if(id==='komunikaty')loadAnnouncements();if(id==='baza')loadFleetDatabase(false);if(id==='konto')refreshAccount();if(id==='rozklady'){const picker=document.getElementById('scheduleDate');if(picker&&!picker.value)picker.value=new Date().toLocaleDateString('en-CA',{timeZone:'Europe/Warsaw'});loadScheduleAlerts();loadScheduleRoutes();}if(id==='linia'){loadVehicleLines();}if(id==='odjazdy'){if(!allStops.length)loadStops();}}
  window.showSection=showSection;
 function goBackPanel(){const target=panelHistory.pop()||'mapa';showSection(target,null,true);}
@@ -4342,7 +4393,7 @@ async def get_all_vehicle_sessions():
 @app.get("/api/fleet")
 async def fleet(city: str = "gdansk"):
     if city == "gdynia":
-        return {"vehicles": [], "count": 0, "source": "ZDiZ Gdynia", "note": "Baza wyposażenia taboru Gdyni nie jest dostępna w tym źródle."}
+        return await gdynia_fleet_list()
     global _vehicle_db, _vehicle_db_loaded_at
     try:
         if not _vehicle_db or time.time() - _vehicle_db_loaded_at > 3600:
@@ -4702,6 +4753,107 @@ async def account_save_favorites(payload: dict, authorization: str = Header(defa
         return JSONResponse(status_code=502, content={"message": "Supabase nie zapisał ulubionych. Spróbuj ponownie."})
     return {"ok": True, "favorites": normalized}
 
+
+# Gdynia fleet records are stored in the owner's protected Supabase app_metadata.
+_gdynia_fleet_lock = asyncio.Lock()
+
+async def _gdynia_fleet_owner_record(client):
+    headers = {"apikey": SUPABASE_SERVICE_ROLE_KEY,
+               "Authorization": "Bearer " + SUPABASE_SERVICE_ROLE_KEY}
+    for page in range(1, 21):
+        response = await client.get(
+            SUPABASE_URL + "/auth/v1/admin/users",
+            params={"page": page, "per_page": 100}, headers=headers)
+        response.raise_for_status()
+        users = response.json().get("users", [])
+        for item in users:
+            username = str((item.get("user_metadata") or {}).get("username", "")).strip().lower()
+            if username == OWNER_USERNAME:
+                return item, headers
+        if len(users) < 100:
+            break
+    raise RuntimeError("Nie znaleziono konta właściciela w Supabase.")
+
+async def _read_gdynia_fleet():
+    if not SUPABASE_SERVICE_ROLE_KEY or not OWNER_USERNAME:
+        raise RuntimeError("Brak konfiguracji trwałej bazy Gdyni w Render.")
+    async with httpx.AsyncClient(timeout=20) as client:
+        owner, _ = await _gdynia_fleet_owner_record(client)
+    metadata = owner.get("app_metadata") or {}
+    rows = metadata.get("transportie_gdynia_fleet", [])
+    return rows if isinstance(rows, list) else []
+
+async def require_gdynia_fleet_editor(authorization: str):
+    if not SUPABASE_SERVICE_ROLE_KEY:
+        raise RuntimeError("Brakuje SUPABASE_SERVICE_ROLE_KEY w Render.")
+    user = await get_authenticated_user(authorization)
+    metadata = user.get("user_metadata") or {}
+    username = str(metadata.get("username", "")).strip().lower()
+    role = str((user.get("app_metadata") or {}).get("transportie_role", "user")).strip().lower()
+    if username != OWNER_USERNAME and role not in ("admin", "moderator"):
+        raise PermissionError("Dodawanie pojazdów jest dostępne tylko dla moderatorów i administratorów.")
+    return user
+
+@app.get("/api/fleet/gdynia/access")
+async def gdynia_fleet_access(authorization: str = Header(default="")):
+    try:
+        user = await get_authenticated_user(authorization)
+        username = str((user.get("user_metadata") or {}).get("username", "")).strip().lower()
+        role = str((user.get("app_metadata") or {}).get("transportie_role", "user")).strip().lower()
+        return {"can_edit": username == OWNER_USERNAME or role in ("admin", "moderator"),
+                "role": "owner" if username == OWNER_USERNAME else role}
+    except Exception:
+        return {"can_edit": False, "role": "guest"}
+
+@app.get("/api/fleet/gdynia")
+async def gdynia_fleet_list():
+    try:
+        rows = await _read_gdynia_fleet()
+        rows.sort(key=lambda item: str(item.get("vehicleCode", "")).zfill(8))
+        return {"vehicles": rows, "count": len(rows), "source": "Baza Transportie · ZKM Gdynia"}
+    except Exception as error:
+        return JSONResponse(status_code=503, content={"vehicles": [], "count": 0,
+            "error": "Nie udało się odczytać bazy ZKM Gdynia: " + str(error)[:180]})
+
+@app.post("/api/fleet/gdynia")
+async def gdynia_fleet_add(payload: dict, authorization: str = Header(default="")):
+    try:
+        await require_gdynia_fleet_editor(authorization)
+    except PermissionError as error:
+        return JSONResponse(status_code=403, content={"message": str(error)})
+    except Exception as error:
+        return JSONResponse(status_code=401, content={"message": str(error)})
+    code = str(payload.get("vehicleCode", "")).strip()
+    if not code or len(code) > 24 or not code.replace("-", "").replace("_", "").isalnum():
+        return JSONResponse(status_code=400, content={"message": "Podaj prawidłowy numer taborowy."})
+    row = {"vehicleCode": code}
+    for key, limit in (("brand", 60), ("model", 100), ("carrier", 100),
+                       ("vehicleType", 40), ("productionYear", 4), ("notes", 300)):
+        value = str(payload.get(key, "") or "").strip()
+        if len(value) > limit:
+            return JSONResponse(status_code=400, content={"message": "Za długa wartość pola: " + key})
+        if value:
+            row[key] = value
+    async with _gdynia_fleet_lock:
+        try:
+            rows = await _read_gdynia_fleet()
+            if any(str(item.get("vehicleCode", "")).casefold() == code.casefold() for item in rows):
+                return JSONResponse(status_code=409, content={"message": "Pojazd o takim numerze już istnieje w bazie."})
+            rows.append(row)
+            if len(rows) > 3000:
+                return JSONResponse(status_code=400, content={"message": "Osiągnięto limit 3000 pojazdów."})
+            async with httpx.AsyncClient(timeout=25) as client:
+                owner, headers = await _gdynia_fleet_owner_record(client)
+                app_metadata = dict(owner.get("app_metadata") or {})
+                app_metadata["transportie_gdynia_fleet"] = rows
+                response = await client.put(
+                    SUPABASE_URL + "/auth/v1/admin/users/" + str(owner.get("id")),
+                    headers={**headers, "Content-Type": "application/json"},
+                    json={"app_metadata": app_metadata})
+                response.raise_for_status()
+            return {"ok": True, "vehicle": row, "count": len(rows)}
+        except Exception as error:
+            return JSONResponse(status_code=502, content={"message": "Nie udało się zapisać pojazdu w Supabase: " + str(error)[:180]})
 
 async def require_owner(authorization: str):
     if not SUPABASE_SERVICE_ROLE_KEY:
