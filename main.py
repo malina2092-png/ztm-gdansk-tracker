@@ -2518,6 +2518,7 @@ body.panel-open #panelBack{display:grid!important;place-items:center!important;v
 .stop-board-countdown{font-size:clamp(25px,6vw,36px);line-height:1;color:#ccc;white-space:nowrap}
 .stop-board-clock{display:flex;align-items:center;gap:7px;color:#aaa;font-size:clamp(17px,4.4vw,23px);white-space:nowrap}
 .stop-board-clock s{color:#777}
+.stop-board-fleet{display:inline-flex;align-items:center;margin-left:6px;padding:3px 7px;border-radius:6px;background:#087e55;color:#fff;font-size:.78em;font-weight:800;line-height:1.2;vertical-align:middle}
 .stop-board-actual{display:inline-block;padding:7px 12px;border-radius:22px;background:#079b24;color:#e5f5e8}
 .stop-board-time{display:inline-block;padding:7px 12px;border:2px solid #555;border-radius:22px;color:#ccc}
 .stop-board-map{display:inline-flex;align-items:center;justify-content:center;gap:9px;min-height:44px;padding:7px 12px;border:2px solid #078d63;border-radius:9px;background:transparent;color:#bbb;font-size:16px;font-weight:700;white-space:nowrap;cursor:pointer}
@@ -3002,7 +3003,7 @@ function stopDepartureBoardMarkup(d){
  const planLabel=delayed&&planned?'<s>'+fmt(planned)+'</s>':'';
  const rightTime=delayed&&actual?'<span class="stop-board-actual">'+fmt(actual)+'</span>':'<span class="stop-board-time">'+fmt(actual||planned)+'</span>';
  const mapAction=live?'<button type="button" class="stop-board-map" data-departure-vehicle="'+safe(fleet)+'"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m3 6 6-3 6 3 6-3v15l-6 3-6-3-6 3V6Zm6-3v15m6-12v15" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"/></svg>Kurs na mapie</button>':'<span class="stop-board-no-gps">Brak pozycji GPS</span>';
- return '<article class="stop-board-item'+(live?' is-live':'')+'"><div class="stop-board-live-icon" aria-label="'+(live?'Dane pojazdu dostępne':'Brak danych GPS')+'">'+(live?'◔':'⌁̸')+'</div><div class="stop-board-main"><div class="stop-board-line"><svg viewBox="0 0 32 32" aria-hidden="true">'+transportIcon+'</svg><b>'+safe(line)+'</b></div><div class="stop-board-direction">'+safe(direction)+'</div><div class="stop-board-bottom">'+(live&&accessible.length?'<div class="stop-board-access">'+accessible.join('')+'</div>':mapAction)+'</div></div><div class="stop-board-right"><b class="stop-board-countdown">'+safe(waitText)+'</b><div class="stop-board-clock">'+planLabel+rightTime+'</div>'+(live&&accessible.length?mapAction:'')+'</div></article>';
+ return '<article class="stop-board-item'+(live?' is-live':'')+'"><div class="stop-board-live-icon" aria-label="'+(live?'Dane pojazdu dostępne':'Brak danych GPS')+'">'+(live?'◔':'⌁̸')+'</div><div class="stop-board-main"><div class="stop-board-line"><svg viewBox="0 0 32 32" aria-hidden="true">'+transportIcon+'</svg><b>'+safe(line)+'</b></div><div class="stop-board-direction">'+safe(direction)+'</div><div class="stop-board-bottom">'+(live&&accessible.length?'<div class="stop-board-access">'+accessible.join('')+'</div>':mapAction)+'</div></div><div class="stop-board-right"><b class="stop-board-countdown">'+safe(waitText)+'</b><div class="stop-board-clock">'+planLabel+rightTime+(live?'<span class="stop-board-fleet">#'+safe(fleet)+'</span>':'')+'</div>'+(live&&accessible.length?mapAction:'')+'</div></article>';
 }
 async function loadStopDepartures(id,marker,name){try{const response=await fetch('/api/departures/'+encodeURIComponent(id)+'?city='+encodeURIComponent(window.transportieCity||'gdansk'),{cache:'no-store'});const data=await response.json();if(!response.ok)throw new Error(data.error||'API odjazdów');const rows=Array.isArray(data.departures)?data.departures:[];const html=rows.length?rows.slice(0,15).map(stopDepartureMarkup).join(''):'<div class="empty">Brak najbliższych odjazdów w aktualnym źródle ZTM.</div>';marker.setPopupContent('<div class="stop-popup"><b>'+safe(name||'Przystanek')+'</b><div class="small-note">Linia · kierunek · tabor · czas przyjazdu</div>'+html+'</div>');}catch(e){marker.setPopupContent('<div class="stop-popup"><b>'+safe(name||'Przystanek')+'</b><div class="small-note">Nie udało się pobrać odjazdów: '+safe(e.message)+'</div></div>');}}
 function selectStopCardTab(tab,button){
@@ -3506,7 +3507,7 @@ async function selectStopForBoard(id,name,platform){
    const delay=d.delayInSeconds??d.delay_in_seconds;
    const delayLabel=delay==null?'':(Number(delay)>0?'Opóźnienie +'+Math.round(Number(delay)/60)+' min':Number(delay)<0?'Przed czasem '+Math.abs(Math.round(Number(delay)/60))+' min':'Punktualnie');
    const model=d.vehicleName||d.vehicleModel||d.vehicleTypeName||d.vehicleType||'';
-   return '<article class="stop-board-vehicle"><div class="stop-board-route">Linia <b>'+safe(line)+'</b> <span>do</span> <strong>'+safe(direction)+'</strong></div><div class="stop-board-info"><span>Numer pojazdu</span><b>'+(fleet!=null&&fleet!==''?safe(fleet):'—')+'</b></div>'+(model?'<div class="stop-board-model">'+safe(model)+'</div>':'')+'<div class="stop-board-info"><span>Czas rozkładowy</span><b>'+safe(time(theoretical||actual))+'</b></div><div class="stop-board-info"><span>Czas realny</span><b>'+safe(time(actual))+'</b></div>'+(delayLabel?'<div class="stop-board-delay">'+safe(delayLabel)+'</div>':'')+'</article>';
+   return '<article class="stop-board-vehicle"><div class="stop-board-route">Linia <b>'+safe(line)+'</b> <span>do</span> <strong>'+safe(direction)+'</strong></div>'+(model?'<div class="stop-board-model">'+safe(model)+'</div>':'')+'<div class="stop-board-info"><span>Czas rozkładowy</span><b>'+safe(time(theoretical||actual))+'</b></div><div class="stop-board-info"><span>Czas realny</span><b>'+safe(time(actual))+(fleet!=null&&fleet!==''?' <span class="stop-board-fleet">#'+safe(fleet)+'</span>':'')+'</b></div>'+(delayLabel?'<div class="stop-board-delay">'+safe(delayLabel)+'</div>':'')+'</article>';
   }).join('');
   box.innerHTML='<div class="stop-board-heading"><div><small>AKTUALNE ODJAZDY ZTM</small><h3>'+safe(stopName)+'</h3></div><span class="stop-board-live"><i></i> Na żywo</span></div><div class="stop-board-updated">Liczba odjazdów: '+rows.length+(data.lastUpdate?' · Aktualizacja: '+safe(data.lastUpdate):'')+'</div><div class="stop-board-list">'+cards+'</div>';
  }catch(error){box.innerHTML='<div class="stop-board-heading"><div><small>AKTUALNE ODJAZDY ZTM</small><h3>'+safe(stopName)+'</h3></div></div><div class="empty">Nie udało się pobrać odjazdów: '+safe(error.message)+'</div>';}
@@ -7188,11 +7189,3 @@ async def get_departures(stop_id: str, city: str = "gdansk"):
                 errors.append(endpoint.rsplit("/", 1)[-1] + ": pusta lista odjazdów")
             except Exception as error:
                 errors.append(endpoint.rsplit("/", 1)[-1] + ": " + str(error)[:140])
-
-    # If ZTM is temporarily slow, show the last successful result instead of an empty panel.
-    if cached and time.time() - cached["loaded_at"] < 90:
-        return {**cached["data"], "cached": True, "stale": True}
-    return JSONResponse(status_code=502, content={
-        "departures": [],
-        "error": "ZTM nie zwrócił teraz danych dla tego słupka. " + " | ".join(errors)
-    })
