@@ -5313,6 +5313,7 @@ _gdynia_gtfs_lock = asyncio.Lock()
 _gdynia_gtfs_metadata = None
 _gdynia_live_cache = None
 _gdynia_live_loaded_at = 0
+_gdynia_schedule_lock = asyncio.Lock()
 
 async def _gdynia_feed():
     global _gdynia_gtfs_bytes, _gdynia_gtfs_loaded_at, _gdynia_gtfs_metadata
@@ -7018,11 +7019,15 @@ async def get_stop_schedule(stop_id: str, city: str = "gdansk"):
         try:
             cache_key = "gdynia:" + datetime.now(ZoneInfo("Europe/Warsaw")).strftime("%Y-%m-%d") + ":" + str(stop_id)
             cached = _stop_schedule_cache.get(cache_key)
-            if cached and time.time() - cached.get("loaded_at", 0) < 1800:
+            if cached and time.time() - cached.get("loaded_at", 0) < 21600:
                 return {**cached["data"], "cached": True}
-            result = await _gdynia_stop_schedule(stop_id)
-            _stop_schedule_cache[cache_key] = {"loaded_at": time.time(), "data": result}
-            return result
+            async with _gdynia_schedule_lock:
+                cached = _stop_schedule_cache.get(cache_key)
+                if cached and time.time() - cached.get("loaded_at", 0) < 21600:
+                    return {**cached["data"], "cached": True}
+                result = await _gdynia_stop_schedule(stop_id)
+                _stop_schedule_cache[cache_key] = {"loaded_at": time.time(), "data": result}
+                return result
         except Exception as error:
             return JSONResponse(status_code=502, content={"stopId": stop_id, "lines": [], "error": "Nie udało się pobrać rozkładu Gdyni: " + str(error)[:200]})
     today_dt = datetime.now(ZoneInfo("Europe/Warsaw"))
@@ -7200,11 +7205,15 @@ async def get_line_schedule(route_id: str, date: str = "", city: str = "gdansk")
         try:
             cache_key = "gdynia:" + (date or datetime.now(ZoneInfo("Europe/Warsaw")).strftime("%Y-%m-%d")) + ":" + str(route_id)
             cached = _line_schedule_cache.get(cache_key)
-            if cached and time.time() - cached.get("loaded_at", 0) < 1800:
+            if cached and time.time() - cached.get("loaded_at", 0) < 21600:
                 return {**cached["data"], "cached": True}
-            result = await _gdynia_line_schedule(route_id, date)
-            _line_schedule_cache[cache_key] = {"loaded_at": time.time(), "data": result}
-            return result
+            async with _gdynia_schedule_lock:
+                cached = _line_schedule_cache.get(cache_key)
+                if cached and time.time() - cached.get("loaded_at", 0) < 21600:
+                    return {**cached["data"], "cached": True}
+                result = await _gdynia_line_schedule(route_id, date)
+                _line_schedule_cache[cache_key] = {"loaded_at": time.time(), "data": result}
+                return result
         except Exception as error:
             return JSONResponse(status_code=502, content={"courses": [], "error": "Nie udało się pobrać rozkładu linii Gdyni: " + str(error)[:200]})
     try:
@@ -7361,7 +7370,18 @@ async def get_departures(stop_id: str, city: str = "gdansk"):
     """Return departures for one stop pole in the selected city."""
     if city == "gdynia":
         try:
-            data = await _gdynia_stop_schedule(stop_id)
+            cache_key = "gdynia:" + datetime.now(ZoneInfo("Europe/Warsaw")).strftime("%Y-%m-%d") + ":" + str(stop_id)
+            cached = _stop_schedule_cache.get(cache_key)
+            if cached and time.time() - cached.get("loaded_at", 0) < 21600:
+                data = cached["data"]
+            else:
+                async with _gdynia_schedule_lock:
+                    cached = _stop_schedule_cache.get(cache_key)
+                    if cached and time.time() - cached.get("loaded_at", 0) < 21600:
+                        data = cached["data"]
+                    else:
+                        data = await _gdynia_stop_schedule(stop_id)
+                        _stop_schedule_cache[cache_key] = {"loaded_at": time.time(), "data": data}
             rows = []
             for line in data.get("lines", []):
                 for departure in line.get("departures", []):
@@ -7380,7 +7400,7 @@ async def get_departures(stop_id: str, city: str = "gdansk"):
 
     cache_key = stop_id.strip()
     cached = _departures_cache.get(cache_key)
-    if cached and time.time() - cached["loaded_at"] < 8:
+    if cached and time.time() - cached["loaded_at"] < 15:
         return {**cached["data"], "cached": True}
 
     errors = []
