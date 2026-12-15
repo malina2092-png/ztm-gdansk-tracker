@@ -3230,17 +3230,6 @@ async function uploadVehiclePhoto(event){
  }catch(error){status.textContent=error.message;}
  finally{if(button)button.disabled=false;}
 }
-async function loadVehicleGallery(city,vehicleCode){
- const box=document.getElementById('vehicleGalleryGrid');if(!box)return;
- if(!vehicleCode){box.innerHTML='<div class="vehicle-detail-empty">Brak numeru taborowego dla tego pojazdu.</div>';return;}
- box.innerHTML='<div class="vehicle-detail-empty">Pobieranie zatwierdzonych zdjęć…</div>';
- try{
-  const response=await fetch('/api/gallery/vehicle/'+encodeURIComponent(city)+'/'+encodeURIComponent(vehicleCode),{cache:'no-store'});
-  const data=await response.json();if(!response.ok)throw new Error(data.message||'Błąd galerii.');
-  const photos=Array.isArray(data.photos)?data.photos:[];
-  box.innerHTML=photos.length?photos.map(photo=>'<figure class="vehicle-gallery-photo"><a href="'+safe(photo.url||'')+'" target="_blank" rel="noopener noreferrer"><img src="'+safe(photo.url||'')+'" alt="Zdjęcie pojazdu '+safe(vehicleCode)+'" loading="lazy"></a>'+(photo.caption?'<figcaption>'+safe(photo.caption)+'</figcaption>':'')+'<small>Dodano przez '+safe(photo.uploadedBy||'użytkownika')+'</small></figure>').join(''):'<div class="vehicle-detail-empty">Nie ma jeszcze zatwierdzonych zdjęć tego pojazdu. Możesz dodać zdjęcie w zakładce Konto.</div>';
- }catch(error){box.innerHTML='<div class="vehicle-detail-empty">Nie udało się pobrać galerii: '+safe(error.message)+'</div>';}
-}
 async function loadGalleryQueue(){
  const session=getSession(),status=document.getElementById('adminGalleryStatus'),box=document.getElementById('adminGalleryQueue');
  if(!status||!box)return;
@@ -3347,15 +3336,15 @@ function openVehicleDetails(v){
  content.innerHTML=
   '<div class="vehicle-detail-head"><div class="vehicle-detail-line">'+safe(line||'—')+'</div><div><div class="vehicle-detail-type">'+(isTram(v)?'🚊 Tramwaj':'🚌 Autobus')+' · POJAZD LIVE</div><div class="vehicle-detail-title">'+safe(direction||'Kurs w trakcie')+'</div><span class="vehicle-live-status">● Pozycja GPS na żywo</span></div></div>'+
   '<div class="vehicle-detail-meta"><strong>#'+safe(fleet||'—')+'</strong><span>·</span><span>'+(String(window.transportieCity||'gdansk')==='gdynia'?'Blok GTFS ':'Brygada ')+safe(brigade)+'</span><span>·</span><span>'+safe(speed==null?'—':String(speed)+' km/h')+'</span><span>·</span><span>'+safe(delay)+'</span><span>·</span><span>GPS ZTM: '+safe(formatZtmTimestamp(get(v,['generated','dataGenerated','DataGenerated']))||'—')+'</span></div>'+
-  '<div class="vehicle-detail-tabs"><button type="button" class="active" data-vehicle-tab="route">TRASA</button><button type="button" data-vehicle-tab="vehicle">POJAZD</button><button type="button" data-vehicle-tab="brigade" aria-label="Rozkład brygady">ROZKŁAD BRYGADY</button><button type="button" data-vehicle-tab="gallery">GALERIA</button></div>'+
+  '<div class="vehicle-detail-tabs"><button type="button" class="active" data-vehicle-tab="route">TRASA</button><button type="button" data-vehicle-tab="vehicle">POJAZD</button><button type="button" data-vehicle-tab="brigade" aria-label="Rozkład brygady">ROZKŁAD BRYGADY</button></div>'+
   '<div class="vehicle-tab-panel active" data-vehicle-panel="route">'+routeStops+'</div>'+
   '<div class="vehicle-tab-panel" data-vehicle-panel="vehicle">'+vehicleTab+'</div>'+
   '<div class="vehicle-tab-panel" data-vehicle-panel="brigade">'+brigadeTab+'</div>'+
-  '<div class="vehicle-tab-panel" data-vehicle-panel="gallery"><div class="vehicle-detail-section"><h3>Galeria zdjęć pojazdu</h3><div id="vehicleGalleryGrid" class="vehicle-gallery-grid"><div class="vehicle-detail-empty">Pobieranie zatwierdzonych zdjęć…</div></div></div></div>';
+  ';
  content.querySelectorAll('[data-vehicle-tab]').forEach(button=>button.addEventListener('click',()=>selectVehicleTab(button.dataset.vehicleTab,button)));
 overlay.classList.add('open');
  overlay.setAttribute('aria-hidden','false');
- document.body.classList.add('vehicle-detail-open','vehicle-map-focus');loadVehicleGallery(String(window.transportieCity||'gdansk'),String(fleet||''));
+ document.body.classList.add('vehicle-detail-open','vehicle-map-focus');
  selectedVehicleCode=String(v.vehicleCode||'');
  isolateSelectedVehicleOnMap(selectedVehicleCode);
  updateVehicleFavoriteButton();
