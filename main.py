@@ -6925,6 +6925,21 @@ async def get_vehicle_duty(route_id: str, vehicle_service: str, city: str = "gda
             if service and not service.startswith("GDYNIA-"):
                 cristal = await _cristalbus_duty_schedule(service)
                 if cristal.get("courses"):
+                    # Enrich CristalBUS stop names with official GTFS coordinates
+                    # so every course can calculate distance and draw on the map.
+                    feed = await _gdynia_feed()
+                    stop_index = {}
+                    for feed_stop in feed.get("stops", []):
+                        stop_name = " ".join(str(feed_stop.get("stop_name") or "").casefold().split())
+                        if stop_name:
+                            stop_index.setdefault(stop_name, feed_stop)
+                    for course in cristal.get("courses", []):
+                        for duty_stop in course.get("stops", []):
+                            stop_name = " ".join(str(duty_stop.get("name") or "").casefold().split())
+                            match_stop = stop_index.get(stop_name)
+                            if match_stop:
+                                duty_stop["lat"] = match_stop.get("stop_lat", match_stop.get("lat"))
+                                duty_stop["lon"] = match_stop.get("stop_lon", match_stop.get("lon"))
                     return cristal
             if not block_id and trip_id:
                 feed = await _gdynia_feed()
