@@ -3339,8 +3339,7 @@ function openVehicleDetails(v){
   '<div class="vehicle-detail-tabs"><button type="button" class="active" data-vehicle-tab="route">TRASA</button><button type="button" data-vehicle-tab="vehicle">POJAZD</button><button type="button" data-vehicle-tab="brigade" aria-label="Rozkład brygady">ROZKŁAD BRYGADY</button></div>'+
   '<div class="vehicle-tab-panel active" data-vehicle-panel="route">'+routeStops+'</div>'+
   '<div class="vehicle-tab-panel" data-vehicle-panel="vehicle">'+vehicleTab+'</div>'+
-  '<div class="vehicle-tab-panel" data-vehicle-panel="brigade">'+brigadeTab+'</div>'+
-  ';
+  '<div class="vehicle-tab-panel" data-vehicle-panel="brigade">'+brigadeTab+'</div>';
  content.querySelectorAll('[data-vehicle-tab]').forEach(button=>button.addEventListener('click',()=>selectVehicleTab(button.dataset.vehicleTab,button)));
 overlay.classList.add('open');
  overlay.setAttribute('aria-hidden','false');
