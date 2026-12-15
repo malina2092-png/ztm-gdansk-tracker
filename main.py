@@ -3566,16 +3566,16 @@ async function loadVehicleDuty(routeId,service,tripId){
   const courses=Array.isArray(data.courses)?data.courses:[];
   if(!courses.length){box.innerHTML='<div class="vehicle-detail-empty">Brak kursów tej brygady w dzisiejszym rozkładzie ZTM.</div>';return;}
   const now=new Date(),nowMinutes=now.getHours()*60+now.getMinutes();
-  const toMinutes=value=>{const m=String(value||'').match(/(\\d{1,2}):(\\d{2})/);return m?Number(m[1])*60+Number(m[2]):-1;};
+  const toMinutes=value=>{const m=String(value||'').match(/(\d{1,2}):(\d{2})/);return m?Number(m[1])*60+Number(m[2]):-1;};
   const currentIndex=courses.findIndex(course=>{const start=toMinutes(course.startTime),end=toMinutes(course.endTime);return start>=0&&end>=0&&(end>=start?(nowMinutes>=start&&nowMinutes<=end):(nowMinutes>=start||nowMinutes<=end));});
   const stopMarkup=(stop,index,total,expanded)=>'<div class="vehicle-duty-timeline-stop'+(index===0?' is-first':'')+(index===total-1?' is-last':'')+(expanded?'':' is-collapsed')+'"><time>'+safe(stop.time||'—')+'</time><span class="vehicle-duty-pin" aria-hidden="true"></span><div class="vehicle-duty-stop-info"><strong>'+safe(stop.name||'Przystanek')+(stop.code?' '+safe(stop.code):'')+'</strong>'+(stop.isOnDemand||stop.onDemand?' <small>(n/ż)</small>':'')+(expanded&&stop.note?'<small>'+safe(stop.note)+'</small>':'')+'</div></div>';
   const renderCourse=(course,index)=>{
    const stops=Array.isArray(course.stops)?course.stops:[];
-   const expanded=index===currentIndex;
+   const isCurrent=index===currentIndex;const expanded=false;
    const visible=expanded||stops.length<=2?stops:stops.filter((stop,i)=>i===0||i===stops.length-1);
    const title=course.routeShortName||course.direction||('Kurs '+(course.order||index+1));
-   return '<article class="vehicle-duty-course'+(expanded?' is-current':'')+'">'+
-    '<div class="vehicle-duty-course-heading"><span>'+(expanded?'Aktualny kurs:':safe(title))+'</span><small>'+safe(course.startTime||'—')+' – '+safe(course.endTime||'—')+'</small></div>'+
+   return '<article class="vehicle-duty-course'+(isCurrent?' is-current':'')+'">'+
+    '<div class="vehicle-duty-course-heading"><span>'+(isCurrent?'Aktualny kurs:':safe(title))+'</span><small>'+safe(course.startTime||'—')+' – '+safe(course.endTime||'—')+'</small></div>'+
     '<div class="vehicle-duty-timeline">'+visible.map((stop)=>stopMarkup(stop,stops.indexOf(stop),stops.length,expanded)).join('')+'</div>'+
     (stops.length>2?'<button type="button" class="vehicle-duty-expand" data-duty-expand="'+index+'">'+(expanded?'ZWIŃ':'ROZWIŃ')+' <span aria-hidden="true">'+(expanded?'⌃':'⌄')+'</span></button>':'')+
    '</article>';
