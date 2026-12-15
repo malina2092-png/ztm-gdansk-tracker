@@ -3066,27 +3066,27 @@ body.vehicle-detail-open #vehicleDetailContent .vehicle-detail-tabs button{displ
 @media(max-width:520px){#vehicleDetailOverlay #vehicleDetailContent #vehicleBrigadeCourses .vehicle-duty-mid-course{grid-template-columns:82px 30px minmax(0,1fr)!important}}
 
 /* Ostateczne odwzorowanie Czynaczas: identyczna kolejność i geometria, czarny motyw */
-#vehicleDetailOverlay.open .vehicle-detail-card,
-#vehicleDetailOverlay.open #vehicleDetailContent,
-#vehicleDetailOverlay.open #vehicleDetailContent .vehicle-tab-panel[data-vehicle-panel="brigade"],
-#vehicleDetailOverlay.open #vehicleDetailContent .vehicle-tab-panel[data-vehicle-panel="brigade"] .vehicle-detail-section,
-#vehicleDetailOverlay.open #vehicleDetailContent #vehicleBrigadeCourses,
-#vehicleDetailOverlay.open #vehicleDetailContent #vehicleBrigadeCourses .vehicle-duty-course,
-#vehicleDetailOverlay.open #vehicleDetailContent #vehicleBrigadeCourses .vehicle-duty-timeline,
-#vehicleDetailOverlay.open #vehicleDetailContent #vehicleBrigadeCourses .vehicle-duty-mid-course,
-#vehicleDetailOverlay.open #vehicleDetailContent #vehicleBrigadeCourses .vehicle-duty-break{
+body.vehicle-detail-open #vehicleDetailOverlay .vehicle-detail-card,
+body.vehicle-detail-open #vehicleDetailOverlay #vehicleDetailContent,
+body.vehicle-detail-open #vehicleDetailOverlay #vehicleDetailContent .vehicle-tab-panel[data-vehicle-panel="brigade"],
+body.vehicle-detail-open #vehicleDetailOverlay #vehicleDetailContent .vehicle-tab-panel[data-vehicle-panel="brigade"] .vehicle-detail-section,
+body.vehicle-detail-open #vehicleDetailOverlay #vehicleDetailContent #vehicleBrigadeCourses,
+body.vehicle-detail-open #vehicleDetailOverlay #vehicleDetailContent #vehicleBrigadeCourses .vehicle-duty-course,
+body.vehicle-detail-open #vehicleDetailOverlay #vehicleDetailContent #vehicleBrigadeCourses .vehicle-duty-timeline,
+body.vehicle-detail-open #vehicleDetailOverlay #vehicleDetailContent #vehicleBrigadeCourses .vehicle-duty-mid-course,
+body.vehicle-detail-open #vehicleDetailOverlay #vehicleDetailContent #vehicleBrigadeCourses .vehicle-duty-break{
  background:#101112!important;background-color:#101112!important;color:#f1f3f3!important;
 }
-#vehicleDetailOverlay.open #vehicleDetailContent .vehicle-tab-panel[data-vehicle-panel="brigade"]{
+body.vehicle-detail-open #vehicleDetailOverlay #vehicleDetailContent .vehicle-tab-panel[data-vehicle-panel="brigade"]{
  padding:12px 16px calc(28px + env(safe-area-inset-bottom))!important;overflow-x:hidden!important;
 }
-#vehicleDetailOverlay.open #vehicleDetailContent .vehicle-detail-tabs{
+body.vehicle-detail-open #vehicleDetailOverlay #vehicleDetailContent .vehicle-detail-tabs{
  display:grid!important;grid-template-columns:repeat(3,minmax(0,1fr))!important;
  width:100%!important;max-width:none!important;min-width:100%!important;
  gap:0!important;margin:0 0 8px!important;padding:0!important;
  background:#101112!important;border-bottom:1px solid #343839!important;
 }
-#vehicleDetailOverlay.open #vehicleDetailContent .vehicle-detail-tabs button{
+body.vehicle-detail-open #vehicleDetailOverlay #vehicleDetailContent .vehicle-detail-tabs button{
  display:flex!important;align-items:center!important;justify-content:center!important;
  width:100%!important;max-width:none!important;min-width:0!important;box-sizing:border-box!important;
  margin:0!important;padding:14px 3px 11px!important;border:0!important;
@@ -3094,98 +3094,98 @@ body.vehicle-detail-open #vehicleDetailContent .vehicle-detail-tabs button{displ
  color:#aeb5b5!important;font-size:clamp(10px,2.9vw,15px)!important;
  line-height:1.15!important;font-weight:750!important;white-space:nowrap!important;
 }
-#vehicleDetailOverlay.open #vehicleDetailContent .vehicle-detail-tabs button.active{
+body.vehicle-detail-open #vehicleDetailOverlay #vehicleDetailContent .vehicle-detail-tabs button.active{
  color:#00b765!important;border-bottom-color:#00b765!important;
 }
-#vehicleDetailOverlay.open #vehicleDetailContent #vehicleBrigadeCourses{
+body.vehicle-detail-open #vehicleDetailOverlay #vehicleDetailContent #vehicleBrigadeCourses{
  --duty-time-col:94px;--duty-pin-col:34px;--duty-gap:8px;
  display:flex!important;flex-direction:column!important;gap:0!important;
  width:100%!important;box-sizing:border-box!important;padding:4px 0 24px!important;
 }
-#vehicleDetailOverlay.open #vehicleDetailContent #vehicleBrigadeCourses .vehicle-duty-course{
+body.vehicle-detail-open #vehicleDetailOverlay #vehicleDetailContent #vehicleBrigadeCourses .vehicle-duty-course{
  display:block!important;width:100%!important;box-sizing:border-box!important;
  margin:0!important;padding:18px 8px!important;border:0!important;border-radius:0!important;
  background:#101112!important;color:#f1f3f3!important;
 }
-#vehicleDetailOverlay.open #vehicleDetailContent #vehicleBrigadeCourses .vehicle-duty-course.is-current{
+body.vehicle-detail-open #vehicleDetailOverlay #vehicleDetailContent #vehicleBrigadeCourses .vehicle-duty-course.is-current{
  margin:0 0 16px!important;padding:22px 14px!important;
  border:3px solid #10b94e!important;border-radius:0!important;
  background:#101112!important;box-shadow:none!important;
 }
-#vehicleDetailOverlay.open #vehicleDetailContent #vehicleBrigadeCourses .vehicle-duty-course-heading{display:none!important}
-#vehicleDetailOverlay.open #vehicleDetailContent #vehicleBrigadeCourses .vehicle-duty-course.is-current .vehicle-duty-course-heading{
+body.vehicle-detail-open #vehicleDetailOverlay #vehicleDetailContent #vehicleBrigadeCourses .vehicle-duty-course-heading{display:none!important}
+body.vehicle-detail-open #vehicleDetailOverlay #vehicleDetailContent #vehicleBrigadeCourses .vehicle-duty-course.is-current .vehicle-duty-course-heading{
  display:flex!important;justify-content:center!important;align-items:center!important;
  margin:0 0 24px!important;padding:0!important;border:0!important;background:transparent!important;
  color:#f1f3f3!important;font-size:20px!important;font-weight:600!important;text-align:center!important;
 }
-#vehicleDetailOverlay.open #vehicleDetailContent #vehicleBrigadeCourses .vehicle-duty-course.is-current .vehicle-duty-course-heading small{display:none!important}
-#vehicleDetailOverlay.open #vehicleDetailContent #vehicleBrigadeCourses .vehicle-duty-timeline{
+body.vehicle-detail-open #vehicleDetailOverlay #vehicleDetailContent #vehicleBrigadeCourses .vehicle-duty-course.is-current .vehicle-duty-course-heading small{display:none!important}
+body.vehicle-detail-open #vehicleDetailOverlay #vehicleDetailContent #vehicleBrigadeCourses .vehicle-duty-timeline{
  display:flex!important;flex-direction:column!important;gap:0!important;
  position:relative!important;width:100%!important;background:transparent!important;
 }
-#vehicleDetailOverlay.open #vehicleDetailContent #vehicleBrigadeCourses .vehicle-duty-timeline:before{
+body.vehicle-detail-open #vehicleDetailOverlay #vehicleDetailContent #vehicleBrigadeCourses .vehicle-duty-timeline:before{
  content:""!important;display:block!important;position:absolute!important;z-index:1!important;
  left:calc(var(--duty-time-col) + var(--duty-gap) + var(--duty-pin-col)/2)!important;
  top:24px!important;bottom:24px!important;width:4px!important;
  transform:translateX(-50%)!important;background:#087df0!important;
 }
-#vehicleDetailOverlay.open #vehicleDetailContent #vehicleBrigadeCourses .vehicle-duty-timeline-stop{
+body.vehicle-detail-open #vehicleDetailOverlay #vehicleDetailContent #vehicleBrigadeCourses .vehicle-duty-timeline-stop{
  display:grid!important;grid-template-columns:var(--duty-time-col) var(--duty-pin-col) minmax(0,1fr)!important;
  column-gap:var(--duty-gap)!important;align-items:start!important;position:relative!important;
  min-height:84px!important;background:transparent!important;color:#f1f3f3!important;
 }
-#vehicleDetailOverlay.open #vehicleDetailContent #vehicleBrigadeCourses .vehicle-duty-timeline-stop:after{display:none!important;content:none!important}
-#vehicleDetailOverlay.open #vehicleDetailContent #vehicleBrigadeCourses .vehicle-duty-timeline-stop time{
+body.vehicle-detail-open #vehicleDetailOverlay #vehicleDetailContent #vehicleBrigadeCourses .vehicle-duty-timeline-stop:after{display:none!important;content:none!important}
+body.vehicle-detail-open #vehicleDetailOverlay #vehicleDetailContent #vehicleBrigadeCourses .vehicle-duty-timeline-stop time{
  display:block!important;padding:4px 0 0!important;text-align:center!important;
  color:#aeb5b5!important;font-size:17px!important;font-weight:400!important;
  font-variant-numeric:tabular-nums!important;white-space:nowrap!important;
 }
-#vehicleDetailOverlay.open #vehicleDetailContent #vehicleBrigadeCourses .vehicle-duty-pin{
+body.vehicle-detail-open #vehicleDetailOverlay #vehicleDetailContent #vehicleBrigadeCourses .vehicle-duty-pin{
  display:block!important;position:relative!important;z-index:2!important;justify-self:center!important;
  width:18px!important;height:18px!important;margin:7px 0 0!important;
  border-radius:50% 50% 50% 0!important;transform:rotate(-45deg)!important;
  background:#087df0!important;box-shadow:none!important;
 }
-#vehicleDetailOverlay.open #vehicleDetailContent #vehicleBrigadeCourses .vehicle-duty-pin:before{
+body.vehicle-detail-open #vehicleDetailOverlay #vehicleDetailContent #vehicleBrigadeCourses .vehicle-duty-pin:before{
  content:""!important;position:absolute!important;left:5px!important;top:5px!important;
  width:8px!important;height:8px!important;border-radius:50%!important;background:#fff!important;
 }
-#vehicleDetailOverlay.open #vehicleDetailContent #vehicleBrigadeCourses .vehicle-duty-stop-info{
+body.vehicle-detail-open #vehicleDetailOverlay #vehicleDetailContent #vehicleBrigadeCourses .vehicle-duty-stop-info{
  display:block!important;min-width:0!important;padding:0 0 20px!important;
  color:#f1f3f3!important;font-size:17px!important;line-height:1.4!important;overflow-wrap:anywhere!important;
 }
-#vehicleDetailOverlay.open #vehicleDetailContent #vehicleBrigadeCourses .vehicle-duty-stop-info strong{
+body.vehicle-detail-open #vehicleDetailOverlay #vehicleDetailContent #vehicleBrigadeCourses .vehicle-duty-stop-info strong{
  color:#f1f3f3!important;font-size:inherit!important;font-weight:400!important;
 }
-#vehicleDetailOverlay.open #vehicleDetailContent #vehicleBrigadeCourses .vehicle-duty-stop-info small{
+body.vehicle-detail-open #vehicleDetailOverlay #vehicleDetailContent #vehicleBrigadeCourses .vehicle-duty-stop-info small{
  display:block!important;margin-top:5px!important;color:#aeb5b5!important;font-size:13px!important;
 }
 /* Środkowy segment jest trzecią kolumną tej samej osi — pomiędzy pinezkami. */
-#vehicleDetailOverlay.open #vehicleDetailContent #vehicleBrigadeCourses .vehicle-duty-mid-course{
+body.vehicle-detail-open #vehicleDetailOverlay #vehicleDetailContent #vehicleBrigadeCourses .vehicle-duty-mid-course{
  display:grid!important;grid-template-columns:var(--duty-time-col) var(--duty-pin-col) minmax(0,1fr)!important;
  column-gap:var(--duty-gap)!important;align-items:start!important;position:relative!important;
  z-index:2!important;width:100%!important;box-sizing:border-box!important;
  margin:0!important;padding:0 0 20px!important;background:transparent!important;
 }
-#vehicleDetailOverlay.open #vehicleDetailContent #vehicleBrigadeCourses .vehicle-duty-mid-course>span{display:block!important;min-width:0!important}
-#vehicleDetailOverlay.open #vehicleDetailContent #vehicleBrigadeCourses .vehicle-duty-mid-content{
+body.vehicle-detail-open #vehicleDetailOverlay #vehicleDetailContent #vehicleBrigadeCourses .vehicle-duty-mid-course>span{display:block!important;min-width:0!important}
+body.vehicle-detail-open #vehicleDetailOverlay #vehicleDetailContent #vehicleBrigadeCourses .vehicle-duty-mid-content{
  display:block!important;grid-column:3!important;min-width:0!important;padding:0!important;
 }
-#vehicleDetailOverlay.open #vehicleDetailContent #vehicleBrigadeCourses .vehicle-duty-mid-content .vehicle-duty-course-meta{
+body.vehicle-detail-open #vehicleDetailOverlay #vehicleDetailContent #vehicleBrigadeCourses .vehicle-duty-mid-content .vehicle-duty-course-meta{
  display:block!important;margin:0 0 5px!important;padding:0!important;
  color:#aeb5b5!important;font-size:16px!important;line-height:1.5!important;
 }
-#vehicleDetailOverlay.open #vehicleDetailContent #vehicleBrigadeCourses .vehicle-duty-mid-content .vehicle-duty-expand{
+body.vehicle-detail-open #vehicleDetailOverlay #vehicleDetailContent #vehicleBrigadeCourses .vehicle-duty-mid-content .vehicle-duty-expand{
  display:flex!important;justify-content:flex-start!important;align-items:center!important;
  width:max-content!important;min-height:0!important;margin:4px 0 8px!important;padding:4px 0!important;
  border:0!important;background:transparent!important;color:#10bd58!important;
  font-size:16px!important;font-weight:600!important;
 }
-#vehicleDetailOverlay.open #vehicleDetailContent #vehicleBrigadeCourses .vehicle-duty-mid-content .vehicle-duty-expand span{
+body.vehicle-detail-open #vehicleDetailOverlay #vehicleDetailContent #vehicleBrigadeCourses .vehicle-duty-mid-content .vehicle-duty-expand span{
  font-size:23px!important;line-height:1!important;
 }
 /* Kurs na mapie jest pod drugim przystankiem, a nie w segmencie środkowym. */
-#vehicleDetailOverlay.open #vehicleDetailContent #vehicleBrigadeCourses .vehicle-duty-course>.vehicle-duty-map-button{
+body.vehicle-detail-open #vehicleDetailOverlay #vehicleDetailContent #vehicleBrigadeCourses .vehicle-duty-course>.vehicle-duty-map-button{
  display:flex!important;justify-content:center!important;align-items:center!important;
  width:max-content!important;max-width:100%!important;min-height:44px!important;
  margin:8px auto 4px!important;padding:8px 18px!important;
@@ -3193,22 +3193,22 @@ body.vehicle-detail-open #vehicleDetailContent .vehicle-detail-tabs button{displ
  background:transparent!important;color:#1688ff!important;
  font-size:15px!important;font-weight:650!important;line-height:1.2!important;
 }
-#vehicleDetailOverlay.open #vehicleDetailContent #vehicleBrigadeCourses .vehicle-duty-break{
+body.vehicle-detail-open #vehicleDetailOverlay #vehicleDetailContent #vehicleBrigadeCourses .vehicle-duty-break{
  display:grid!important;grid-template-columns:var(--duty-time-col) var(--duty-pin-col) minmax(0,1fr)!important;
  column-gap:var(--duty-gap)!important;align-items:center!important;margin:0!important;padding:20px 0!important;
  border-top:1px solid #343839!important;border-bottom:1px solid #343839!important;
  background:#101112!important;color:#f1f3f3!important;
 }
-#vehicleDetailOverlay.open #vehicleDetailContent #vehicleBrigadeCourses .vehicle-duty-break span{color:#aeb5b5!important;font-size:17px!important;text-align:center!important}
-#vehicleDetailOverlay.open #vehicleDetailContent #vehicleBrigadeCourses .vehicle-duty-break i{display:block!important;width:13px!important;height:13px!important;border-radius:50%!important;background:#aaa!important;justify-self:center!important}
-#vehicleDetailOverlay.open #vehicleDetailContent #vehicleBrigadeCourses .vehicle-duty-break strong{color:#f1f3f3!important;font-size:17px!important;font-weight:400!important}
+body.vehicle-detail-open #vehicleDetailOverlay #vehicleDetailContent #vehicleBrigadeCourses .vehicle-duty-break span{color:#aeb5b5!important;font-size:17px!important;text-align:center!important}
+body.vehicle-detail-open #vehicleDetailOverlay #vehicleDetailContent #vehicleBrigadeCourses .vehicle-duty-break i{display:block!important;width:13px!important;height:13px!important;border-radius:50%!important;background:#aaa!important;justify-self:center!important}
+body.vehicle-detail-open #vehicleDetailOverlay #vehicleDetailContent #vehicleBrigadeCourses .vehicle-duty-break strong{color:#f1f3f3!important;font-size:17px!important;font-weight:400!important}
 @media(max-width:520px){
- #vehicleDetailOverlay.open #vehicleDetailContent .vehicle-tab-panel[data-vehicle-panel="brigade"]{padding:10px 16px calc(26px + env(safe-area-inset-bottom))!important}
- #vehicleDetailOverlay.open #vehicleDetailContent #vehicleBrigadeCourses{--duty-time-col:82px;--duty-pin-col:30px;--duty-gap:8px}
- #vehicleDetailOverlay.open #vehicleDetailContent #vehicleBrigadeCourses .vehicle-duty-timeline-stop{min-height:78px!important}
- #vehicleDetailOverlay.open #vehicleDetailContent #vehicleBrigadeCourses .vehicle-duty-stop-info{font-size:16px!important;padding-bottom:18px!important}
- #vehicleDetailOverlay.open #vehicleDetailContent #vehicleBrigadeCourses .vehicle-duty-course.is-current{padding:20px 12px!important}
- #vehicleDetailOverlay.open #vehicleDetailContent .vehicle-detail-tabs button{padding:13px 2px 10px!important;font-size:clamp(10px,2.9vw,13px)!important}
+ body.vehicle-detail-open #vehicleDetailOverlay #vehicleDetailContent .vehicle-tab-panel[data-vehicle-panel="brigade"]{padding:10px 16px calc(26px + env(safe-area-inset-bottom))!important}
+ body.vehicle-detail-open #vehicleDetailOverlay #vehicleDetailContent #vehicleBrigadeCourses{--duty-time-col:82px;--duty-pin-col:30px;--duty-gap:8px}
+ body.vehicle-detail-open #vehicleDetailOverlay #vehicleDetailContent #vehicleBrigadeCourses .vehicle-duty-timeline-stop{min-height:78px!important}
+ body.vehicle-detail-open #vehicleDetailOverlay #vehicleDetailContent #vehicleBrigadeCourses .vehicle-duty-stop-info{font-size:16px!important;padding-bottom:18px!important}
+ body.vehicle-detail-open #vehicleDetailOverlay #vehicleDetailContent #vehicleBrigadeCourses .vehicle-duty-course.is-current{padding:20px 12px!important}
+ body.vehicle-detail-open #vehicleDetailOverlay #vehicleDetailContent .vehicle-detail-tabs button{padding:13px 2px 10px!important;font-size:clamp(10px,2.9vw,13px)!important}
 }
 </style>
 </head>
