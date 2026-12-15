@@ -3005,6 +3005,22 @@ body.vehicle-detail-open #vehicleDetailContent .vehicle-detail-tabs button{displ
 #vehicleDetailContent #vehicleBrigadeCourses .vehicle-duty-course-heading small{display:block!important;flex:0 0 auto!important;color:#aeb5b5!important;font-size:14px!important;font-weight:500!important;white-space:nowrap!important}
 #vehicleDetailContent #vehicleBrigadeCourses .vehicle-duty-course.is-current .vehicle-duty-course-heading{justify-content:center!important}
 #vehicleDetailContent #vehicleBrigadeCourses .vehicle-duty-course.is-current .vehicle-duty-course-heading small{display:none!important}
+
+/* Czas, dystans i rozwiń wstawione pomiędzy dwoma przystankami */
+#vehicleDetailContent #vehicleBrigadeCourses .vehicle-duty-timeline{position:relative!important}
+#vehicleDetailContent #vehicleBrigadeCourses .vehicle-duty-timeline:before{content:""!important;position:absolute!important;z-index:0!important;left:calc(94px + 8px + 17px)!important;top:24px!important;bottom:24px!important;width:4px!important;transform:translateX(-50%)!important;background:#087df0!important}
+#vehicleDetailContent #vehicleBrigadeCourses .vehicle-duty-timeline-stop:after{display:none!important;content:none!important}
+#vehicleDetailContent #vehicleBrigadeCourses .vehicle-duty-mid-course{display:grid!important;grid-template-columns:94px 34px minmax(0,1fr)!important;column-gap:8px!important;align-items:start!important;position:relative!important;z-index:1!important;margin:0!important;padding:0 0 20px!important;background:transparent!important}
+#vehicleDetailContent #vehicleBrigadeCourses .vehicle-duty-mid-content{min-width:0!important;padding:0 0 4px!important}
+#vehicleDetailContent #vehicleBrigadeCourses .vehicle-duty-mid-content .vehicle-duty-course-meta{margin:0 0 5px!important;color:#aeb5b5!important;font-size:14px!important;line-height:1.45!important}
+#vehicleDetailContent #vehicleBrigadeCourses .vehicle-duty-mid-content .vehicle-duty-expand{justify-content:flex-start!important;margin:4px 0 8px!important;padding:4px 0!important}
+#vehicleDetailContent #vehicleBrigadeCourses .vehicle-duty-mid-content .vehicle-duty-map-button{margin:2px 0 0!important}
+#vehicleDetailContent #vehicleBrigadeCourses .vehicle-duty-timeline-stop{z-index:1!important}
+@media(max-width:520px){
+ #vehicleDetailContent #vehicleBrigadeCourses .vehicle-duty-timeline:before{left:calc(82px + 8px + 15px)!important}
+ #vehicleDetailContent #vehicleBrigadeCourses .vehicle-duty-mid-course{grid-template-columns:82px 30px minmax(0,1fr)!important}
+ #vehicleDetailContent #vehicleBrigadeCourses .vehicle-duty-mid-content .vehicle-duty-course-meta{font-size:13px!important}
+}
 </style>
 </head>
 <body class="menu-closed">
@@ -3903,23 +3919,28 @@ async function loadVehicleDuty(routeId,service,tripId){
   };
   const renderCourse=(course,index)=>{
    const stops=Array.isArray(course.stops)?course.stops:[];
-   const isCurrent=index===currentIndex;const expanded=false;
-   const visible=expanded||stops.length<=2?stops:stops.filter((stop,i)=>i===0||i===stops.length-1);
+   const isCurrent=index===currentIndex;
    const title=course.routeShortName||course.direction||('Kurs '+(course.order||index+1));
    const startTime=course.startTime||stops[0]?.time||'—';
    const endTime=course.endTime||stops[stops.length-1]?.time||'—';
    const start=toMinutes(startTime),end=toMinutes(endTime);
-   const duration=start>=0&&end>=0?Math.max(0,(end-start+1440)%1440):null;
-   const durationText=duration==null?'':'<div class="vehicle-duty-course-meta">Czas przejazdu: '+Math.floor(duration/60)+'h '+(duration%60)+'min</div>';
+   const duration=course.durationMinutes!=null?Number(course.durationMinutes):(start>=0&&end>=0?Math.max(0,(end-start+1440)%1440):null);
+   const durationLabel=duration==null||!Number.isFinite(duration)?'—':Math.floor(duration/60)+'h '+(duration%60)+'min';
    const distance=courseDistanceKm(course);
-   const distanceText='<div class="vehicle-duty-course-meta">Dystans: '+(distance==null?'—':safe(distance.toFixed(2)))+' km</div>';
+   const distanceLabel=distance==null?'—':safe(distance.toFixed(2))+' km';
    const fleetLabel=requestedVehicleCode?'#'+safe(requestedVehicleCode):'';
-   return '<article class="vehicle-duty-course'+(isCurrent?' is-current':'')+'">'+
-    '<div class="vehicle-duty-course-heading"><span>'+(isCurrent?'Aktualny kurs:':safe(title))+'</span><small>'+safe(startTime)+' – '+safe(endTime)+'</small></div>'+
-    '<div class="vehicle-duty-timeline">'+visible.map((stop)=>stopMarkup(stop,stops.indexOf(stop),stops.length,expanded)).join('')+'</div>'+
-    '<div class="vehicle-duty-course-meta">Czas przejazdu: '+(duration==null?'—':Math.floor(duration/60)+'h '+(duration%60)+'min')+'</div>'+distanceText+
+   const middle='<div class="vehicle-duty-mid-course"><span></span><span></span><div class="vehicle-duty-mid-content">'+
+    '<div class="vehicle-duty-course-meta">Czas przejazdu: '+durationLabel+'</div>'+
+    '<div class="vehicle-duty-course-meta">Dystans: '+distanceLabel+'</div>'+
     (stops.length>2?'<button type="button" class="vehicle-duty-expand" data-duty-expand="'+index+'" data-expanded="false">ROZWIŃ <span aria-hidden="true">⌄</span></button>':'')+
     '<button type="button" class="vehicle-duty-map-button" data-duty-map="'+index+'">Kurs na mapie'+(fleetLabel?' · '+fleetLabel:'')+'</button>'+
+    '</div></div>';
+   const timelineMarkup=expanded=>'<div class="vehicle-duty-timeline">'+(stops.length?stopMarkup(stops[0],0,stops.length,expanded):'')+
+    (stops.length>1?middle:'')+
+    (expanded?stops.slice(1).map((stop,i)=>stopMarkup(stop,i+1,stops.length,true)).join(''):(stops.length>1?stopMarkup(stops[stops.length-1],stops.length-1,stops.length,false):''))+'</div>';
+   return '<article class="vehicle-duty-course'+(isCurrent?' is-current':'')+'">'+
+    '<div class="vehicle-duty-course-heading"><span>'+(isCurrent?'Aktualny kurs:':safe(title))+'</span><small>'+safe(startTime)+' – '+safe(endTime)+'</small></div>'+
+    timelineMarkup(false)+
    '</article>';
   };
   const parts=[];
@@ -3943,9 +3964,16 @@ async function loadVehicleDuty(routeId,service,tripId){
    if(!timeline)return;
    const isExpanded=button.dataset.expanded==='true';
    const stops=Array.isArray(course.stops)?course.stops:[];
-   timeline.innerHTML=(isExpanded?stops.filter((stop,i)=>i===0||i===stops.length-1):stops).map(stop=>stopMarkup(stop,stops.indexOf(stop),stops.length,!isExpanded)).join('');
-   button.dataset.expanded=String(!isExpanded);
-   button.innerHTML=(isExpanded?'ROZWIŃ <span aria-hidden="true">⌄</span>':'ZWIŃ <span aria-hidden="true">⌃</span>');
+   const startTime=course.startTime||stops[0]?.time||'—',endTime=course.endTime||stops[stops.length-1]?.time||'—';
+   const start=toMinutes(startTime),end=toMinutes(endTime);
+   const duration=course.durationMinutes!=null?Number(course.durationMinutes):(start>=0&&end>=0?Math.max(0,(end-start+1440)%1440):null);
+   const durationLabel=duration==null||!Number.isFinite(duration)?'—':Math.floor(duration/60)+'h '+(duration%60)+'min';
+   const distance=courseDistanceKm(course),distanceLabel=distance==null?'—':safe(distance.toFixed(2))+' km';
+   const fleetLabel=requestedVehicleCode?'#'+safe(requestedVehicleCode):'';
+   const middle='<div class="vehicle-duty-mid-course"><span></span><span></span><div class="vehicle-duty-mid-content"><div class="vehicle-duty-course-meta">Czas przejazdu: '+durationLabel+'</div><div class="vehicle-duty-course-meta">Dystans: '+distanceLabel+'</div><button type="button" class="vehicle-duty-expand" data-duty-expand="'+index+'" data-expanded="'+String(!isExpanded)+'">'+(isExpanded?'ROZWIŃ <span aria-hidden="true">⌄</span>':'ZWIŃ <span aria-hidden="true">⌃</span>')+'</button><button type="button" class="vehicle-duty-map-button" data-duty-map="'+index+'">Kurs na mapie'+(fleetLabel?' · '+fleetLabel:'')+'</button></div></div>';
+   timeline.innerHTML=(stops.length?stopMarkup(stops[0],0,stops.length,!isExpanded):'')+(stops.length>1?middle:'')+(isExpanded?stops.slice(1).map((stop,i)=>stopMarkup(stop,i+1,stops.length,true)).join(''):(stops.length>1?stopMarkup(stops[stops.length-1],stops.length-1,stops.length,false):''));
+   timeline.querySelectorAll('[data-duty-expand]').forEach(nextButton=>nextButton.addEventListener('click',()=>nextButton.click()));
+   timeline.querySelectorAll('[data-duty-map]').forEach(mapButton=>mapButton.addEventListener('click',()=>{const c=courses[index];if(c)showDutyCourseOnMap(c,requestedVehicleCode);}));
   }));
   if(currentIndex<0){const note=box.querySelector('.vehicle-duty-current-note');if(note)note.textContent='Aktualnie nie trwa żaden kurs według godzin rozkładowych.';}
  }catch(error){box.innerHTML='<div class="vehicle-detail-empty">'+safe(error.message||'Błąd pobierania danych ZTM.')+'</div>';}
