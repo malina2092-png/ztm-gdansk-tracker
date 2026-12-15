@@ -3818,7 +3818,8 @@ async function showDutyCourseOnMap(course,vehicleCode){
  if(!course||!map)return;
  const city=String(window.transportieCity||'gdansk');
  let stops=Array.isArray(course.stops)?course.stops.slice():[];
- let points=stops.filter(stop=>Number.isFinite(Number(stop.lat))&&Number.isFinite(Number(stop.lon))).map(stop=>[Number(stop.lat),Number(stop.lon)]);
+ let locatedStops=stops.filter(stop=>stop.lat!==null&&stop.lat!==undefined&&stop.lat!==''&&stop.lon!==null&&stop.lon!==undefined&&stop.lon!==''&&Number.isFinite(Number(stop.lat))&&Number.isFinite(Number(stop.lon)));
+ let points=locatedStops.map(stop=>[Number(stop.lat),Number(stop.lon)]);
  if(points.length<2&&course.tripId){
   try{
    const routeId=course.routeId||'gdynia';
@@ -3826,7 +3827,8 @@ async function showDutyCourseOnMap(course,vehicleCode){
    const payload=await response.json();
    if(response.ok&&Array.isArray(payload.stops)){
     stops=payload.stops;
-    points=stops.filter(stop=>Number.isFinite(Number(stop.lat))&&Number.isFinite(Number(stop.lon))).map(stop=>[Number(stop.lat),Number(stop.lon)]);
+    locatedStops=stops.filter(stop=>stop.lat!==null&&stop.lat!==undefined&&stop.lat!==''&&stop.lon!==null&&stop.lon!==undefined&&stop.lon!==''&&Number.isFinite(Number(stop.lat))&&Number.isFinite(Number(stop.lon)));
+    points=locatedStops.map(stop=>[Number(stop.lat),Number(stop.lon)]);
    }
   }catch(error){console.warn('Nie udało się pobrać geometrii kursu:',error);}
  }
@@ -3844,8 +3846,9 @@ async function showDutyCourseOnMap(course,vehicleCode){
  if(vehicleRouteStopsTimer){clearInterval(vehicleRouteStopsTimer);vehicleRouteStopsTimer=null;}
  vehicleRoutePolyline=L.polyline(points,{color:'#00b878',weight:6,opacity:.96,lineCap:'round',lineJoin:'round'}).addTo(map);
  const routePins=L.layerGroup();vehicleDutyRoutePins=routePins;
- points.forEach((point,index)=>{
-  L.circleMarker(point,{radius:index===0||index===points.length-1?6:4,color:'#087df0',weight:2,fillColor:'#087df0',fillOpacity:1}).bindTooltip(safe(stops[index]?.name||('Przystanek '+(index+1)))).addTo(routePins);
+ locatedStops.forEach((stop,index)=>{
+  const point=[Number(stop.lat),Number(stop.lon)];
+  L.circleMarker(point,{radius:index===0||index===locatedStops.length-1?6:4,color:'#087df0',weight:2,fillColor:'#087df0',fillOpacity:1}).bindTooltip(safe(stop.name||('Przystanek '+(index+1)))).addTo(routePins);
  });
  routePins.addTo(map);
  const bounds=vehicleRoutePolyline.getBounds();
@@ -3888,7 +3891,7 @@ async function loadVehicleDuty(routeId,service,tripId){
   const courseDistanceKm=course=>{
    const direct=Number(course.distanceKm||course.distance_km||course.distance);
    if(Number.isFinite(direct)&&direct>0)return direct;
-   const points=(course.stops||[]).filter(stop=>Number.isFinite(Number(stop.lat))&&Number.isFinite(Number(stop.lon)));
+   const points=(course.stops||[]).filter(stop=>stop.lat!==null&&stop.lat!==undefined&&stop.lat!==''&&stop.lon!==null&&stop.lon!==undefined&&stop.lon!==''&&Number.isFinite(Number(stop.lat))&&Number.isFinite(Number(stop.lon)));
    if(points.length<2)return null;
    const rad=x=>x*Math.PI/180;let metres=0;
    for(let i=1;i<points.length;i++){
