@@ -3956,11 +3956,12 @@ async function loadVehicleDuty(routeId,service,tripId){
    const index=Number(button.getAttribute('data-duty-map'));
    const course=courses[index];if(course)showDutyCourseOnMap(course,requestedVehicleCode);
   }));
-  box.querySelectorAll('[data-duty-expand]').forEach(button=>button.addEventListener('click',()=>{
+  box.addEventListener('click',event=>{
+   const button=event.target.closest('[data-duty-expand]');
+   if(!button||!box.contains(button))return;
    const index=Number(button.getAttribute('data-duty-expand'));
    const course=courses[index];if(!course)return;
-   const article=button.closest('.vehicle-duty-course');
-   const timeline=article&&article.querySelector('.vehicle-duty-timeline');
+   const timeline=button.closest('.vehicle-duty-course')?.querySelector('.vehicle-duty-timeline');
    if(!timeline)return;
    const isExpanded=button.dataset.expanded==='true';
    const stops=Array.isArray(course.stops)?course.stops:[];
@@ -3972,9 +3973,7 @@ async function loadVehicleDuty(routeId,service,tripId){
    const fleetLabel=requestedVehicleCode?'#'+safe(requestedVehicleCode):'';
    const middle='<div class="vehicle-duty-mid-course"><span></span><span></span><div class="vehicle-duty-mid-content"><div class="vehicle-duty-course-meta">Czas przejazdu: '+durationLabel+'</div><div class="vehicle-duty-course-meta">Dystans: '+distanceLabel+'</div><button type="button" class="vehicle-duty-expand" data-duty-expand="'+index+'" data-expanded="'+String(!isExpanded)+'">'+(isExpanded?'ROZWIŃ <span aria-hidden="true">⌄</span>':'ZWIŃ <span aria-hidden="true">⌃</span>')+'</button><button type="button" class="vehicle-duty-map-button" data-duty-map="'+index+'">Kurs na mapie'+(fleetLabel?' · '+fleetLabel:'')+'</button></div></div>';
    timeline.innerHTML=(stops.length?stopMarkup(stops[0],0,stops.length,!isExpanded):'')+(stops.length>1?middle:'')+(isExpanded?stops.slice(1).map((stop,i)=>stopMarkup(stop,i+1,stops.length,true)).join(''):(stops.length>1?stopMarkup(stops[stops.length-1],stops.length-1,stops.length,false):''));
-   timeline.querySelectorAll('[data-duty-expand]').forEach(nextButton=>nextButton.addEventListener('click',()=>nextButton.click()));
-   timeline.querySelectorAll('[data-duty-map]').forEach(mapButton=>mapButton.addEventListener('click',()=>{const c=courses[index];if(c)showDutyCourseOnMap(c,requestedVehicleCode);}));
-  }));
+  });
   if(currentIndex<0){const note=box.querySelector('.vehicle-duty-current-note');if(note)note.textContent='Aktualnie nie trwa żaden kurs według godzin rozkładowych.';}
  }catch(error){box.innerHTML='<div class="vehicle-detail-empty">'+safe(error.message||'Błąd pobierania danych ZTM.')+'</div>';}
 }
