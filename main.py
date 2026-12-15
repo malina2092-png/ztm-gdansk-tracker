@@ -2644,6 +2644,36 @@ body.panel-open #panelBack{display:grid!important;place-items:center!important;v
 }
 #mapTopBar .map-brand-logo{pointer-events:none!important}
 
+
+/* Stabilna karta pojazdu: nagłówek i zakładki zostają na miejscu,
+   a cała sekcja TRASA (linia, kierunek i lista przystanków) przewija się razem. */
+#vehicleDetailContent{
+ display:flex!important;flex-direction:column!important;
+ height:100%!important;min-height:0!important;overflow:hidden!important;
+ touch-action:pan-y!important;
+}
+#vehicleDetailContent>.vehicle-detail-head,
+#vehicleDetailContent>.vehicle-detail-meta,
+#vehicleDetailContent>.vehicle-detail-tabs{flex:0 0 auto!important}
+#vehicleDetailContent>.vehicle-tab-panel{display:none!important}
+#vehicleDetailContent>.vehicle-tab-panel.active{
+ display:block!important;flex:1 1 0%!important;min-height:0!important;
+ overflow-y:auto!important;overflow-x:hidden!important;
+ -webkit-overflow-scrolling:touch!important;overscroll-behavior-y:contain!important;
+ touch-action:pan-y!important;
+}
+#vehicleDetailContent>.vehicle-tab-panel.active[data-vehicle-panel="route"]{
+ padding-bottom:calc(18px + env(safe-area-inset-bottom))!important;
+}
+#vehicleRouteStops{overflow:visible!important;max-height:none!important}
+.vehicle-detail-stops .course-live-bus{
+ display:grid!important;visibility:visible!important;opacity:1!important;
+ width:20px!important;height:20px!important;z-index:8!important;
+}
+.vehicle-detail-stops .course-live-bus svg{
+ display:block!important;width:16px!important;height:16px!important;
+ fill:#fff!important;visibility:visible!important;opacity:1!important;
+}
 </style>
 </head>
 <body class="menu-closed">
@@ -3253,7 +3283,8 @@ async function loadVehicleRouteStops(routeId,tripId,vehicleCode,vehicle,forceRef
  const box=document.getElementById('vehicleRouteStops');
  if(!box)return;
  vehicleRouteStopsInFlight=true;
- const previousScrollTop=box.scrollTop;
+ const routePanel=box.closest('[data-vehicle-panel="route"]');
+ const previousScrollTop=routePanel?routePanel.scrollTop:box.scrollTop;
  if(routeId==null){
   vehicleRouteStopsInFlight=false;
   box.innerHTML='<div class="vehicle-detail-empty">GPS nie przekazał identyfikatora wariantu kursu, więc nie można dopasować dokładnej listy przystanków.</div>';
@@ -3316,7 +3347,7 @@ async function loadVehicleRouteStops(routeId,tripId,vehicleCode,vehicle,forceRef
    const demandTag=stop.isOnDemand?' <small class="course-stop-demand">(n/z)</small>':'';
    return '<div class="course-stop'+passed+'" data-stop-index="'+index+'"><span class="course-stop-marker" aria-hidden="true"></span><span class="course-stop-name"><b>'+safe(stopLabel)+'</b>'+demandTag+'</span>'+time+'</div>';
   }).join('')+'<div class="course-route-end">KONIEC TRASY</div>';
-  box.scrollTop=previousScrollTop;
+  if(routePanel)routePanel.scrollTop=previousScrollTop;else box.scrollTop=previousScrollTop;
   // Busik pokazuje bieżącą pozycję: na przystanku albo pomiędzy dwoma przystankami.
   const oldBus=box.querySelector('.course-live-bus');if(oldBus)oldBus.remove();
   const busPosition=Math.max(0,Math.min(stops.length-1,Number(data.currentIndex)||0));
@@ -3344,7 +3375,7 @@ async function loadVehicleRouteStops(routeId,tripId,vehicleCode,vehicle,forceRef
     box.style.setProperty('--route-axis-height',Math.max(0,lastCenter.y-firstCenter.y)+'px');
    }
    box.style.position='relative';
-   if(fraction>0.08&&position<stops.length-1){
+   if(stops.length){
    const bus=document.createElement('span');bus.className='course-live-bus';bus.setAttribute('aria-label',fraction>0.08?'Pojazd pomiędzy przystankami':'Pojazd na przystanku');
    bus.innerHTML='<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 3h14a2 2 0 0 1 2 2v12a2 2 0 0 1-2 2v2h-2v-2H7v2H5v-2a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2zm0 2v7h14V5H5zm2 9a1.5 1.5 0 1 0 0 3 1.5 1.5 0 0 0 0-3zm10 0a1.5 1.5 0 1 0 0 3 1.5 1.5 0 0 0 0-3z"/></svg>';
    bus.style.left=x+'px';
