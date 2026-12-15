@@ -1,4 +1,5 @@
 from fastapi import FastAPI, Header
+from vehicle_gallery import router as vehicle_gallery_router
 import json
 from fastapi.responses import HTMLResponse, JSONResponse, Response
 import httpx
@@ -23,6 +24,7 @@ app = FastAPI(
     # exposes a get_logger() signature incompatible with FastAPI telemetry.
     telemetry={"tracing": False, "metrics": False, "logs": False},
 )
+app.include_router(vehicle_gallery_router)
 
 GPS_URL = "https://ckan2.multimediagdansk.pl/gpsPositions?v=2"
 GTFS_RT_ALL_URL = "https://ckan2.multimediagdansk.pl/gtfs-rt"
@@ -2677,7 +2679,31 @@ body.panel-open #panelBack{display:grid!important;place-items:center!important;v
  display:block!important;width:16px!important;height:16px!important;
  fill:#fff!important;visibility:visible!important;opacity:1!important;
 }
-\n/* Nowe znaczniki przystanków: wariant 4 z ikoną przodu autobusu. */\n#map .leaflet-marker-icon.stop-marker{width:36px!important;height:36px!important;margin-left:-18px!important;margin-top:-18px!important;background:transparent!important;border:0!important;padding:0!important;overflow:visible!important}\n#map .leaflet-marker-icon.stop-marker .stop-icon{position:relative!important;inset:auto!important;display:grid!important;place-items:center!important;width:32px!important;height:32px!important;min-width:32px!important;min-height:32px!important;box-sizing:border-box!important;border:2.5px solid #fff!important;border-radius:50%!important;background:#079b70!important;color:#fff!important;box-shadow:0 2px 7px rgba(0,0,0,.5)!important;padding:0!important}\n#map .leaflet-marker-icon.stop-marker .stop-icon .stop-sign{display:block!important;width:19px!important;height:19px!important;max-width:none!important;max-height:none!important}\n#map .leaflet-marker-icon.stop-marker .stop-pointer{display:none!important}\n</style>
+\n/* Nowe znaczniki przystanków: wariant 4 z ikoną przodu autobusu. */\n#map .leaflet-marker-icon.stop-marker{width:36px!important;height:36px!important;margin-left:-18px!important;margin-top:-18px!important;background:transparent!important;border:0!important;padding:0!important;overflow:visible!important}\n#map .leaflet-marker-icon.stop-marker .stop-icon{position:relative!important;inset:auto!important;display:grid!important;place-items:center!important;width:32px!important;height:32px!important;min-width:32px!important;min-height:32px!important;box-sizing:border-box!important;border:2.5px solid #fff!important;border-radius:50%!important;background:#079b70!important;color:#fff!important;box-shadow:0 2px 7px rgba(0,0,0,.5)!important;padding:0!important}\n#map .leaflet-marker-icon.stop-marker .stop-icon .stop-sign{display:block!important;width:19px!important;height:19px!important;max-width:none!important;max-height:none!important}\n#map .leaflet-marker-icon.stop-marker .stop-pointer{display:none!important}\n
+/* Galeria zdjęć pojazdów Transportie */
+.gallery-upload-form{display:grid;gap:8px;margin:18px 0;padding:14px;border:1px solid var(--line);border-radius:12px;background:var(--surface)}
+.gallery-upload-form h3,.admin-gallery-section h3{margin:0 0 5px;font-size:16px}
+.gallery-upload-form input,.gallery-upload-form select{width:100%;min-width:0;margin:0 0 5px}
+.gallery-upload-form input[type=file]{padding:9px;font-size:12px}
+.gallery-upload-form button{width:100%;margin-top:5px}
+.admin-gallery-section{margin-top:26px;padding-top:18px;border-top:1px solid var(--line)}
+.admin-gallery-card{display:grid;grid-template-columns:minmax(120px,220px) minmax(0,1fr);gap:14px;padding:14px 0;border-bottom:1px solid var(--line)}
+.admin-gallery-card>img{width:100%;aspect-ratio:4/3;object-fit:cover;border-radius:9px;background:#222}
+.admin-gallery-info{display:flex;flex-direction:column;gap:7px;min-width:0}
+.admin-gallery-info small,.vehicle-gallery-photo small{color:var(--muted);font-size:11px;overflow-wrap:anywhere}
+.admin-gallery-info p{margin:0;font-size:13px}
+.admin-gallery-actions{display:flex;gap:8px;flex-wrap:wrap;margin-top:auto}
+.admin-gallery-actions button{min-width:90px}
+.vehicle-gallery-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px;padding:3px 0 18px}
+.vehicle-gallery-photo{min-width:0;margin:0;padding:7px;border:1px solid #303030;border-radius:8px;background:#191919}
+.vehicle-gallery-photo a{display:block}
+.vehicle-gallery-photo img{display:block;width:100%;aspect-ratio:4/3;object-fit:cover;border-radius:5px;background:#242424}
+.vehicle-gallery-photo figcaption{margin-top:7px;color:#eee;font-size:12px;overflow-wrap:anywhere}
+.vehicle-gallery-photo small{display:block;margin-top:5px}
+.vehicle-detail-tabs{grid-template-columns:repeat(4,minmax(0,1fr))!important}
+.vehicle-detail-tabs button{font-size:clamp(9px,2.2vw,13px)!important}
+@media(max-width:520px){.admin-gallery-card{grid-template-columns:1fr}.admin-gallery-card>img{max-width:100%;max-height:240px}.vehicle-gallery-grid{gap:7px}.vehicle-gallery-photo{padding:5px}}
+</style>
 </head>
 <body class="menu-closed">
 
@@ -2812,12 +2838,12 @@ body.panel-open #panelBack{display:grid!important;place-items:center!important;v
  <div class="surface" style="max-width:520px">
   <div id="authStatus" class="small-note">Sprawdzanie konfiguracji konta…</div>
   <div id="authForms"><label class="small-note" for="authUsername">Nazwa użytkownika</label><input id="authUsername" type="text" autocomplete="username" autocapitalize="none" placeholder="np. pasjonat_ztm" maxlength="24" style="width:100%;margin:6px 0 12px"><label class="small-note" for="authPassword">Hasło</label><input id="authPassword" type="password" autocomplete="current-password" placeholder="Minimum 8 znaków" style="width:100%;margin:6px 0 12px"><div class="toolbar"><button class="primary" onclick="loginUser()">Zaloguj się</button><button class="secondary" onclick="registerUser()">Utwórz konto</button></div><p class="small-note">Nazwa: 3–24 znaki, litery bez polskich znaków, cyfry, kropka lub podkreślenie. Hasło: minimum 8 znaków. Nie ma odzyskiwania hasła przez e-mail.</p></div>
-  <div id="accountPanel" style="display:none"><b id="accountUsername"></b><p class="small-note">Jesteś zalogowany/a.</p><button class="secondary" onclick="logoutUser()">Wyloguj</button></div>
+  <div id="accountPanel" style="display:none"><b id="accountUsername"></b><p class="small-note">Jesteś zalogowany/a. Możesz przesyłać zdjęcia pojazdów — publikacja nastąpi po akceptacji administratora.</p><div class="gallery-upload-form"><h3>Dodaj zdjęcie pojazdu</h3><form onsubmit="uploadVehiclePhoto(event)"><label class="small-note" for="galleryCity">Miasto</label><select id="galleryCity" required><option value="gdansk">Gdańsk</option><option value="gdynia">Gdynia</option></select><label class="small-note" for="galleryVehicleCode">Numer taborowy</label><input id="galleryVehicleCode" required maxlength="24" placeholder="np. 1032"><label class="small-note" for="galleryPhotoFile">Zdjęcie (JPG, PNG lub WebP; maks. 8 MB)</label><input id="galleryPhotoFile" type="file" accept="image/jpeg,image/png,image/webp" required><label class="small-note" for="galleryPhotoCaption">Opis (opcjonalnie)</label><input id="galleryPhotoCaption" maxlength="240" placeholder="Autor, miejsce, data…"><button class="primary" type="submit">Prześlij do akceptacji</button></form><div id="galleryUploadStatus" class="small-note" aria-live="polite"></div></div><button class="secondary" onclick="logoutUser()">Wyloguj</button></div>
  </div>
 </section>
 <section id="administracja">
  <div class="section-head"><div><h2>Panel administracyjny</h2><div class="hint">Zarządzanie użytkownikami i rangami Transportie</div></div><button class="secondary" onclick="loadAdminUsers()">Odśwież listę</button></div>
- <div class="surface"><div id="adminStatus" class="small-note">Panel dostępny tylko dla właściciela.</div><div id="adminUsers"></div></div>
+ <div class="surface"><div id="adminStatus" class="small-note">Zarządzanie użytkownikami jest dostępne dla właściciela; galerią zarządzają administratorzy.</div><div id="adminUsers"></div><div class="admin-gallery-section"><h3>Zdjęcia oczekujące na akceptację</h3><div id="adminGalleryStatus" class="small-note">Pobieranie kolejki zdjęć…</div><div id="adminGalleryQueue"></div></div></div>
 </section>
 </main>
 <div id="appError" style="display:none;position:fixed;z-index:99999;left:10px;right:10px;bottom:10px;background:#fff0f0;color:#8b1e1e;border:1px solid #e6aaaa;border-radius:12px;padding:12px;font:13px/1.4 system-ui;max-height:35vh;overflow:auto"><b>Błąd aplikacji</b><div id="appErrorText"></div></div>
@@ -3183,12 +3209,63 @@ async function refreshAccount(){const session=getSession();const forms=document.
 async function loginUser(){const username=document.getElementById('authUsername').value.trim().toLowerCase(),password=document.getElementById('authPassword').value;if(!validUsername(username)||!password){showAuthMessage('Wpisz poprawną nazwę użytkownika i hasło.');return;}try{const data=await authRequest('/api/auth/login',{username,password});localStorage.setItem('transportie-session',JSON.stringify(data));localStorage.setItem('transportie-username',username);document.getElementById('authPassword').value='';await refreshAccount();await updateAdminAccess();}catch(e){showAuthMessage(e.message);}}
 async function registerUser(){const username=document.getElementById('authUsername').value.trim().toLowerCase(),password=document.getElementById('authPassword').value;if(!validUsername(username)){showAuthMessage('Nazwa musi mieć 3–24 znaki: litery a–z, cyfry, kropka lub podkreślenie.');return;}if(password.length<8){showAuthMessage('Hasło musi mieć co najmniej 8 znaków.');return;}try{const data=await authRequest('/api/auth/signup',{username,password});if(data.access_token){localStorage.setItem('transportie-session',JSON.stringify(data));localStorage.setItem('transportie-username',username);await refreshAccount();await updateAdminAccess();}else{showAuthMessage('Supabase nie zwrócił sesji. W panelu Supabase trzeba wyłączyć potwierdzanie adresu e-mail (Confirm email), ponieważ konta Transportie nie używają e-maila.');}}catch(e){showAuthMessage(e.message);}}
 async function logoutUser(){const session=getSession();try{if(session?.access_token)await authRequest('/api/auth/logout',{},session.access_token);}catch(e){}localStorage.removeItem('transportie-session');localStorage.removeItem('transportie-username');localStorage.removeItem('transportie-favorites');await refreshAccount();updateAdminAccess();}
-async function updateAdminAccess(){const button=document.getElementById('adminNavButton');if(!button)return;const session=getSession();if(!session?.access_token){button.style.display='none';return;}try{const info=await authRequest('/api/admin/me',null,session.access_token);button.style.display=info.is_owner?'block':'none';if(info.is_owner)loadAdminUsers();}catch(e){button.style.display='none';}}
+async function updateAdminAccess(){const button=document.getElementById('adminNavButton');if(!button)return;const session=getSession();if(!session?.access_token){button.style.display='none';return;}try{const info=await authRequest('/api/admin/me',null,session.access_token);const gallery=await authRequest('/api/gallery/admin-access',null,session.access_token);const canModerate=!!gallery.can_moderate;button.style.display=(info.is_owner||canModerate)?'block':'none';if(info.is_owner)loadAdminUsers();if(canModerate)loadGalleryQueue();}catch(e){button.style.display='none';}}
+async function uploadVehiclePhoto(event){
+ event.preventDefault();
+ const session=getSession(),status=document.getElementById('galleryUploadStatus'),file=document.getElementById('galleryPhotoFile')?.files?.[0];
+ if(!session?.access_token){status.textContent='Zaloguj się, aby przesłać zdjęcie.';return;}
+ if(!file){status.textContent='Wybierz zdjęcie.';return;}
+ const form=new FormData();
+ form.append('city',document.getElementById('galleryCity').value);
+ form.append('vehicle_code',document.getElementById('galleryVehicleCode').value.trim());
+ form.append('caption',document.getElementById('galleryPhotoCaption').value.trim());
+ form.append('photo',file);
+ const button=event.submitter;if(button)button.disabled=true;
+ status.textContent='Przesyłanie zdjęcia do moderacji…';
+ try{
+  const response=await fetch('/api/gallery/upload',{method:'POST',headers:{Authorization:'Bearer '+session.access_token},body:form,cache:'no-store'});
+  const data=await response.json().catch(()=>({}));
+  if(!response.ok)throw new Error(data.message||'Nie udało się przesłać zdjęcia.');
+  event.target.reset();status.textContent='Zdjęcie przesłane. Pojawi się w karcie pojazdu po akceptacji administratora.';
+ }catch(error){status.textContent=error.message;}
+ finally{if(button)button.disabled=false;}
+}
+async function loadVehicleGallery(city,vehicleCode){
+ const box=document.getElementById('vehicleGalleryGrid');if(!box)return;
+ if(!vehicleCode){box.innerHTML='<div class="vehicle-detail-empty">Brak numeru taborowego dla tego pojazdu.</div>';return;}
+ box.innerHTML='<div class="vehicle-detail-empty">Pobieranie zatwierdzonych zdjęć…</div>';
+ try{
+  const response=await fetch('/api/gallery/vehicle/'+encodeURIComponent(city)+'/'+encodeURIComponent(vehicleCode),{cache:'no-store'});
+  const data=await response.json();if(!response.ok)throw new Error(data.message||'Błąd galerii.');
+  const photos=Array.isArray(data.photos)?data.photos:[];
+  box.innerHTML=photos.length?photos.map(photo=>'<figure class="vehicle-gallery-photo"><a href="'+safe(photo.url||'')+'" target="_blank" rel="noopener noreferrer"><img src="'+safe(photo.url||'')+'" alt="Zdjęcie pojazdu '+safe(vehicleCode)+'" loading="lazy"></a>'+(photo.caption?'<figcaption>'+safe(photo.caption)+'</figcaption>':'')+'<small>Dodano przez '+safe(photo.uploadedBy||'użytkownika')+'</small></figure>').join(''):'<div class="vehicle-detail-empty">Nie ma jeszcze zatwierdzonych zdjęć tego pojazdu. Możesz dodać zdjęcie w zakładce Konto.</div>';
+ }catch(error){box.innerHTML='<div class="vehicle-detail-empty">Nie udało się pobrać galerii: '+safe(error.message)+'</div>';}
+}
+async function loadGalleryQueue(){
+ const session=getSession(),status=document.getElementById('adminGalleryStatus'),box=document.getElementById('adminGalleryQueue');
+ if(!status||!box)return;
+ if(!session?.access_token){status.textContent='Zaloguj się jako administrator.';return;}
+ status.textContent='Pobieranie zdjęć oczekujących…';
+ try{
+  const data=await authRequest('/api/admin/gallery?status=pending',null,session.access_token);
+  const photos=Array.isArray(data.photos)?data.photos:[];
+  status.textContent='Oczekujące zdjęcia: '+photos.length;
+  box.innerHTML=photos.length?photos.map(photo=>'<article class="admin-gallery-card"><img src="'+safe(photo.url||'')+'" alt="Zdjęcie taboru '+safe(photo.vehicleCode||'')+'" loading="lazy"><div class="admin-gallery-info"><b>'+safe(photo.city==='gdynia'?'Gdynia':'Gdańsk')+' · #'+safe(photo.vehicleCode||'')+'</b><small>Autor: '+safe(photo.uploadedBy||'—')+' · '+safe(photo.createdAt||'')+'</small>'+(photo.caption?'<p>'+safe(photo.caption)+'</p>':'')+'<div class="admin-gallery-actions"><button class="primary" data-gallery-action="approve" data-gallery-id="'+safe(photo.id)+'">Akceptuj</button><button class="secondary admin-delete-button" data-gallery-action="reject" data-gallery-id="'+safe(photo.id)+'">Odrzuć</button></div></div></article>').join(''):'<div class="empty">Brak zdjęć oczekujących na akceptację.</div>';
+ }catch(error){status.textContent=error.message;box.innerHTML='';}
+}
+async function moderateGalleryPhoto(photoId,action,button){
+ const session=getSession();if(!session?.access_token)return;
+ if(action==='reject'&&!window.confirm('Odrzucić zdjęcie i usunąć je z magazynu?'))return;
+ if(button)button.disabled=true;
+ try{await authRequest('/api/admin/gallery/'+encodeURIComponent(photoId)+'/'+action,{},session.access_token);await loadGalleryQueue();}
+ catch(error){const status=document.getElementById('adminGalleryStatus');if(status)status.textContent=error.message;if(button)button.disabled=false;}
+}
 async function loadAdminUsers(){const session=getSession(),status=document.getElementById('adminStatus'),box=document.getElementById('adminUsers');if(!session?.access_token){status.textContent='Zaloguj się na konto właściciela.';return;}status.textContent='Pobieranie użytkowników…';try{const data=await authRequest('/api/admin/users',null,session.access_token);status.textContent='Liczba kont: '+data.users.length;box.innerHTML=data.users.map(u=>{const username=safe(u.username||'bez nazwy'),role=u.role||'user';const options=['user','vip','moderator','admin'].map(r=>'<option value="'+r+'" '+(r===role?'selected':'')+'>'+({user:'Użytkownik',vip:'VIP',moderator:'Moderator',admin:'Administrator'}[r])+'</option>').join('');return '<div class="admin-user-row"><span><b>'+username+'</b><br><small>'+safe(u.created_at||'')+'</small></span><span class="admin-user-actions"><select data-admin-role="'+safe(u.id)+'" style="width:auto;min-width:135px">'+options+'</select><button class="secondary" data-save-role="'+safe(u.id)+'">Zapisz</button><button class="secondary admin-delete-button" data-delete-user="'+safe(u.id)+'" data-delete-username="'+username+'">Usuń konto</button></span></div>';}).join('')||'<div class="empty">Brak kont.</div>';}catch(e){status.textContent=e.message;box.innerHTML='';}}
 async function saveUserRole(userId){const session=getSession(),select=document.querySelector('[data-admin-role="'+CSS.escape(userId)+'"]');if(!session?.access_token||!select)return;const button=document.querySelector('[data-save-role="'+CSS.escape(userId)+'"]');if(button)button.disabled=true;try{await authRequest('/api/admin/users/'+encodeURIComponent(userId)+'/role',{role:select.value},session.access_token);document.getElementById('adminStatus').textContent='Ranga została zmieniona.';await loadAdminUsers();}catch(e){document.getElementById('adminStatus').textContent=e.message;if(button)button.disabled=false;}}
 async function deleteAdminUser(userId,username,button){const session=getSession();if(!session?.access_token)return;if(!window.confirm('Czy na pewno usunąć konto „'+username+'”? Tej operacji nie można cofnąć.'))return;if(button)button.disabled=true;try{const response=await fetch('/api/admin/users/'+encodeURIComponent(userId),{method:'DELETE',headers:{Authorization:'Bearer '+session.access_token},cache:'no-store'});const data=await response.json().catch(()=>({}));if(!response.ok)throw new Error(data.message||data.msg||'Nie udało się usunąć konta (HTTP '+response.status+').');document.getElementById('adminStatus').textContent='Konto „'+username+'” zostało usunięte.';await loadAdminUsers();}catch(e){document.getElementById('adminStatus').textContent=e.message;if(button)button.disabled=false;}}
 document.addEventListener('click',e=>{
  const role=e.target.closest('[data-save-role]');if(role)saveUserRole(role.getAttribute('data-save-role'));
+ const galleryAction=e.target.closest('[data-gallery-action]');if(galleryAction)moderateGalleryPhoto(galleryAction.getAttribute('data-gallery-id'),galleryAction.getAttribute('data-gallery-action'),galleryAction);
  const deleteButton=e.target.closest('[data-delete-user]');if(deleteButton)deleteAdminUser(deleteButton.getAttribute('data-delete-user'),deleteButton.getAttribute('data-delete-username')||'to konto',deleteButton);
  const changeStop=e.target.closest('[data-stop-change]');if(changeStop){const search=document.getElementById('stopSearch');if(search){search.focus();search.select();searchStops();}return;}
  const stop=e.target.closest('[data-stop-select]');if(stop){if(document.getElementById('odjazdy')?.classList.contains('active'))selectStopForBoard(stop.getAttribute('data-stop-select'),stop.getAttribute('data-stop-name'),stop.getAttribute('data-stop-platform'));else showStopDepartures(stop.getAttribute('data-stop-select'),stop.getAttribute('data-stop-name'));}
@@ -3261,14 +3338,15 @@ function openVehicleDetails(v){
  content.innerHTML=
   '<div class="vehicle-detail-head"><div class="vehicle-detail-line">'+safe(line||'—')+'</div><div><div class="vehicle-detail-type">'+(isTram(v)?'🚊 Tramwaj':'🚌 Autobus')+' · POJAZD LIVE</div><div class="vehicle-detail-title">'+safe(direction||'Kurs w trakcie')+'</div><span class="vehicle-live-status">● Pozycja GPS na żywo</span></div></div>'+
   '<div class="vehicle-detail-meta"><strong>#'+safe(fleet||'—')+'</strong><span>·</span><span>'+(String(window.transportieCity||'gdansk')==='gdynia'?'Blok GTFS ':'Brygada ')+safe(brigade)+'</span><span>·</span><span>'+safe(speed==null?'—':String(speed)+' km/h')+'</span><span>·</span><span>'+safe(delay)+'</span><span>·</span><span>GPS ZTM: '+safe(formatZtmTimestamp(get(v,['generated','dataGenerated','DataGenerated']))||'—')+'</span></div>'+
-  '<div class="vehicle-detail-tabs"><button type="button" class="active" data-vehicle-tab="route">TRASA</button><button type="button" data-vehicle-tab="vehicle">POJAZD</button><button type="button" data-vehicle-tab="brigade" aria-label="Rozkład brygady">ROZKŁAD BRYGADY</button></div>'+
+  '<div class="vehicle-detail-tabs"><button type="button" class="active" data-vehicle-tab="route">TRASA</button><button type="button" data-vehicle-tab="vehicle">POJAZD</button><button type="button" data-vehicle-tab="brigade" aria-label="Rozkład brygady">ROZKŁAD BRYGADY</button><button type="button" data-vehicle-tab="gallery">GALERIA</button></div>'+
   '<div class="vehicle-tab-panel active" data-vehicle-panel="route">'+routeStops+'</div>'+
   '<div class="vehicle-tab-panel" data-vehicle-panel="vehicle">'+vehicleTab+'</div>'+
-  '<div class="vehicle-tab-panel" data-vehicle-panel="brigade">'+brigadeTab+'</div>';
+  '<div class="vehicle-tab-panel" data-vehicle-panel="brigade">'+brigadeTab+'</div>'+
+  '<div class="vehicle-tab-panel" data-vehicle-panel="gallery"><div class="vehicle-detail-section"><h3>Galeria zdjęć pojazdu</h3><div id="vehicleGalleryGrid" class="vehicle-gallery-grid"><div class="vehicle-detail-empty">Pobieranie zatwierdzonych zdjęć…</div></div></div></div>';
  content.querySelectorAll('[data-vehicle-tab]').forEach(button=>button.addEventListener('click',()=>selectVehicleTab(button.dataset.vehicleTab,button)));
 overlay.classList.add('open');
  overlay.setAttribute('aria-hidden','false');
- document.body.classList.add('vehicle-detail-open','vehicle-map-focus');
+ document.body.classList.add('vehicle-detail-open','vehicle-map-focus');loadVehicleGallery(String(window.transportieCity||'gdansk'),String(fleet||''));
  selectedVehicleCode=String(v.vehicleCode||'');
  isolateSelectedVehicleOnMap(selectedVehicleCode);
  updateVehicleFavoriteButton();
