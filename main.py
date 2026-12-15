@@ -25,6 +25,9 @@ app = FastAPI(
 )
 
 GPS_URL = "https://ckan2.multimediagdansk.pl/gpsPositions?v=2"
+GTFS_RT_ALL_URL = "https://ckan2.multimediagdansk.pl/gtfs-rt"
+GTFS_RT_TRIP_UPDATES_URL = "https://ckan2.multimediagdansk.pl/gtfs-rt?feed=tripUpdates"
+GTFS_RT_VEHICLE_POSITIONS_URL = "https://ckan2.multimediagdansk.pl/gtfs-rt?feed=vehiclePositions"
 VEHICLE_DB_URL = "https://files.cloudgdansk.pl/d/otwarte-dane/ztm/baza-pojazdow.json?v=2"
 STOPS_URL = "https://ckan.multimediagdansk.pl/dataset/c24aa637-3619-4dc2-a171-a23eec8f2172/resource/4c4025f0-01bf-41f7-a39f-d156d201b82b/download/stops.json"
 STOPS_GDANSK_URL = "https://ckan.multimediagdansk.pl/dataset/c24aa637-3619-4dc2-a171-a23eec8f2172/resource/d3e96eb6-25ad-4d6c-8651-b1eb39155945/download/stopsingdansk.json"
@@ -4500,67 +4503,230 @@ async def fleet(city: str = "gdansk"):
                 raise ValueError("Baza pojazdów ZTM nie zawiera rozpoznanej listy pojazdów.")
             _vehicle_db = {str(item.get("vehicleCode")): item for item in rows if isinstance(item, dict) and item.get("vehicleCode") is not None}
             _vehicle_db_loaded_at = time.time()
-        return {"vehicles": list(_vehicle_db.values()), "count": len(_vehicle_db), "lastUpdate": datetime.fromtimestamp(_vehicle_db_loaded_at, ZoneInfo("Europe/Warsaw")).strftime("%Y-%m-%d %H:%M:%S"), "source": "Baza pojazdów ZTM Gdańsk"}
+        return {"vehicles": list(_vehicle_db.values()), "count": len(_vehicle_db), "lastUpdate": datetime.fromtimestamp(_vehicle_db_loaded_at, ZoneInfo("Europe/Warsaw")).strftimedef _gtfs_rt_json_records(payload):
+    """Normalize JSON-form GTFS-Realtime responses used by some CKAN gateways."""
+    entities = payload.get("entity", payload.get("entities", [])) if isinstance(payload, dict) else []
+    vehicles, updates = [], {}
+    for entity in entities if isinstance(entities, list) else []:
+        if not isinstance(entity, dict) or entity.get("is_deleted") or entity.get("isDeleted"):
+            continue
+        vehicle = entity.get("vehicle") or entity.get("vehicle_position") or entity.get("vehiclePosition")
+        if isinstance(vehicle, dict):
+            position = vehicle.get("position") or {}
+            trip = vehicle.get("trip") or {}
+            descriptor = vehicle.get("vehicle") or vehicle.get("vehicle_descriptor") or {}
+            vehicles.append({
+                "vehicleCode": descriptor.get("label") or descriptor.get("id"),
+                "vehicleId": descriptor.get("id") or descriptor.get("label"),
+                "routeId": trip.get("route_id") or trip.get("routeId"),
+                "tripId": trip.get("trip_id") or trip.get("tripId"),
+                "lat": position.get("latitude"), "lon": position.get("longitude"),
+                "speed": position.get("speed"), "heading": position.get("bearing"),
+                "gpsTimestamp": vehicle.get("timestamp"),
+            })
+        update = entity.get("trip_update") or entity.get("tripUpdate")
+        if isinstance(update, dict):
+            trip = update.get("trip") or {}
+            trip_id = str(trip.get("trip_id") or trip.get("tripId") or "")
+            if trip_id:
+                delay = None
+                for stop_update in update.get("stop_time_update", update.get("stopTimeUpdate", [])) or []:
+                    for event_name in ("departure", "arrival"):
+                        event = stop_update.get(event_name) or {}
+                        if event.get("delay") is not None:
+                            delay = event.get("delay")
+                            break
+                    if delay is not None:
+                        break
+                if delay is not None:
+                    updates[trip_id] = {"delayInSeconds": int(delay), "routeId": trip.get("route_id") or ""}
+    header = payload.get("header") or {}
+    return vehicles, updates, header.get("timestamp")
+
+
+async def _load_gdansk_gtfs_rt_data(client):
+    """Read official Gdansk GTFS-RT protobuf feeds and normalize vehicle positions."""
+    from google.transit import gtfs_realtime_pb2
+
+    async def download(url):
+        response = await client.get(url, timeout=httpx.Timeout(9.0, connect=4.0))
+        response.raise_for_status()
+        return response.content
+
+    # The combined feed is preferred; separate feeds are used if the gateway
+    # publishes them independently or the combined feed is temporarily empty.
+    payloads = []
+    try:
+        payloads.append(await download(GTFS_RT_ALL_URL))
+    except Exception:
+        pass
+    if not payloads:
+        vehicle_bytes, update_bytes = await asyncio.gather(
+            download(GTFS_RT_VEHICLE_POSITIONS_URL),
+            download(GTFS_RT_TRIP_UPDATES_URL),
+        )
+        payloads.extend([vehicle_bytes, update_bytes])
+
+    vehicles, trip_updates, feed_timestamp = [], {}, None
+    for content in payloads:
+        if not content:
+            continue
+        if content.lstrip().startswith(b"{"):
+            json_vehicles, json_updates, json_timestamp = _gtfs_rt_json_records(json.loads(content.decode("utf-8")))
+            vehicles.extend(json_vehicles)
+            trip_updates.update(json_updates)
+            feed_timestamp = json_timestamp or feed_timestamp
+            continue
+        message = gtfs_realtime_pb2.FeedMessage()
+        message.ParseFromString(content)
+        if message.HasField("header") and message.header.HasField("timestamp"):
+            feed_timestamp = int(message.header.timestamp) or feed_timestamp
+        for entity in message.entity:
+            if entity.HasField("vehicle"):
+                item = entity.vehicle
+                trip = item.trip if item.HasField("trip") else None
+                position = item.position if item.HasField("position") else None
+                descriptor = item.vehicle if item.HasField("vehicle") else None
+                if position is None or descriptor is None:
+                    continue
+                vehicles.append({
+                    "vehicleCode": descriptor.label or descriptor.id,
+                    "vehicleId": descriptor.id or descriptor.label,
+                    "routeId": (trip.route_id if trip else ""),
+                    "tripId": (trip.trip_id if trip else ""),
+                    "lat": position.latitude,
+                    "lon": position.longitude,
+                    "speed": position.speed if position.HasField("speed") else None,
+                    "heading": position.bearing if position.HasField("bearing") else None,
+                    "gpsTimestamp": int(item.timestamp) if item.HasField("timestamp") else None,
+                })
+            if entity.HasField("trip_update"):
+                update = entity.trip_update
+                trip_id = update.trip.trip_id if update.HasField("trip") else ""
+                if trip_id:
+                    delay = None
+                    for stop_update in update.stop_time_update:
+                        for event_name in ("departure", "arrival"):
+                            if stop_update.HasField(event_name):
+                                event = getattr(stop_update, event_name)
+                                if event.HasField("delay"):
+                                    delay = int(event.delay)
+                                    break
+                        if delay is not None:
+                            break
+                    if delay is not None:
+                        trip_updates[trip_id] = {
+                            "delayInSeconds": delay,
+                            "routeId": update.trip.route_id if update.HasField("trip") else "",
+                        }
+    if not vehicles:
+        raise ValueError("Oficjalny GTFS-RT ZTM nie zawiera pozycji pojazdów.")
+    route_names = {}
+    try:
+        route_names = {str(row["routeId"]): str(row["routeShortName"])
+                       for row in await _gdansk_gtfs_routes()}
     except Exception as error:
-        return JSONResponse(status_code=502, content={"vehicles": [], "count": 0, "error": "Nie udało się pobrać bazy pojazdów ZTM: " + str(error)[:220]})
+        print("[GTFS-RT GDAŃSK] Nie udało się pobrać nazw linii: " + str(error)[:120])
+    normalized = []
+    seen = set()
+    for item in vehicles:
+        code = str(item.get("vehicleCode") or item.get("vehicleId") or "").strip()
+        try:
+            lat, lon = float(item.get("lat")), float(item.get("lon"))
+        except (TypeError, ValueError):
+            continue
+        if not code or not (53.8 <= lat <= 54.8 and 18.0 <= lon <= 19.2):
+            continue
+        trip_id = str(item.get("tripId") or "")
+        update = trip_updates.get(trip_id, {})
+        route_id = str(item.get("routeId") or update.get("routeId") or "")
+        speed = item.get("speed")
+        try:
+            speed = round(float(speed) * 3.6, 1) if speed is not None else None
+        except (TypeError, ValueError):
+            speed = None
+        delay = update.get("delayInSeconds")
+        normalized.append({
+            **item,
+            "vehicleCode": code,
+            "vehicleId": str(item.get("vehicleId") or code),
+            "routeId": route_id,
+            "routeShortName": route_names.get(route_id, route_id or "—"),
+            "tripId": trip_id,
+            "lat": lat, "lon": lon,
+            "speed": speed,
+            "delay": delay,
+            "delayInSeconds": delay,
+            "generated": item.get("gpsTimestamp") or feed_timestamp,
+            "sourceCity": "gdansk",
+        })
+    if not normalized:
+        raise ValueError("GTFS-RT ZTM nie zawiera poprawnych pozycji w granicach Gdańska.")
+    return {"vehicles": normalized, "lastUpdate": feed_timestamp, "source": "ZTM Gdańsk GTFS-Realtime"}
+
 
 async def _live_uncached():
     global _vehicle_db, _vehicle_db_loaded_at
+    headers = {
+        "Accept": "application/x-protobuf, application/octet-stream, application/json",
+        "User-Agent": "Transportie/1.0 (ZTM Gdansk GTFS-Realtime)",
+    }
     try:
-        headers = {
-            "Accept": "application/json",
-            "User-Agent": "Transportie/1.0 (ZTM Gdansk live tracker)",
-        }
-        async with httpx.AsyncClient(timeout=httpx.Timeout(25.0, connect=10.0), follow_redirects=True, headers=headers) as client:
-            response = await client.get(GPS_URL)
-            response.raise_for_status()
-            data = response.json()
+        async with httpx.AsyncClient(timeout=httpx.Timeout(16.0, connect=6.0),
+                                     follow_redirects=True, headers=headers) as client:
+            try:
+                data = await _load_gdansk_gtfs_rt_data(client)
+            except Exception as realtime_error:
+                print("[GTFS-RT GDAŃSK] Błąd feedu, używam awaryjnego GPS v2: " +
+                      str(realtime_error)[:180])
+                response = await client.get(GPS_URL)
+                response.raise_for_status()
+                legacy = response.json()
+                if not isinstance(legacy, dict):
+                    raise ValueError("Źródło GPS zwróciło nieoczekiwany format danych.")
+                data = legacy
+                data["_live_source"] = "ZTM GPS v2 (awaryjnie)"
 
-            if not isinstance(data, dict):
-                raise ValueError("Źródło GPS zwróciło nieoczekiwany format danych.")
-
-            # Static fleet data is optional; GPS must continue working without it.
+            # Static fleet data is optional; live positions must work without it.
             if time.time() - _vehicle_db_loaded_at > 3600:
                 try:
-                    fleet_response = await client.get(VEHICLE_DB_URL, timeout=httpx.Timeout(5.0, connect=3.0))
+                    fleet_response = await client.get(
+                        VEHICLE_DB_URL, timeout=httpx.Timeout(5.0, connect=3.0))
                     fleet_response.raise_for_status()
-                    fleet_data = fleet_response.json()
-                    rows = _extract_fleet_rows(fleet_data)
+                    rows = _extract_fleet_rows(fleet_response.json())
                     _vehicle_db = {
-                        str(item.get("vehicleCode", item.get("VehicleCode", item.get("fleetNumber", item.get("FleetNumber"))))): item
+                        str(item.get("vehicleCode", item.get("VehicleCode",
+                            item.get("fleetNumber", item.get("FleetNumber"))))): item
                         for item in rows
-                        if isinstance(item, dict) and item.get("vehicleCode", item.get("VehicleCode", item.get("fleetNumber", item.get("FleetNumber")))) is not None
+                        if isinstance(item, dict) and item.get("vehicleCode",
+                            item.get("VehicleCode", item.get("fleetNumber",
+                            item.get("FleetNumber")))) is not None
                     }
                     _vehicle_db_loaded_at = time.time()
                 except Exception:
                     pass
 
-        # The feed has used both a flat {vehicles:[...]} response and
-        # nested/date-keyed wrappers. Find vehicle rows recursively so a
-        # harmless wrapper change does not make the whole map look offline.
-        raw_vehicles = data.get("vehicles") or data.get("Vehicles") or data.get("vehiclePositions") or data.get("VehiclePositions") or []
+        raw_vehicles = (data.get("vehicles") or data.get("Vehicles") or
+                       data.get("vehiclePositions") or data.get("VehiclePositions") or [])
         if isinstance(raw_vehicles, dict):
             raw_vehicles = list(raw_vehicles.values())
         if not isinstance(raw_vehicles, list) or not raw_vehicles:
-            queue = [data]
-            candidates = []
+            queue, candidates = [data], []
             while queue:
                 node = queue.pop(0)
                 if isinstance(node, list):
                     dict_rows = [item for item in node if isinstance(item, dict)]
                     if dict_rows and any(
-                        any(key in item for key in ("vehicleCode", "VehicleCode", "vehicleId", "VehicleId", "Lat", "lat", "latitude", "position"))
-                        for item in dict_rows
-                    ):
+                        any(key in item for key in ("vehicleCode", "VehicleCode",
+                            "vehicleId", "VehicleId", "Lat", "lat", "latitude", "position"))
+                        for item in dict_rows):
                         candidates.append(dict_rows)
                     else:
                         queue.extend(item for item in node if isinstance(item, (dict, list)))
                 elif isinstance(node, dict):
                     queue.extend(value for value in node.values() if isinstance(value, (dict, list)))
             raw_vehicles = max(candidates, key=len) if candidates else []
-        if not isinstance(raw_vehicles, list):
-            raise ValueError("Źródło GPS nie zwróciło listy pojazdów.")
-        if not raw_vehicles:
+        if not isinstance(raw_vehicles, list) or not raw_vehicles:
             raise ValueError("Źródło GPS nie zawiera obecnie żadnych pozycji pojazdów.")
 
         vehicles = []
@@ -4620,18 +4786,19 @@ async def _live_uncached():
             vehicles.append(vehicle)
 
         _record_vehicle_sessions(vehicles)
-        # Keep the daily duty history outside the Render worker's RAM.
         await _persist_vehicle_sessions()
         return {
             "lastUpdate": data.get("lastUpdate"),
             "vehicles": vehicles,
             "count": len(vehicles),
-            "source": "ZTM GPS v2",
+            "source": data.get("_live_source") or data.get("source") or "ZTM Gdańsk GTFS-Realtime",
         }
     except Exception as error:
-        return JSONResponse(
-            status_code=502,
-            content={
+        return JSONResponse(status_code=502, content={
+            "lastUpdate": None, "vehicles": [], "count": 0,
+            "source": "ZTM Gdańsk GTFS-Realtime",
+            "error": "Nie udało się pobrać danych GPS ZTM: " + str(error)[:240],
+        }){
                 "lastUpdate": None,
                 "vehicles": [],
                 "count": 0,
