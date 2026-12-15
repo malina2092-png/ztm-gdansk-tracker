@@ -3281,6 +3281,58 @@ body.vehicle-detail-open #vehicleDetailOverlay #vehicleDetailContent #vehicleBri
  #vehicleDetailOverlay #vehicleDetailContent #vehicleBrigadeCourses .vehicle-duty-course.is-current{padding:15px 6px!important}
 }
 
+
+/* Compact duty layout: krótsze wiersze, czytelne metadane, bez pustych odstępów */
+#vehicleDetailOverlay #vehicleDetailContent #vehicleBrigadeCourses .vehicle-duty-course{
+ padding:8px 8px!important;margin:0!important;
+}
+#vehicleDetailOverlay #vehicleDetailContent #vehicleBrigadeCourses .vehicle-duty-course.is-current{
+ padding:10px 8px!important;margin:0 0 8px!important;border-width:2px!important;
+}
+#vehicleDetailOverlay #vehicleDetailContent #vehicleBrigadeCourses .vehicle-duty-course.is-current .vehicle-duty-course-heading{
+ margin:0 0 8px!important;font-size:16px!important;line-height:1.2!important;
+}
+#vehicleDetailOverlay #vehicleDetailContent #vehicleBrigadeCourses .vehicle-duty-timeline-stop{
+ min-height:42px!important;align-items:start!important;
+}
+#vehicleDetailOverlay #vehicleDetailContent #vehicleBrigadeCourses .vehicle-duty-timeline:before{
+ top:11px!important;bottom:11px!important;
+}
+#vehicleDetailOverlay #vehicleDetailContent #vehicleBrigadeCourses .vehicle-duty-timeline-stop time{
+ padding-top:1px!important;font-size:14px!important;line-height:1.25!important;
+}
+#vehicleDetailOverlay #vehicleDetailContent #vehicleBrigadeCourses .vehicle-duty-pin{
+ width:12px!important;height:12px!important;margin:2px auto 0!important;
+}
+#vehicleDetailOverlay #vehicleDetailContent #vehicleBrigadeCourses .vehicle-duty-pin:before{
+ left:3px!important;top:3px!important;width:6px!important;height:6px!important;
+}
+#vehicleDetailOverlay #vehicleDetailContent #vehicleBrigadeCourses .vehicle-duty-stop-info{
+ padding:0 0 7px!important;font-size:14px!important;line-height:1.25!important;
+}
+#vehicleDetailOverlay #vehicleDetailContent #vehicleBrigadeCourses .vehicle-duty-mid-course{
+ padding:0 0 7px!important;
+}
+#vehicleDetailOverlay #vehicleDetailContent #vehicleBrigadeCourses .vehicle-duty-mid-content{
+ gap:0!important;
+}
+#vehicleDetailOverlay #vehicleDetailContent #vehicleBrigadeCourses .vehicle-duty-mid-content .vehicle-duty-course-meta{
+ font-size:13px!important;line-height:1.25!important;margin:0 0 2px!important;
+}
+#vehicleDetailOverlay #vehicleDetailContent #vehicleBrigadeCourses .vehicle-duty-mid-content .vehicle-duty-expand{
+ margin:0!important;padding:1px 0!important;font-size:13px!important;
+}
+#vehicleDetailOverlay #vehicleDetailContent #vehicleBrigadeCourses .vehicle-duty-course>.vehicle-duty-map-button{
+ min-height:32px!important;margin:4px 0 0 calc(var(--duty-time-col) + var(--duty-pin-col) + 2*var(--duty-gap))!important;
+ padding:5px 10px!important;font-size:13px!important;
+}
+#vehicleDetailOverlay #vehicleDetailContent #vehicleBrigadeCourses .vehicle-duty-break{
+ padding:8px 0!important;
+}
+@media(max-width:520px){
+ #vehicleDetailOverlay #vehicleDetailContent #vehicleBrigadeCourses .vehicle-duty-timeline{--duty-time-col:54px;--duty-pin-col:22px;--duty-gap:6px}
+}
+
 </style>
 </head>
 <body class="menu-closed">
@@ -7400,6 +7452,8 @@ async def get_vehicle_duty(route_id: str, vehicle_service: str, city: str = "gda
                 "name": item.get("stopName") or item.get("stopDesc") or
                         item.get("stop_name") or item.get("name") or "Przystanek",
                 "code": item.get("subName") or item.get("stopCode") or "",
+                "lat": item.get("stopLat", item.get("stop_lat", item.get("lat", item.get("latitude")))),
+                "lon": item.get("stopLon", item.get("stop_lon", item.get("lon", item.get("longitude")))),
                 "isOnDemand": is_on_demand,
             }
         grouped = {}
@@ -7428,6 +7482,8 @@ async def get_vehicle_duty(route_id: str, vehicle_service: str, city: str = "gda
                     "code": info.get("code") or "",
                     "sequence": item.get("stopSequence") or item.get("stop_sequence"),
                     "time": clock,
+                    "lat": info.get("lat"),
+                    "lon": info.get("lon"),
                     "isOnDemand": (_is_on_demand_stop(item) or info.get("isOnDemand", False)),
                 })
             if passenger_stops:
