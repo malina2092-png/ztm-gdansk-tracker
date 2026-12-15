@@ -3319,9 +3319,7 @@ function openVehicleDetails(v){
   vehicleField('Przewoźnik',carrier)+
   vehicleField('Opóźnienie',delay,'class="vehicle-delay"')+
   vehicleField('Prędkość',speed==null?null:String(speed)+' km/h');
- const routeStops='<div class="vehicle-detail-section"><h3>Trasa i przystanki</h3>'+
-  (line?'<div class="vehicle-route-line">Linia <b>'+safe(line)+'</b></div>':'')+
-  (direction?'<div class="vehicle-route-direction">Kierunek: <b>'+safe(direction)+'</b></div>':'')+
+ const routeStops='<div class="vehicle-detail-section">'+
   '<div id="vehicleRouteStops" class="vehicle-detail-stops"><div class="vehicle-detail-empty">Pobieranie przystanków z rozkładu ZTM…</div></div></div>';
 
  const specs=[
