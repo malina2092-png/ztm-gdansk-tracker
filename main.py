@@ -2703,6 +2703,36 @@ body.panel-open #panelBack{display:grid!important;place-items:center!important;v
 .vehicle-detail-tabs{grid-template-columns:repeat(4,minmax(0,1fr))!important}
 .vehicle-detail-tabs button{font-size:clamp(9px,2.2vw,13px)!important}
 @media(max-width:520px){.admin-gallery-card{grid-template-columns:1fr}.admin-gallery-card>img{max-width:100%;max-height:240px}.vehicle-gallery-grid{gap:7px}.vehicle-gallery-photo{padding:5px}}
+
+/* Rozkład brygadowy — układ wzorowany na zaakceptowanym ekranie */
+.vehicle-tab-panel[data-vehicle-panel="brigade"]{background:#f5f5f5!important;color:#222!important;padding:12px 16px 28px!important;overflow-y:auto!important;overscroll-behavior:contain}
+.vehicle-tab-panel[data-vehicle-panel="brigade"] .vehicle-detail-section{background:transparent!important;border:0!important;padding:0!important;margin:0!important}
+.vehicle-tab-panel[data-vehicle-panel="brigade"] .vehicle-detail-section>h3{display:none!important}
+.vehicle-tab-panel[data-vehicle-panel="brigade"] .vehicle-brigade-note{color:#555!important;background:transparent!important;border:0!important;padding:4px 0 12px!important}
+.vehicle-tab-panel[data-vehicle-panel="brigade"] .vehicle-duty-courses{display:flex!important;flex-direction:column!important;gap:14px!important;padding:4px 0 20px!important}
+.vehicle-tab-panel[data-vehicle-panel="brigade"] .vehicle-duty-course{background:#f7f7f7!important;border:3px solid #12b52c!important;border-radius:0!important;padding:22px 18px!important;color:#222!important}
+.vehicle-duty-course-heading{display:flex;justify-content:space-between;align-items:center;gap:10px;margin:0 0 20px;font-size:19px;font-weight:700;color:#222}
+.vehicle-duty-course-heading small{font-size:14px;color:#666;font-weight:500;white-space:nowrap}
+.vehicle-duty-course.is-current .vehicle-duty-course-heading{justify-content:center;text-align:center;font-size:20px}
+.vehicle-duty-timeline{position:relative;display:flex;flex-direction:column;gap:0;padding:0 0 0 0}
+.vehicle-duty-timeline-stop{display:grid;grid-template-columns:94px 34px minmax(0,1fr);align-items:start;gap:8px;position:relative;min-height:84px;color:#222}
+.vehicle-duty-timeline-stop time{font-size:17px;color:#666;text-align:center;padding-top:5px;font-variant-numeric:tabular-nums}
+.vehicle-duty-pin{position:relative;z-index:1;justify-self:center;width:16px;height:16px;margin-top:8px;border-radius:50%;background:#087df0}
+.vehicle-duty-timeline-stop:not(:last-child) .vehicle-duty-pin:after{content:"";position:absolute;z-index:-1;top:16px;left:7px;width:4px;height:calc(100% + 70px);min-height:60px;background:#087df0}
+.vehicle-duty-stop-info{font-size:17px;line-height:1.35;padding:0 0 20px}
+.vehicle-duty-stop-info strong{font-weight:500}
+.vehicle-duty-stop-info small{display:block;color:#666;font-size:13px;margin-top:5px}
+.vehicle-duty-timeline-stop.is-collapsed:not(:first-child):not(:last-child){display:none}
+.vehicle-duty-expand{display:flex;align-items:center;gap:10px;margin:0 auto 2px;border:0;background:transparent;color:#19a83a;font-size:16px;font-weight:700;padding:8px 12px;cursor:pointer}
+.vehicle-duty-expand span{font-size:23px;line-height:1}
+.vehicle-duty-break{display:grid;grid-template-columns:94px 34px minmax(0,1fr);align-items:center;gap:8px;padding:20px 0;border-top:1px solid #ddd;border-bottom:1px solid #ddd;color:#222}
+.vehicle-duty-break span{font-size:16px;color:#666;text-align:center}
+.vehicle-duty-break i{width:13px;height:13px;border-radius:50%;background:#bbb;justify-self:center}
+.vehicle-duty-break strong{font-size:17px;font-weight:500}
+.vehicle-duty-source{font-size:12px;color:#777;padding:0 0 10px}
+.vehicle-duty-current-note{font-size:12px;color:#777;padding-bottom:8px}
+:root[data-theme="dark"] .vehicle-tab-panel[data-vehicle-panel="brigade"]{background:#f5f5f5!important;color:#222!important}
+@media(max-width:520px){.vehicle-tab-panel[data-vehicle-panel="brigade"]{padding:10px 16px 26px!important}.vehicle-tab-panel[data-vehicle-panel="brigade"] .vehicle-duty-course{padding:20px 14px!important}.vehicle-duty-timeline-stop{grid-template-columns:82px 30px minmax(0,1fr);min-height:76px}.vehicle-duty-break{grid-template-columns:82px 30px minmax(0,1fr)}.vehicle-duty-stop-info{font-size:16px}.vehicle-duty-course-heading{font-size:18px}.vehicle-duty-course-heading small{font-size:12px}}
 </style>
 </head>
 <body class="menu-closed">
@@ -3536,11 +3566,42 @@ async function loadVehicleDuty(routeId,service,tripId){
   const courses=Array.isArray(data.courses)?data.courses:[];
   if(!courses.length){box.innerHTML='<div class="vehicle-detail-empty">Brak kursów tej brygady w dzisiejszym rozkładzie ZTM.</div>';return;}
   const now=new Date(),nowMinutes=now.getHours()*60+now.getMinutes();
-  const toMinutes=value=>{const m=String(value||'').match(/(\d{1,2}):(\d{2})/);return m?Number(m[1])*60+Number(m[2]):-1;};
+  const toMinutes=value=>{const m=String(value||'').match(/(\\d{1,2}):(\\d{2})/);return m?Number(m[1])*60+Number(m[2]):-1;};
   const currentIndex=courses.findIndex(course=>{const start=toMinutes(course.startTime),end=toMinutes(course.endTime);return start>=0&&end>=0&&(end>=start?(nowMinutes>=start&&nowMinutes<=end):(nowMinutes>=start||nowMinutes<=end));});
-  box.innerHTML='<div class="vehicle-duty-source">Rozkład ZTM · '+safe(data.date||'dzisiaj')+' · '+safe(data.count||courses.length)+' kursów</div><button type="button" class="vehicle-duty-jump" data-jump-current-course>↓ Przejdź do bieżącego kursu</button><div class="vehicle-duty-current-note" aria-live="polite"></div>'+courses.map((course,index)=>'<article class="vehicle-duty-course'+(index===currentIndex?' is-current':'')+'"'+(index===currentIndex?' id="vehicleCurrentDutyCourse"':'')+'><div class="vehicle-duty-course-head"><span>Kurs '+safe(course.order||'—')+(index===currentIndex?' · TERAZ':'')+'</span><small>'+safe(course.startTime||'—')+' – '+safe(course.endTime||'—')+'</small></div>'+(course.stops||[]).map(stop=>'<div class="vehicle-duty-stop"><span>'+(stop.code?safe(stop.code)+'. ':'')+safe(stop.name||'Przystanek')+(stop.isOnDemand?' <small class="course-stop-demand">(n/z)</small>':'')+'</span><time>'+safe(stop.time||'—')+'</time></div>').join('')+'</article>').join('');
-  const jump=box.querySelector('[data-jump-current-course]');if(jump)jump.addEventListener('click',jumpToCurrentVehicleCourse);
-  if(currentIndex<0){const note=box.querySelector('.vehicle-duty-current-note');if(note)note.textContent='Nie znaleziono kursu trwającego teraz według godzin rozkładowych.';}
+  const stopMarkup=(stop,index,total,expanded)=>'<div class="vehicle-duty-timeline-stop'+(index===0?' is-first':'')+(index===total-1?' is-last':'')+(expanded?'':' is-collapsed')+'"><time>'+safe(stop.time||'—')+'</time><span class="vehicle-duty-pin" aria-hidden="true"></span><div class="vehicle-duty-stop-info"><strong>'+safe(stop.name||'Przystanek')+(stop.code?' '+safe(stop.code):'')+'</strong>'+(stop.isOnDemand||stop.onDemand?' <small>(n/ż)</small>':'')+(expanded&&stop.note?'<small>'+safe(stop.note)+'</small>':'')+'</div></div>';
+  const renderCourse=(course,index)=>{
+   const stops=Array.isArray(course.stops)?course.stops:[];
+   const expanded=index===currentIndex;
+   const visible=expanded||stops.length<=2?stops:stops.filter((stop,i)=>i===0||i===stops.length-1);
+   const title=course.routeShortName||course.direction||('Kurs '+(course.order||index+1));
+   return '<article class="vehicle-duty-course'+(expanded?' is-current':'')+'">'+
+    '<div class="vehicle-duty-course-heading"><span>'+(expanded?'Aktualny kurs:':safe(title))+'</span><small>'+safe(course.startTime||'—')+' – '+safe(course.endTime||'—')+'</small></div>'+
+    '<div class="vehicle-duty-timeline">'+visible.map((stop)=>stopMarkup(stop,stops.indexOf(stop),stops.length,expanded)).join('')+'</div>'+
+    (stops.length>2?'<button type="button" class="vehicle-duty-expand" data-duty-expand="'+index+'">'+(expanded?'ZWIŃ':'ROZWIŃ')+' <span aria-hidden="true">'+(expanded?'⌃':'⌄')+'</span></button>':'')+
+   '</article>';
+  };
+  const parts=[];
+  courses.forEach((course,index)=>{
+   if(index>0){
+    const gap=toMinutes(course.startTime)-toMinutes(courses[index-1].endTime);
+    if(gap>0&&gap<=180)parts.push('<div class="vehicle-duty-break"><span>'+gap+' min</span><i></i><strong>Przerwa</strong></div>');
+   }
+   parts.push(renderCourse(course,index));
+  });
+  box.innerHTML='<div class="vehicle-duty-source">Rozkład ZTM · '+safe(data.date||'dzisiaj')+' · '+safe(data.count||courses.length)+' kursów</div><div class="vehicle-duty-current-note" aria-live="polite"></div>'+parts.join('');
+  box.querySelectorAll('[data-duty-expand]').forEach(button=>button.addEventListener('click',()=>{
+   const index=Number(button.getAttribute('data-duty-expand'));
+   const course=courses[index];if(!course)return;
+   const article=button.closest('.vehicle-duty-course');
+   const timeline=article&&article.querySelector('.vehicle-duty-timeline');
+   if(!timeline)return;
+   const isExpanded=button.dataset.expanded==='true';
+   const stops=Array.isArray(course.stops)?course.stops:[];
+   timeline.innerHTML=(isExpanded?stops.filter((stop,i)=>i===0||i===stops.length-1):stops).map(stop=>stopMarkup(stop,stops.indexOf(stop),stops.length,!isExpanded)).join('');
+   button.dataset.expanded=String(!isExpanded);
+   button.innerHTML=(isExpanded?'ROZWIŃ <span aria-hidden="true">⌄</span>':'ZWIŃ <span aria-hidden="true">⌃</span>');
+  }));
+  if(currentIndex<0){const note=box.querySelector('.vehicle-duty-current-note');if(note)note.textContent='Aktualnie nie trwa żaden kurs według godzin rozkładowych.';}
  }catch(error){box.innerHTML='<div class="vehicle-detail-empty">'+safe(error.message||'Błąd pobierania danych ZTM.')+'</div>';}
 }
 function updateVehicleDetailsLive(v){if(!v||String(selectedVehicleCode)!==String(v.vehicleCode||''))return;const meta=document.querySelector('#vehicleDetailContent .vehicle-detail-meta');if(!meta)return;const delay=formatDelaySeconds(vehicleValue(v,['delayInSeconds','delay'])),speed=vehicleValue(v,['speed','speedKmh','velocity']),fleet=vehicleValue(v,['vehicleCode','fleetNumber']),brigade=brigadeFor(v);meta.innerHTML='<strong>#'+safe(fleet||'—')+'</strong><span>·</span><span>'+(String(window.transportieCity||'gdansk')==='gdynia'?'Blok GTFS ':'Brygada ')+safe(brigade)+'</span><span>·</span><span>'+safe(speed==null?'—':String(speed)+' km/h')+'</span><span>·</span><span>'+safe(delay)+'</span><span>·</span><span>GPS ZTM: '+safe(formatZtmTimestamp(vehicleValue(v,['generated','dataGenerated','DataGenerated']))||'—')+'</span>';}
