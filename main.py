@@ -5298,10 +5298,18 @@ async def admin_set_role(user_id: str, payload: dict, authorization: str = Heade
     headers = {"apikey": SUPABASE_SERVICE_ROLE_KEY, "Authorization": "Bearer " + SUPABASE_SERVICE_ROLE_KEY, "Content-Type": "application/json"}
     try:
         async with httpx.AsyncClient(timeout=20) as client:
+            target_response = await client.get(
+                SUPABASE_URL + "/auth/v1/admin/users/" + user_id,
+                headers=headers,
+            )
+            target_response.raise_for_status()
+            target_user = target_response.json()
+            app_metadata = dict(target_user.get("app_metadata") or {})
+            app_metadata["transportie_role"] = role
             response = await client.put(
                 SUPABASE_URL + "/auth/v1/admin/users/" + user_id,
                 headers=headers,
-                json={"app_metadata": {"transportie_role": role}},
+                json={"app_metadata": app_metadata},
             )
             response.raise_for_status()
         return {"ok": True, "role": role}
