@@ -3764,6 +3764,8 @@ async function loadDepartedSessions(force=false){
    (filtered.length?'<div class="departed-table-wrap"><table class="departed-table"><thead><tr><th>POJAZD</th><th>LINIA</th><th>BLOK GTFS</th><th>KIERUNEK</th></tr></thead><tbody>'+filtered.map(v=>'<tr><td><button type="button" class="departed-vehicle" data-departed-vehicle="'+safe(v.vehicleCode)+'">'+safe(v.vehicleCode)+'</button></td><td>'+safe(v.routeShortName||'—')+'</td><td>'+safe(v.blockId||'—')+'</td><td>'+safe(v.headsign||'—')+'</td></tr>').join('')+'</tbody></table></div>':'<div class="empty">Brak pojazdów Gdyni raportujących teraz pozycję GPS.</div>');
   return;
  }
+ const carrierTabs=document.querySelector('#wyjechalo .departed-carrier-tabs');
+ if(carrierTabs)carrierTabs.style.display='grid';
  if(departedSessionsLoading)return;
  if(departedSessionsLoaded&&!force){renderActiveTable();return;}
  if(!force&&Date.now()-departedSessionsLastAttempt<5000)return;
