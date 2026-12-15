@@ -4752,18 +4752,19 @@ async def _live_uncached():
     try:
         async with httpx.AsyncClient(timeout=httpx.Timeout(16.0, connect=6.0),
                                      follow_redirects=True, headers=headers) as client:
+            # Keep the proven ZTM GPS v2 feed as the primary live source.
+            # GTFS-Realtime remains available as a fallback if GPS v2 is unavailable.
             try:
-                data = await _load_gdansk_gtfs_rt_data(client)
-            except Exception as realtime_error:
-                print("[GTFS-RT GDAŃSK] Błąd feedu, używam awaryjnego GPS v2: " +
-                      str(realtime_error)[:180])
                 response = await client.get(GPS_URL)
                 response.raise_for_status()
-                legacy = response.json()
-                if not isinstance(legacy, dict):
+                data = response.json()
+                if not isinstance(data, dict):
                     raise ValueError("Źródło GPS zwróciło nieoczekiwany format danych.")
-                data = legacy
-                data["_live_source"] = "ZTM GPS v2 (awaryjnie)"
+                data["_live_source"] = "ZTM GPS v2"
+            except Exception as gps_error:
+                print("[ZTM GPS v2] Błąd feedu, używam awaryjnego GTFS-RT: " +
+                      str(gps_error)[:180])
+                data = await _load_gdansk_gtfs_rt_data(client)
 
             # Static fleet data is optional; live positions must work without it.
             if time.time() - _vehicle_db_loaded_at > 3600:
