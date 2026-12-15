@@ -3587,6 +3587,8 @@ function isolateSelectedVehicleOnMap(code){if(!map)return;Object.entries(markers
 function restoreMapAfterVehicleFocus(){if(!map)return;Object.values(markers||{}).forEach(marker=>{if(!map.hasLayer(marker))marker.addTo(map);});updateStopMarkerVisibility();}
 function openVehicleDetails(v){
  if(!v)return;
+ if(vehicleDutyRoutePins&&map){map.removeLayer(vehicleDutyRoutePins);vehicleDutyRoutePins=null;}
+ if(vehicleRoutePolyline&&map){map.removeLayer(vehicleRoutePolyline);vehicleRoutePolyline=null;}
  const overlay=document.getElementById('vehicleDetailOverlay'),content=document.getElementById('vehicleDetailContent');
  if(!overlay||!content)return;
  const info=v.fleetInfo&&typeof v.fleetInfo==='object'?v.fleetInfo:{};
