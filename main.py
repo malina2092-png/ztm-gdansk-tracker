@@ -3000,6 +3000,11 @@ body.vehicle-detail-open #vehicleDetailContent .vehicle-detail-tabs button{displ
 .vehicle-duty-fleet-label{background:#079d69!important;border:2px solid #fff!important;border-radius:8px!important;color:#fff!important;font-size:15px!important;font-weight:800!important;padding:5px 9px!important;box-shadow:0 2px 8px #0008!important}
 .vehicle-duty-fleet-label:before{border-top-color:#fff!important}
 #vehicleDetailContent #vehicleBrigadeCourses .vehicle-duty-course-heading small{display:block!important;color:#aeb5b5!important;font-size:14px!important}
+
+#vehicleDetailContent #vehicleBrigadeCourses .vehicle-duty-course-heading{display:flex!important;justify-content:space-between!important;align-items:center!important;gap:12px!important;margin:0 0 16px!important;padding:0!important;border:0!important;background:transparent!important;color:#f1f3f3!important;font-size:17px!important;font-weight:650!important}
+#vehicleDetailContent #vehicleBrigadeCourses .vehicle-duty-course-heading small{display:block!important;flex:0 0 auto!important;color:#aeb5b5!important;font-size:14px!important;font-weight:500!important;white-space:nowrap!important}
+#vehicleDetailContent #vehicleBrigadeCourses .vehicle-duty-course.is-current .vehicle-duty-course-heading{justify-content:center!important}
+#vehicleDetailContent #vehicleBrigadeCourses .vehicle-duty-course.is-current .vehicle-duty-course-heading small{display:none!important}
 </style>
 </head>
 <body class="menu-closed">
@@ -3805,7 +3810,7 @@ const vehicleRouteDataInflight=new Map();
 let vehicleRouteLastProgress=null;
 function expandVehicleCard(){const card=document.querySelector('.vehicle-detail-card');if(!card)return;const h=window.innerHeight;const next=card.getBoundingClientRect().height<h*.88?h*.92:h*.53;card.style.height=next+'px';const actions=document.querySelector('.vehicle-detail-actions');if(actions)actions.style.bottom=next+'px';}
 async function shareVehicleDetails(){const v=Array.isArray(vehicles)?vehicles.find(item=>String(item.vehicleCode||'')===String(selectedVehicleCode)):null;if(!v)return;const text='Transportie · linia '+(v.routeShortName||'—')+' · tabor #'+(v.vehicleCode||'—')+' · '+(v.headsign||v.direction||'');try{if(navigator.share)await navigator.share({title:'Pojazd w Transportie',text});else if(navigator.clipboard)await navigator.clipboard.writeText(text);}catch(error){}}
-function closeVehicleDetails(){if(vehicleRoutePolyline&&map){map.removeLayer(vehicleRoutePolyline);vehicleRoutePolyline=null;}vehicleRouteLastProgress=null;vehicleRouteStopsInFlight=false;restoreMapAfterVehicleFocus();const overlay=document.getElementById('vehicleDetailOverlay');if(overlay){overlay.classList.remove('open');overlay.setAttribute('aria-hidden','true');}document.body.classList.remove('vehicle-detail-open','vehicle-map-focus');selectedVehicleCode=null;if(vehicleRouteStopsTimer){clearInterval(vehicleRouteStopsTimer);vehicleRouteStopsTimer=null;}}
+function closeVehicleDetails(){if(vehicleRoutePolyline&&map){map.removeLayer(vehicleRoutePolyline);vehicleRoutePolyline=null;}if(vehicleDutyRoutePins&&map){map.removeLayer(vehicleDutyRoutePins);vehicleDutyRoutePins=null;}vehicleRouteLastProgress=null;vehicleRouteStopsInFlight=false;restoreMapAfterVehicleFocus();const overlay=document.getElementById('vehicleDetailOverlay');if(overlay){overlay.classList.remove('open');overlay.setAttribute('aria-hidden','true');}document.body.classList.remove('vehicle-detail-open','vehicle-map-focus');selectedVehicleCode=null;if(vehicleRouteStopsTimer){clearInterval(vehicleRouteStopsTimer);vehicleRouteStopsTimer=null;}}
 function formatZtmTimestamp(value){if(!value)return '';const d=new Date(value);return Number.isNaN(d.getTime())?String(value):d.toLocaleTimeString('pl-PL',{hour:'2-digit',minute:'2-digit',second:'2-digit'});}
 async function showDutyCourseOnMap(course,vehicleCode){
  if(!course||!map)return;
@@ -3828,7 +3833,7 @@ async function showDutyCourseOnMap(course,vehicleCode){
   if(note)note.textContent='Brak współrzędnych przystanków dla tego kursu — nie można narysować go na mapie.';
   return;
  }
- if(vehicleRoutePolyline){map.removeLayer(vehicleRoutePolyline);vehicleRoutePolyline=null;}
+ if(vehicleRoutePolyline){map.removeLayer(vehicleRoutePolyline);vehicleRoutePolyline=null;}if(vehicleDutyRoutePins){map.removeLayer(vehicleDutyRoutePins);vehicleDutyRoutePins=null;}
  restoreMapAfterVehicleFocus();
  const overlay=document.getElementById('vehicleDetailOverlay');
  if(overlay){overlay.classList.remove('open');overlay.setAttribute('aria-hidden','true');}
@@ -3836,7 +3841,7 @@ async function showDutyCourseOnMap(course,vehicleCode){
  selectedVehicleCode=null;
  if(vehicleRouteStopsTimer){clearInterval(vehicleRouteStopsTimer);vehicleRouteStopsTimer=null;}
  vehicleRoutePolyline=L.polyline(points,{color:'#00b878',weight:6,opacity:.96,lineCap:'round',lineJoin:'round'}).addTo(map);
- const routePins=L.layerGroup();
+ const routePins=L.layerGroup();vehicleDutyRoutePins=routePins;
  points.forEach((point,index)=>{
   L.circleMarker(point,{radius:index===0||index===points.length-1?6:4,color:'#087df0',weight:2,fillColor:'#087df0',fillOpacity:1}).bindTooltip(safe(stops[index]?.name||('Przystanek '+(index+1)))).addTo(routePins);
  });
@@ -3946,6 +3951,7 @@ window.selectVehicleTab=selectVehicleTab;
 window.openVehicleDetails=openVehicleDetails;window.closeVehicleDetails=closeVehicleDetails;
 let selectedVehicleCode=null;
 let vehicleRoutePolyline=null;
+let vehicleDutyRoutePins=null;
 function refreshTooltips(){vehicles.forEach(v=>{const id=String(v.vehicleCode||'');if(markers[id]){const icon=vehicleIcon(v),html=icon.options&&icon.options.html||'';if(markers[id]._transportieIconHtml!==html){markers[id].setIcon(icon);markers[id]._transportieIconHtml=html;}}});}
 // Zgodność ze starszymi elementami HTML, które mogą jeszcze wywoływać searchStops().
 function normalizeSearchText(value){
