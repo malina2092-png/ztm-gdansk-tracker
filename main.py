@@ -3021,6 +3021,22 @@ body.vehicle-detail-open #vehicleDetailContent .vehicle-detail-tabs button{displ
  #vehicleDetailContent #vehicleBrigadeCourses .vehicle-duty-mid-course{grid-template-columns:82px 30px minmax(0,1fr)!important}
  #vehicleDetailContent #vehicleBrigadeCourses .vehicle-duty-mid-content .vehicle-duty-course-meta{font-size:13px!important}
 }
+
+/* Kurs na mapie pod drugim przystankiem, nadal wewnątrz ramki aktualnego kursu */
+#vehicleDetailContent #vehicleBrigadeCourses .vehicle-duty-course>.vehicle-duty-map-button{
+ display:flex!important;justify-content:center!important;align-items:center!important;
+ width:max-content!important;max-width:100%!important;min-height:44px!important;
+ margin:8px auto 4px!important;padding:8px 18px!important;
+ border:2px solid #1688ff!important;border-radius:6px!important;
+ background:transparent!important;color:#1688ff!important;
+ font-size:15px!important;font-weight:650!important;line-height:1.2!important;
+}
+#vehicleDetailContent #vehicleBrigadeCourses .vehicle-duty-mid-content .vehicle-duty-expand{
+ display:flex!important;justify-content:flex-start!important;align-items:center!important;
+ width:max-content!important;margin:6px 0 12px!important;padding:4px 0!important;
+ color:#18bd63!important;background:transparent!important;border:0!important;
+}
+#vehicleDetailContent #vehicleBrigadeCourses .vehicle-duty-mid-content .vehicle-duty-map-button{display:none!important}
 </style>
 </head>
 <body class="menu-closed">
@@ -3933,7 +3949,7 @@ async function loadVehicleDuty(routeId,service,tripId){
     '<div class="vehicle-duty-course-meta">Czas przejazdu: '+durationLabel+'</div>'+
     '<div class="vehicle-duty-course-meta">Dystans: '+distanceLabel+'</div>'+
     (stops.length>2?'<button type="button" class="vehicle-duty-expand" data-duty-expand="'+index+'" data-expanded="false">ROZWIŃ <span aria-hidden="true">⌄</span></button>':'')+
-    '<button type="button" class="vehicle-duty-map-button" data-duty-map="'+index+'">Kurs na mapie'+(fleetLabel?' · '+fleetLabel:'')+'</button>'+
+
     '</div></div>';
    const timelineMarkup=expanded=>'<div class="vehicle-duty-timeline">'+(stops.length?stopMarkup(stops[0],0,stops.length,expanded):'')+
     (stops.length>1?middle:'')+
@@ -3941,6 +3957,7 @@ async function loadVehicleDuty(routeId,service,tripId){
    return '<article class="vehicle-duty-course'+(isCurrent?' is-current':'')+'">'+
     '<div class="vehicle-duty-course-heading"><span>'+(isCurrent?'Aktualny kurs:':safe(title))+'</span><small>'+safe(startTime)+' – '+safe(endTime)+'</small></div>'+
     timelineMarkup(false)+
+    ''+
    '</article>';
   };
   const parts=[];
