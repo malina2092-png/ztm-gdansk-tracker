@@ -4553,19 +4553,17 @@ async def _load_gdansk_gtfs_rt_data(client):
         response.raise_for_status()
         return response.content
 
-    # The combined feed is preferred; separate feeds are used if the gateway
-    # publishes them independently or the combined feed is temporarily empty.
+    # Read the dedicated feeds concurrently to avoid downloading unrelated
+    # entities; use the combined feed only when both dedicated endpoints fail.
     payloads = []
-    try:
-        payloads.append(await download(GTFS_RT_ALL_URL))
-    except Exception:
-        pass
+    separate = await asyncio.gather(
+        download(GTFS_RT_VEHICLE_POSITIONS_URL),
+        download(GTFS_RT_TRIP_UPDATES_URL),
+        return_exceptions=True,
+    )
+    payloads.extend(item for item in separate if isinstance(item, bytes) and item)
     if not payloads:
-        vehicle_bytes, update_bytes = await asyncio.gather(
-            download(GTFS_RT_VEHICLE_POSITIONS_URL),
-            download(GTFS_RT_TRIP_UPDATES_URL),
-        )
-        payloads.extend([vehicle_bytes, update_bytes])
+        payloads.append(await download(GTFS_RT_ALL_URL))
 
     vehicles, trip_updates, feed_timestamp = [], {}, None
     for content in payloads:
