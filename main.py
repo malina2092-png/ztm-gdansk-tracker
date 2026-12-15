@@ -2674,7 +2674,7 @@ body.panel-open #panelBack{display:grid!important;place-items:center!important;v
  display:block!important;width:16px!important;height:16px!important;
  fill:#fff!important;visibility:visible!important;opacity:1!important;
 }
-</style>
+\n/* Nowe znaczniki przystanków: wariant 4 z ikoną przodu autobusu. */\n#map .leaflet-marker-icon.stop-marker{width:36px!important;height:36px!important;margin-left:-18px!important;margin-top:-18px!important;background:transparent!important;border:0!important;padding:0!important;overflow:visible!important}\n#map .leaflet-marker-icon.stop-marker .stop-icon{position:relative!important;inset:auto!important;display:grid!important;place-items:center!important;width:32px!important;height:32px!important;min-width:32px!important;min-height:32px!important;box-sizing:border-box!important;border:2.5px solid #fff!important;border-radius:50%!important;background:#079b70!important;color:#fff!important;box-shadow:0 2px 7px rgba(0,0,0,.5)!important;padding:0!important}\n#map .leaflet-marker-icon.stop-marker .stop-icon .stop-sign{display:block!important;width:19px!important;height:19px!important;max-width:none!important;max-height:none!important}\n#map .leaflet-marker-icon.stop-marker .stop-pointer{display:none!important}\n</style>
 </head>
 <body class="menu-closed">
 
@@ -2989,10 +2989,10 @@ async function loadStops(){
    const platform=String(stop.subName||stop.sub_name||stop.stopCode||stop.stop_code||stop.platform||'').trim();
    if(!id||!Number.isFinite(lat)||!Number.isFinite(lon)||lat<53.8||lat>54.8||lon<18||lon>19.2||stopMarkers[id])return;
    const platformLabel=/^\d+$/.test(platform)?platform.padStart(2,'0'):platform;
-   const iconHtml='<span class="stop-icon" aria-label="Przystanek"><svg class="stop-sign" viewBox="0 0 32 32" aria-hidden="true" focusable="false"><rect x="7" y="4" width="18" height="21" rx="1.8" fill="none" stroke="currentColor" stroke-width="2.4"/><path d="M10.5 9h11M10.5 14h11M10.5 19h11M16 25v3" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"/></svg><svg class="stop-pointer" viewBox="0 0 22 22" aria-hidden="true"><path d="M2 2h17L2 20z" fill="#079b70" stroke="#eafff6" stroke-width="2.2" stroke-linejoin="round"/></svg></span>';
+   const iconHtml='<span class="stop-icon" aria-label="Przystanek"><svg class="stop-sign" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M5 5.5A2.5 2.5 0 0 1 7.5 3h9A2.5 2.5 0 0 1 19 5.5V17H5z" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"/><path d="M7.5 6h9v6h-9z" fill="currentColor"/><path d="M7 17v2m10-2v2M3.5 9H5m14 0h1.5" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"/><circle cx="8" cy="15" r="1" fill="currentColor"/><circle cx="16" cy="15" r="1" fill="currentColor"/></svg></span>';
    const marker=L.marker([lat,lon],{
     pane:'stopsPane',zIndexOffset:10000,keyboard:true,interactive:true,bubblingMouseEvents:false,riseOnHover:true,
-    icon:L.divIcon({className:'stop-marker',html:iconHtml,iconSize:[26,30],iconAnchor:[13,15]})
+    icon:L.divIcon({className:'stop-marker',html:iconHtml,iconSize:[36,36],iconAnchor:[18,18]})
    });
    marker.on('click',event=>{if(event&&event.originalEvent&&window.L)window.L.DomEvent.stopPropagation(event.originalEvent);showStopDepartures(id,name);});
    stopMarkers[id]=marker;
