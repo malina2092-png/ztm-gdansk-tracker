@@ -4590,7 +4590,12 @@ async def fleet(city: str = "gdansk"):
                 raise ValueError("Baza pojazdów ZTM nie zawiera rozpoznanej listy pojazdów.")
             _vehicle_db = {str(item.get("vehicleCode")): item for item in rows if isinstance(item, dict) and item.get("vehicleCode") is not None}
             _vehicle_db_loaded_at = time.time()
-        return {"vehicles": list(_vehicle_db.values()), "count": len(_vehicle_db), "lastUpdate": datetime.fromtimestamp(_vehicle_db_loaded_at, ZoneInfo("Europe/Warsaw")).strftimedef _gtfs_rt_json_records(payload):
+        return {"vehicles": list(_vehicle_db.values()), "count": len(_vehicle_db), "lastUpdate": datetime.fromtimestamp(_vehicle_db_loaded_at, ZoneInfo("Europe/Warsaw")).strftime("%Y-%m-%d %H:%M:%S")}
+    except Exception as error:
+        return JSONResponse(status_code=502, content={"vehicles": [], "count": 0, "lastUpdate": None, "error": "Nie udało się pobrać bazy pojazdów: " + str(error)[:240]})
+
+
+def _gtfs_rt_json_records(payload):
     """Normalize JSON-form GTFS-Realtime responses used by some CKAN gateways."""
     entities = payload.get("entity", payload.get("entities", [])) if isinstance(payload, dict) else []
     vehicles, updates = [], {}
@@ -4883,14 +4888,7 @@ async def _live_uncached():
             "lastUpdate": None, "vehicles": [], "count": 0,
             "source": "ZTM Gdańsk GTFS-Realtime",
             "error": "Nie udało się pobrać danych GPS ZTM: " + str(error)[:240],
-        }){
-                "lastUpdate": None,
-                "vehicles": [],
-                "count": 0,
-                "source": "ZTM GPS v2",
-                "error": "Nie udało się pobrać danych GPS ZTM: " + str(error)[:240],
-            },
-        )
+        })
 
 
 @app.get("/api/live")
