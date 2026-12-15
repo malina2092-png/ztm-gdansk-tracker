@@ -2832,6 +2832,21 @@ body.vehicle-detail-open #vehicleDetailContent .vehicle-detail-tabs button{displ
  body.vehicle-detail-open #vehicleDetailContent .vehicle-duty-course.is-current{padding:20px 12px!important}
  body.vehicle-detail-open #vehicleDetailContent .vehicle-detail-tabs button{padding:13px 2px 10px!important;font-size:clamp(10px,2.9vw,13px)!important}
 }
+
+/* Twarda poprawka: żadna warstwa rozkładu brygadowego nie może być biała */
+#vehicleDetailContent .vehicle-tab-panel[data-vehicle-panel="brigade"],
+#vehicleDetailContent .vehicle-tab-panel[data-vehicle-panel="brigade"].active,
+#vehicleDetailContent #vehicleBrigadeCourses,
+#vehicleDetailContent #vehicleBrigadeCourses .vehicle-duty-course,
+#vehicleDetailContent #vehicleBrigadeCourses .vehicle-duty-break{background-color:#101112!important;color:#f2f4f4!important}
+#vehicleDetailContent .vehicle-tab-panel[data-vehicle-panel="brigade"] *,
+#vehicleDetailContent #vehicleBrigadeCourses *{color:inherit}
+#vehicleDetailContent #vehicleBrigadeCourses .vehicle-duty-course.is-current{background-color:#111!important;border:3px solid #10b94e!important}
+#vehicleDetailContent #vehicleBrigadeCourses .vehicle-duty-timeline-stop time,
+#vehicleDetailContent #vehicleBrigadeCourses .vehicle-duty-break span,
+#vehicleDetailContent #vehicleBrigadeCourses .vehicle-duty-stop-info small,
+#vehicleDetailContent #vehicleBrigadeCourses .vehicle-duty-course-meta{color:#aeb5b5!important}
+#vehicleDetailContent #vehicleBrigadeCourses .vehicle-duty-expand{color:#10bd58!important}
 </style>
 </head>
 <body class="menu-closed">
@@ -3461,14 +3476,14 @@ function openVehicleDetails(v){
  }).join('');
  const technical=technicalRows?'<div class="vehicle-detail-section"><h3>Dane techniczne</h3><div class="vehicle-detail-grid">'+technicalRows+'</div></div>':'';
   const vehicleTab='<div class="vehicle-detail-section"><h3>Informacje o pojeździe</h3><div class="vehicle-detail-grid">'+(fields||'<div class="vehicle-detail-empty">Brak danych pojazdu.</div>')+'</div></div>'+technical;
- const gdyniaDuty=String(window.transportieCity||'gdansk')==='gdynia';const brigadeTab='<div class="vehicle-detail-section"><h3>'+(gdyniaDuty?'Rozkład bloku GTFS Gdyni':'Rzeczywisty rozkład brygady ZTM')+'</h3><div class="vehicle-brigade-note">'+(gdyniaDuty?'Blok GTFS <b>'+safe(brigade)+'</b> · kursy przypisane w pliku GTFS do tego samego bloku pojazdu. To nie jest potwierdzony numer brygady operatora.':'Brygada <b>'+safe(brigade)+'</b> · zadanie '+safe(get(v,['vehicleService'])||'—')+' · rozkład na dziś z danych ZTM.')+'</div><div id="vehicleBrigadeCourses" class="vehicle-duty-courses"><div class="vehicle-detail-empty">Pobieranie rozkładu pojazdu…</div></div></div>';
+ const gdyniaDuty=String(window.transportieCity||'gdansk')==='gdynia';const brigadeTab='<div class="vehicle-detail-section"><h3>'+(gdyniaDuty?'Rozkład bloku GTFS Gdyni':'Rzeczywisty rozkład brygady ZTM')+'</h3><div class="vehicle-brigade-note">'+(gdyniaDuty?'Blok GTFS <b>'+safe(brigade)+'</b> · kursy przypisane w pliku GTFS do tego samego bloku pojazdu. To nie jest potwierdzony numer brygady operatora.':'Brygada <b>'+safe(brigade)+'</b> · zadanie '+safe(get(v,['vehicleService'])||'—')+' · rozkład na dziś z danych ZTM.')+'</div><div id="vehicleBrigadeCourses" class="vehicle-duty-courses" style="background:#101112!important;color:#f2f4f4!important"><div class="vehicle-detail-empty">Pobieranie rozkładu pojazdu…</div></div></div>';
  content.innerHTML=
   '<div class="vehicle-detail-head"><div class="vehicle-detail-line">'+safe(line||'—')+'</div><div><div class="vehicle-detail-type">'+(isTram(v)?'🚊 Tramwaj':'🚌 Autobus')+' · POJAZD LIVE</div><div class="vehicle-detail-title">'+safe(direction||'Kurs w trakcie')+'</div><span class="vehicle-live-status">● Pozycja GPS na żywo</span></div></div>'+
   '<div class="vehicle-detail-meta"><strong>#'+safe(fleet||'—')+'</strong><span>·</span><span>'+(String(window.transportieCity||'gdansk')==='gdynia'?'Blok GTFS ':'Brygada ')+safe(brigade)+'</span><span>·</span><span>'+safe(speed==null?'—':String(speed)+' km/h')+'</span><span>·</span><span>'+safe(delay)+'</span><span>·</span><span>GPS ZTM: '+safe(formatZtmTimestamp(get(v,['generated','dataGenerated','DataGenerated']))||'—')+'</span></div>'+
   '<div class="vehicle-detail-tabs"><button type="button" class="active" data-vehicle-tab="route">TRASA</button><button type="button" data-vehicle-tab="vehicle">POJAZD</button><button type="button" data-vehicle-tab="brigade" aria-label="Rozkład brygady">ROZKŁAD BRYGADY</button></div>'+
   '<div class="vehicle-tab-panel active" data-vehicle-panel="route">'+routeStops+'</div>'+
   '<div class="vehicle-tab-panel" data-vehicle-panel="vehicle">'+vehicleTab+'</div>'+
-  '<div class="vehicle-tab-panel" data-vehicle-panel="brigade">'+brigadeTab+'</div>';
+  '<div class="vehicle-tab-panel" data-vehicle-panel="brigade" style="background:#101112!important;color:#f2f4f4!important;min-height:100%">'+brigadeTab+'</div>';
  content.querySelectorAll('[data-vehicle-tab]').forEach(button=>button.addEventListener('click',()=>selectVehicleTab(button.dataset.vehicleTab,button)));
 overlay.classList.add('open');
  overlay.setAttribute('aria-hidden','false');
