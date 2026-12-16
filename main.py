@@ -3040,7 +3040,7 @@ body.vehicle-detail-open #vehicleDetailContent .vehicle-detail-tabs button{displ
  width:max-content!important;margin:6px 0 12px!important;padding:4px 0!important;
  color:#18bd63!important;background:transparent!important;border:0!important;
 }
-#vehicleDetailContent #vehicleBrigadeCourses .vehicle-duty-mid-content .vehicle-duty-map-button{display:none!important}
+/* mapa kursu widoczna wewnątrz osi, jak w Czynaczas */
 
 /* Dark Czynaczas-style brigade card: same proportions and order, black palette */
 #vehicleDetailOverlay,#vehicleDetailOverlay .vehicle-detail-card,#vehicleDetailOverlay #vehicleDetailContent,
@@ -3063,7 +3063,7 @@ body.vehicle-detail-open #vehicleDetailContent .vehicle-detail-tabs button{displ
 #vehicleDetailOverlay #vehicleDetailContent #vehicleBrigadeCourses .vehicle-duty-mid-content .vehicle-duty-course-meta{margin:0 0 5px!important;color:#aeb5b5!important;font-size:14px!important}
 #vehicleDetailOverlay #vehicleDetailContent #vehicleBrigadeCourses .vehicle-duty-mid-content .vehicle-duty-expand{display:flex!important;justify-content:flex-start!important;align-items:center!important;width:max-content!important;margin:6px 0 12px!important;padding:4px 0!important;color:#18bd63!important;background:transparent!important;border:0!important}
 #vehicleDetailOverlay #vehicleDetailContent #vehicleBrigadeCourses .vehicle-duty-mid-content>.vehicle-duty-map-button{display:flex!important;justify-content:center!important;align-items:center!important;width:max-content!important;max-width:100%!important;min-height:44px!important;margin:8px auto 4px!important;padding:8px 18px!important;border:2px solid #1688ff!important;border-radius:6px!important;background:transparent!important;color:#1688ff!important;font-size:15px!important;font-weight:650!important;line-height:1.2!important}
-#vehicleDetailOverlay #vehicleDetailContent #vehicleBrigadeCourses .vehicle-duty-mid-content .vehicle-duty-map-button{display:none!important}
+#vehicleDetailOverlay /* mapa kursu widoczna wewnątrz osi, jak w Czynaczas */
 #vehicleDetailOverlay #vehicleDetailContent .vehicle-detail-tabs{display:grid!important;grid-template-columns:repeat(3,minmax(0,1fr))!important;width:100%!important;max-width:none!important;min-width:100%!important;gap:0!important;background:#101112!important;border-bottom:1px solid #343839!important}
 #vehicleDetailOverlay #vehicleDetailContent .vehicle-detail-tabs button{width:100%!important;max-width:none!important;min-width:0!important;padding:14px 2px 11px!important;background:#101112!important;color:#aeb5b5!important;white-space:nowrap!important;text-align:center!important;font-size:clamp(10px,2.9vw,14px)!important}
 #vehicleDetailOverlay #vehicleDetailContent .vehicle-detail-tabs button.active{color:#10b95b!important;border-bottom:3px solid #10b95b!important}
@@ -3599,10 +3599,7 @@ body.vehicle-detail-open #vehicleDetailOverlay #vehicleDetailContent #vehicleBri
 body.vehicle-detail-open #vehicleDetailOverlay #vehicleDetailContent #vehicleBrigadeCourses .vehicle-duty-timeline:before{content:""!important;position:absolute!important;z-index:0!important;left:calc(var(--duty-time-col,82px) + var(--duty-gap,8px) + var(--duty-pin-col,30px)/2)!important;top:var(--duty-line-top,0px)!important;bottom:auto!important;height:var(--duty-line-height,0px)!important;width:3px!important;transform:translateX(-50%)!important;background:#16a34a!important}
 body.vehicle-detail-open #vehicleDetailOverlay #vehicleDetailContent #vehicleBrigadeCourses .vehicle-duty-mid-content>.vehicle-duty-map-button{display:flex!important;width:max-content!important;max-width:100%!important;min-height:30px!important;margin:3px 0 0 calc(var(--duty-time-col,82px) + var(--duty-gap,8px) + var(--duty-pin-col,30px) + var(--duty-gap,8px))!important;padding:4px 10px!important;border:1px solid #16a34a!important;border-radius:5px!important;background:#16a34a!important;color:#fff!important}
 
-/* Usuń znaczniki-kropki przystanków z osi rozkładu brygadowego */
-body.vehicle-detail-open #vehicleDetailOverlay #vehicleDetailContent #vehicleBrigadeCourses .vehicle-duty-pin,
-body.vehicle-detail-open #vehicleDetailOverlay #vehicleDetailContent #vehicleBrigadeCourses .vehicle-duty-pin:before,
-body.vehicle-detail-open #vehicleDetailOverlay #vehicleDetailContent #vehicleBrigadeCourses .vehicle-duty-pin:after{visibility:hidden!important;background:transparent!important;box-shadow:none!important;border-color:transparent!important;}
+/* Pinezki przystanków pozostają widoczne na osi rozkładu brygadowego. */
 
 /* Karta pojazdu pozostaje na wierzchu, ale mapa ma być widoczna pod spodem. */
 #vehicleDetailOverlay.open .vehicle-detail-backdrop{
@@ -3803,6 +3800,17 @@ body.vehicle-detail-open #vehicleDetailContent .vehicle-tab-panel[data-vehicle-p
  #vehicleDetailContent .vehicle-tab-panel[data-vehicle-panel="brigade"] .vehicle-duty-course-meta{font-size:15px!important}
  #vehicleDetailContent .vehicle-tab-panel[data-vehicle-panel="brigade"] .vehicle-duty-mid-content>.vehicle-duty-map-button{font-size:14px!important}
 }
+
+
+/* Finalne reguły osi rozkładu brygadowego — nadpisują starsze warianty. */
+body.vehicle-detail-open #vehicleDetailOverlay #vehicleDetailContent #vehicleBrigadeCourses .vehicle-duty-timeline{--duty-time-col:82px;--duty-pin-col:30px;--duty-gap:8px;position:relative!important;display:flex!important;flex-direction:column!important}
+body.vehicle-detail-open #vehicleDetailOverlay #vehicleDetailContent #vehicleBrigadeCourses .vehicle-duty-timeline-stop{display:grid!important;grid-template-columns:var(--duty-time-col) var(--duty-pin-col) minmax(0,1fr)!important;column-gap:var(--duty-gap)!important;align-items:start!important}
+body.vehicle-detail-open #vehicleDetailOverlay #vehicleDetailContent #vehicleBrigadeCourses .vehicle-duty-pin{visibility:visible!important;display:block!important;position:relative!important;z-index:2!important;justify-self:center!important;width:18px!important;height:18px!important;margin:2px 0 0!important;border:0!important;border-radius:50% 50% 50% 0!important;transform:rotate(-45deg)!important;background:#087c4b!important;box-shadow:none!important}
+body.vehicle-detail-open #vehicleDetailOverlay #vehicleDetailContent #vehicleBrigadeCourses .vehicle-duty-pin:before{visibility:visible!important;content:""!important;display:block!important;position:absolute!important;left:5px!important;top:5px!important;width:8px!important;height:8px!important;border-radius:50%!important;background:#fff!important}
+body.vehicle-detail-open #vehicleDetailOverlay #vehicleDetailContent #vehicleBrigadeCourses .vehicle-duty-pin:after{display:none!important;content:none!important}
+body.vehicle-detail-open #vehicleDetailOverlay #vehicleDetailContent #vehicleBrigadeCourses .vehicle-duty-timeline:before{content:""!important;display:block!important;position:absolute!important;z-index:1!important;left:calc(var(--duty-time-col) + var(--duty-gap) + var(--duty-pin-col)/2)!important;top:var(--duty-line-top,0px)!important;height:var(--duty-line-height,0px)!important;bottom:auto!important;width:3px!important;transform:translateX(-50%)!important;background:#087c4b!important;border-radius:3px!important;pointer-events:none!important}
+body.vehicle-detail-open #vehicleDetailOverlay #vehicleDetailContent #vehicleBrigadeCourses .vehicle-duty-mid-content>.vehicle-duty-map-button{display:inline-flex!important;visibility:visible!important;align-items:center!important;justify-content:center!important;width:max-content!important;max-width:100%!important;min-height:34px!important;margin:8px 0 2px 0!important;padding:5px 12px!important;border:1px solid #087c4b!important;border-radius:5px!important;background:transparent!important;color:#16a34a!important;font-size:14px!important;font-weight:650!important}
+@media(max-width:520px){body.vehicle-detail-open #vehicleDetailOverlay #vehicleDetailContent #vehicleBrigadeCourses .vehicle-duty-timeline{--duty-time-col:82px;--duty-pin-col:30px;--duty-gap:8px}}
 
 </style>
 </head>
