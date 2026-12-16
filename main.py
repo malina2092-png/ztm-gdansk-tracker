@@ -3625,6 +3625,29 @@ body.vehicle-detail-open .vehicle-detail-overlay{background:transparent!importan
 body.vehicle-detail-open .vehicle-detail-card{height:64dvh!important;max-height:90dvh!important;}
 @media(max-width:520px){body.vehicle-detail-open .vehicle-detail-card{height:64dvh!important;max-height:90dvh!important;}}
 
+
+/* Rozkład brygadowy: zielone pinezki i zielona linia łącząca kolejne przystanki. */
+#vehicleDetailContent>.vehicle-tab-panel[data-vehicle-panel="brigade"] .vehicle-duty-timeline-stop .vehicle-duty-pin{
+ background:#12a85b!important;
+ border:0!important;
+ box-shadow:none!important;
+}
+#vehicleDetailContent>.vehicle-tab-panel[data-vehicle-panel="brigade"] .vehicle-duty-timeline-stop .vehicle-duty-pin:before{
+ background:#fff!important;
+}
+#vehicleDetailContent>.vehicle-tab-panel[data-vehicle-panel="brigade"] .vehicle-duty-timeline-stop .vehicle-duty-pin:after{
+ background:#12a85b!important;
+}
+#vehicleDetailContent>.vehicle-tab-panel[data-vehicle-panel="brigade"] .vehicle-duty-timeline-stop:not(:last-child):after{
+ background:#12a85b!important;
+}
+#vehicleDetailContent>.vehicle-tab-panel[data-vehicle-panel="brigade"] .vehicle-duty-timeline-stop:not(:last-child) .vehicle-duty-pin:after{
+ background:#12a85b!important;
+}
+#vehicleDetailContent>.vehicle-tab-panel[data-vehicle-panel="brigade"] .vehicle-duty-break i{
+ background:#12a85b!important;
+}
+
 </style>
 </head>
 <body class="menu-closed">
