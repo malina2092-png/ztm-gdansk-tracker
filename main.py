@@ -4026,7 +4026,7 @@ async function showStopDepartures(id,name){
  const stopDisplayName=stopName+(stopPlatform?' '+stopPlatform:'');
  const heading='<div class="stop-board-top"><div class="stop-board-name"><span class="stop-board-icon"><svg viewBox="0 0 32 32" aria-hidden="true"><path fill="currentColor" d="M8 3h16a4 4 0 0 1 4 4v18a2 2 0 0 1-2 2h-1v2h-3v-2H10v2H7v-2H6a2 2 0 0 1-2-2V7a4 4 0 0 1 4-4Zm0 4v10h16V7H8Zm2 13a2 2 0 1 0 0 4 2 2 0 0 0 0-4Zm12 0a2 2 0 1 0 0 4 2 2 0 0 0 0-4Z"/></svg></span><b>'+safe(stopDisplayName)+(stopIsOnDemand?' <small class="stop-demand-heading">(n/z)</small>':'')+'</b></div><span class="stop-board-id">ID: '+safe(id)+'</span><button type="button" class="stop-card-close" onclick="closeStopDepartures()" aria-label="Zamknij">×</button></div>';
  const tabs='<div class="stop-card-tabs"><button type="button" class="active" data-stop-tab="departures" onclick="selectStopCardTab(&quot;departures&quot;,this)">ODJAZDY</button><button type="button" data-stop-tab="schedule" onclick="selectStopCardTab(&quot;schedule&quot;,this)">ROZKŁAD</button></div>';
- box.innerHTML=heading+tabs+'<div class="stop-card-panel active" data-stop-panel="departures"><div class="empty">Pobieranie odjazdów…</div></div><div class="stop-card-panel" data-stop-panel="schedule"><div id="stopScheduleContent"><div class="empty">Pobieranie pełnego rozkładu ZTM…</div></div></div>';
+ box.innerHTML=heading+tabs+'<div class="stop-card-panel active" data-stop-panel="departures"><div class="empty">Pobieranie odjazdów…</div></div><div class="stop-card-panel" data-stop-panel="schedule"><div id="stopScheduleContent"><div class="empty">Pobieranie pełnego rozkładu '+(window.transportieCity==='gdynia'?'ZKM':'ZTM')+'…</div></div></div>';
  loadStopSchedule(id,stopName);
  try{
   const response=await fetch('/api/departures/'+encodeURIComponent(id)+'?city='+encodeURIComponent(window.transportieCity||'gdansk'),{cache:'no-store'});const data=await response.json();if(!response.ok)throw new Error(data.error||'API odjazdów');
@@ -4215,7 +4215,7 @@ function openVehicleDetails(v){
   vehicleField('Opóźnienie',delay,'class="vehicle-delay"')+
   vehicleField('Prędkość',speed==null?null:String(speed)+' km/h');
  const routeStops='<div class="vehicle-detail-section">'+
-  '<div id="vehicleRouteStops" class="vehicle-detail-stops"><div class="vehicle-detail-empty">Pobieranie przystanków z rozkładu ZTM…</div></div></div>';
+  '<div id="vehicleRouteStops" class="vehicle-detail-stops"><div class="vehicle-detail-empty">Pobieranie przystanków z rozkładu '+(window.transportieCity==='gdynia'?'ZKM':'ZTM')+'…</div></div></div>';
 
  const specs=[
   ['Marka',['brand','make','manufacturer']],
@@ -4241,7 +4241,7 @@ function openVehicleDetails(v){
  const gdyniaDuty=String(window.transportieCity||'gdansk')==='gdynia';const brigadeTab='<div class="vehicle-detail-section"><h3>'+(gdyniaDuty?'Rozkład bloku GTFS Gdyni':'Rzeczywisty rozkład brygady ZTM')+'</h3><div class="vehicle-brigade-note">'+(gdyniaDuty?'Blok GTFS <b>'+safe(brigade)+'</b> · kursy przypisane w pliku GTFS do tego samego bloku pojazdu. To nie jest potwierdzony numer brygady operatora.':'Brygada <b>'+safe(brigade)+'</b> · zadanie '+safe(get(v,['vehicleService'])||'—')+' · rozkład na dziś z danych ZTM.')+'</div><div id="vehicleBrigadeCourses" class="vehicle-duty-courses" style="background:#101112!important;color:#f2f4f4!important"><div class="vehicle-detail-empty">Pobieranie rozkładu pojazdu…</div></div></div>';
  content.innerHTML=
   '<div class="vehicle-detail-head"><div class="vehicle-detail-line">'+safe(line||'—')+'</div><div><div class="vehicle-detail-type">'+(isTram(v)?'🚊 Tramwaj':'🚌 Autobus')+' · POJAZD LIVE</div><div class="vehicle-detail-title">'+safe(direction||'Kurs w trakcie')+'</div><span class="vehicle-live-status">● Pozycja GPS na żywo</span></div></div>'+
-  '<div class="vehicle-detail-meta"><strong>#'+safe(fleet||'—')+'</strong><span>·</span><span>'+(String(window.transportieCity||'gdansk')==='gdynia'?'Blok GTFS ':'Brygada ')+safe(brigade)+'</span><span>·</span><span>'+safe(speed==null?'—':String(speed)+' km/h')+'</span><span>·</span><span>'+safe(delay)+'</span><span>·</span><span>GPS ZTM: '+safe(formatZtmTimestamp(get(v,['generated','dataGenerated','DataGenerated']))||'—')+'</span></div>'+
+  '<div class="vehicle-detail-meta"><strong>#'+safe(fleet||'—')+'</strong><span>·</span><span>'+(String(window.transportieCity||'gdansk')==='gdynia'?'Blok GTFS ':'Brygada ')+safe(brigade)+'</span><span>·</span><span>'+safe(speed==null?'—':String(speed)+' km/h')+'</span><span>·</span><span>'+safe(delay)+'</span><span>·</span><span>GPS '+(window.transportieCity==='gdynia'?'ZKM':'ZTM')+': '+safe(formatZtmTimestamp(get(v,['generated','dataGenerated','DataGenerated']))||'—')+'</span></div>'+
   '<div class="vehicle-detail-tabs"><button type="button" class="active" data-vehicle-tab="route">TRASA</button><button type="button" data-vehicle-tab="vehicle">POJAZD</button><button type="button" data-vehicle-tab="brigade" aria-label="Rozkład brygady">ROZKŁAD BRYGADY</button></div>'+
   '<div class="vehicle-tab-panel active" data-vehicle-panel="route">'+routeStops+'</div>'+
   '<div class="vehicle-tab-panel" data-vehicle-panel="vehicle">'+vehicleTab+'</div>'+
@@ -4303,7 +4303,7 @@ async function loadVehicleRouteStops(routeId,tripId,vehicleCode,vehicle,forceRef
   if(String(selectedVehicleCode)!==String(vehicleCode))return;
   const stops=Array.isArray(data.stops)?data.stops:[];
   if(!stops.length){
-   box.innerHTML='<div class="vehicle-detail-empty">ZTM nie zwrócił przystanków dla tego wariantu kursu.</div>';
+   box.innerHTML='<div class="vehicle-detail-empty">'+(window.transportieCity==='gdynia'?'ZKM':'ZTM')+' nie zwrócił przystanków dla tego wariantu kursu.</div>';
    return;
   }
   const currentIndex=Number(data.currentIndex||0);
