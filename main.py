@@ -7174,9 +7174,56 @@ async def get_vehicle_route(route_id: str, trip_id: str, lat: float = None, lon:
             if not rows:
                 return {"stops": [], "count": 0, "source": "ZDiZ Gdynia GTFS",
                         "error": "Dopasowany kurs nie ma przystanków w stop_times.txt."}
-            return {"stops": rows, "count": len(rows), "currentIndex": 0,
+            # Wyznacz rzeczywisty postęp pojazdu na trasie z bieżącego GPS.
+            # Wcześniej Gdynia zawsze zwracała currentIndex=0, więc busik w karcie
+            # pozostawał przy pierwszym przystanku mimo aktualizowanej pozycji GPS.
+            current_index = 0.0
+            gps_distance_m = None
+            if lat is not None and lon is not None and len(rows) > 1:
+                earth_radius = 6371000.0
+                reference_lat = math.radians(float(lat))
+                gps_lon = math.radians(float(lon))
+                gps_lat = math.radians(float(lat))
+                projected = []
+                for stop in rows:
+                    if stop.get("lat") is None or stop.get("lon") is None:
+                        projected.append(None)
+                        continue
+                    stop_lat = math.radians(float(stop["lat"]))
+                    stop_lon = math.radians(float(stop["lon"]))
+                    x = earth_radius * math.cos(reference_lat) * (stop_lon - gps_lon)
+                    y = earth_radius * (stop_lat - gps_lat)
+                    projected.append((x, y))
+                best = None
+                for index in range(len(projected) - 1):
+                    a_point, b_point = projected[index], projected[index + 1]
+                    if a_point is None or b_point is None:
+                        continue
+                    ax, ay = a_point
+                    bx, by = b_point
+                    dx, dy = bx - ax, by - ay
+                    length_squared = dx * dx + dy * dy
+                    fraction = 0.0 if length_squared <= 0.01 else max(
+                        0.0, min(1.0, -(ax * dx + ay * dy) / length_squared)
+                    )
+                    nearest_x = ax + fraction * dx
+                    nearest_y = ay + fraction * dy
+                    distance = math.hypot(nearest_x, nearest_y)
+                    if best is None or distance < best[0]:
+                        best = (distance, index + fraction)
+                if best is not None:
+                    gps_distance_m = round(best[0], 1)
+                    # Nie przesuwaj busika po kursie, jeśli GPS jest daleko od
+                    # dopasowanej trasy – to zwykle oznacza błędny trip/variant.
+                    if best[0] <= 1500:
+                        current_index = best[1]
+                elif all(point is None for point in projected):
+                    current_index = 0.0
+            return {"stops": rows, "count": len(rows), "currentIndex": current_index,
+                    "gpsMatched": gps_distance_m is not None and gps_distance_m <= 1500,
+                    "gpsDistanceMeters": gps_distance_m,
                     "tripId": static_trip_id, "blockId": str(trip.get("block_id") or ""),
-                    "source": "ZDiZ Gdynia GTFS"}
+                    "source": "ZDiZ Gdynia GTFS + live GPS projection"}
         except Exception as error:
             print("[GDYNIA ROUTE] " + repr(error))
             return JSONResponse(status_code=502, content={"stops": [], "error": "Nie udało się pobrać trasy pojazdu Gdyni: " + str(error)[:180]})
