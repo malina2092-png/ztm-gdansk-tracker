@@ -3610,6 +3610,21 @@ body.vehicle-detail-open #vehicleDetailOverlay #vehicleDetailContent #vehicleBri
  backdrop-filter:none!important;
  -webkit-backdrop-filter:none!important;
 }
+
+/* Przystanki: białe wypełnienie, zielony obrys i widoczny zielony piktogram. */
+#map .leaflet-marker-icon.stop-marker .stop-icon,#map .leaflet-div-icon.stop-marker .stop-icon{
+ display:grid!important;place-items:center!important;box-sizing:border-box!important;width:32px!important;height:32px!important;min-width:32px!important;min-height:32px!important;border:2px solid #079b70!important;border-radius:50%!important;background:#fff!important;color:#079b70!important;box-shadow:0 1px 5px rgba(0,0,0,.35)!important;padding:0!important;
+}
+#map .leaflet-marker-icon.stop-marker .stop-icon svg,#map .leaflet-div-icon.stop-marker .stop-icon svg{
+ display:block!important;visibility:visible!important;opacity:1!important;width:19px!important;height:19px!important;color:#079b70!important;
+}
+body.vehicle-detail-open #mapa,body.vehicle-detail-open #mapa.active,body.vehicle-detail-open #mapa .map-layout,body.vehicle-detail-open #map{
+ display:block!important;visibility:visible!important;opacity:1!important;
+}
+body.vehicle-detail-open .vehicle-detail-overlay{background:transparent!important;}
+body.vehicle-detail-open .vehicle-detail-card{height:64dvh!important;max-height:90dvh!important;}
+@media(max-width:520px){body.vehicle-detail-open .vehicle-detail-card{height:64dvh!important;max-height:90dvh!important;}}
+
 </style>
 </head>
 <body class="menu-closed">
@@ -4264,12 +4279,17 @@ overlay.classList.add('open');
  document.body.classList.add('vehicle-detail-open','vehicle-map-focus');
  // Keep the live map rendered beneath the vehicle sheet and recalculate Leaflet tiles
  // after the sheet starts opening (important on mobile Safari/PWA).
- if(map){
-  requestAnimationFrame(()=>{try{map.invalidateSize({pan:false,animate:false});}catch(error){}});
-  setTimeout(()=>{try{map.invalidateSize({pan:false,animate:false});}catch(error){}},360);
- }
+ const mapSection=document.getElementById('mapa');
+  if(mapSection)mapSection.classList.add('active');
+  if(map){
+   const redrawMap=()=>{try{map.invalidateSize({pan:false,animate:false});}catch(error){}};
+   requestAnimationFrame(redrawMap);
+   setTimeout(redrawMap,120);
+   setTimeout(redrawMap,420);
+   setTimeout(redrawMap,850);
+  }
  selectedVehicleCode=String(v.vehicleCode||'');
- isolateSelectedVehicleOnMap(selectedVehicleCode);
+ // Keep the full map, other vehicles and stop markers visible behind the sheet.
  updateVehicleFavoriteButton();
  if(vehicleRouteStopsTimer){clearInterval(vehicleRouteStopsTimer);vehicleRouteStopsTimer=null;}
  vehicleRouteLastProgress=null;vehicleRouteStopsInFlight=false;
@@ -5036,7 +5056,7 @@ async function updateVehicles(){
  }finally{vehiclesUpdateInFlight=false;if(window.__vehiclesReloadPending){window.__vehiclesReloadPending=false;updateVehicles();}}
 }
 const summary=document.getElementById('mapLabelSummary');if(summary)summary.textContent='Etykiety: '+([labelSettings.line?'Linia':null,labelSettings.brigade?'Brygada':null,labelSettings.fleet?'Tabor':null].filter(Boolean).join(' · ')||'wyłączone');
-updateVehicles();if(map)loadStops();refreshAccount();setInterval(updateVehicles,30000);document.addEventListener('visibilitychange',()=>{if(!document.hidden)updateVehicles();});
+updateVehicles();if(map)loadStops();refreshAccount();setInterval(updateVehicles,15000);document.addEventListener('visibilitychange',()=>{if(!document.hidden)updateVehicles();});
 </script>
 </body>
 </html>
@@ -5843,7 +5863,7 @@ async def _live_uncached():
             if time.time() - _vehicle_db_loaded_at > 3600:
                 try:
                     fleet_response = await client.get(
-                        VEHICLE_DB_URL, timeout=httpx.Timeout(5.0, connect=3.0))
+                        VEHICLE_DB_URL, timeout=httpx.Timeout(1.8, connect=1.0))
                     fleet_response.raise_for_status()
                     rows = _extract_fleet_rows(fleet_response.json())
                     _vehicle_db = {
@@ -5938,7 +5958,7 @@ async def _live_uncached():
             vehicles.append(vehicle)
 
         _record_vehicle_sessions(vehicles)
-        await _persist_vehicle_sessions()
+        asyncio.create_task(_persist_vehicle_sessions())
         return {
             "lastUpdate": data.get("lastUpdate"),
             "vehicles": vehicles,
@@ -5966,7 +5986,7 @@ async def live(city: str = "gdansk"):
     global _live_response_cache, _live_response_loaded_at
     async with _live_response_lock:
         now = time.time()
-        if _live_response_cache is not None and now - _live_response_loaded_at < 5:
+        if _live_response_cache is not None and now - _live_response_loaded_at < 12:
             return {**_live_response_cache, "cached": True}
 
         result = await _live_uncached()
