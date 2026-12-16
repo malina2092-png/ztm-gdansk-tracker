@@ -2861,7 +2861,11 @@ body.vehicle-detail-open #vehicleDetailContent .vehicle-detail-tabs button{displ
  background-color:#101112!important;
  color:#f1f3f3!important;
 }
-#vehicleDetailOverlay.open .vehicle-detail-card{padding:9px 0 calc(16px + env(safe-area-inset-bottom))!important}
+#vehicleDetailOverlay.open .vehicle-detail-card{padding:9px 0 calc(16px + env(safe-area-inset-bottom))!important;animation:vehicleSheetSmoothIn .34s cubic-bezier(.22,.8,.25,1) both!important;will-change:transform,opacity}
+@keyframes vehicleSheetSmoothIn{from{transform:translate3d(0,28px,0);opacity:.72}to{transform:translate3d(0,0,0);opacity:1}}
+#vehicleDetailOverlay .vehicle-detail-backdrop{transition:opacity .28s ease}
+#vehicleDetailOverlay:not(.open) .vehicle-detail-backdrop{opacity:0}
+#vehicleDetailOverlay.open .vehicle-detail-backdrop{opacity:1}
 #vehicleDetailOverlay.open #vehicleDetailContent .vehicle-tab-panel[data-vehicle-panel="brigade"]{
  display:none!important;
  min-height:100%!important;
@@ -4258,6 +4262,12 @@ function openVehicleDetails(v){
 overlay.classList.add('open');
  overlay.setAttribute('aria-hidden','false');
  document.body.classList.add('vehicle-detail-open','vehicle-map-focus');
+ // Keep the live map rendered beneath the vehicle sheet and recalculate Leaflet tiles
+ // after the sheet starts opening (important on mobile Safari/PWA).
+ if(map){
+  requestAnimationFrame(()=>{try{map.invalidateSize({pan:false,animate:false});}catch(error){}});
+  setTimeout(()=>{try{map.invalidateSize({pan:false,animate:false});}catch(error){}},360);
+ }
  selectedVehicleCode=String(v.vehicleCode||'');
  isolateSelectedVehicleOnMap(selectedVehicleCode);
  updateVehicleFavoriteButton();
