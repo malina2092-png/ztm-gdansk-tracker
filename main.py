@@ -3333,6 +3333,29 @@ body.vehicle-detail-open #vehicleDetailOverlay #vehicleDetailContent #vehicleBri
  #vehicleDetailOverlay #vehicleDetailContent #vehicleBrigadeCourses .vehicle-duty-timeline{--duty-time-col:54px;--duty-pin-col:22px;--duty-gap:6px}
 }
 
+
+/* Rozkład brygadowy: kompaktowe karty i niebieskie akcenty */
+body.vehicle-detail-open #vehicleDetailContent .vehicle-duty-course{padding:8px 6px!important}
+body.vehicle-detail-open #vehicleDetailContent .vehicle-duty-course.is-current{padding:10px 10px!important;margin-bottom:10px!important;border:2px solid #087df0!important;border-radius:4px!important}
+body.vehicle-detail-open #vehicleDetailContent .vehicle-duty-course.is-current .vehicle-duty-course-heading{margin-bottom:10px!important;color:#f2f4f4!important;font-size:17px!important}
+body.vehicle-detail-open #vehicleDetailContent .vehicle-duty-timeline-stop{min-height:48px!important}
+body.vehicle-detail-open #vehicleDetailContent .vehicle-duty-timeline-stop time{font-size:15px!important;padding-top:2px!important}
+body.vehicle-detail-open #vehicleDetailContent .vehicle-duty-pin{width:15px!important;height:15px!important;margin-top:5px!important;background:#087df0!important}
+body.vehicle-detail-open #vehicleDetailContent .vehicle-duty-pin:before{left:4px!important;top:4px!important;width:7px!important;height:7px!important}
+body.vehicle-detail-open #vehicleDetailContent .vehicle-duty-timeline-stop:not(:last-child):after{left:calc(94px + 8px + 17px)!important;top:20px!important;bottom:-4px!important;width:3px!important;background:#087df0!important}
+body.vehicle-detail-open #vehicleDetailContent .vehicle-duty-stop-info{padding-bottom:7px!important;font-size:15px!important;line-height:1.3!important}
+body.vehicle-detail-open #vehicleDetailContent .vehicle-duty-course-meta{margin:1px 0 0 calc(94px + 8px + 34px + 8px)!important;color:#b8c9df!important;font-size:13px!important;line-height:1.35!important}
+body.vehicle-detail-open #vehicleDetailContent .vehicle-duty-expand{margin:3px 0 7px calc(94px + 8px + 34px + 8px)!important;padding:3px 0!important;color:#1687ff!important;font-size:13px!important}
+body.vehicle-detail-open #vehicleDetailContent .vehicle-duty-map-button{display:block!important;margin:0 0 4px calc(94px + 8px + 34px + 8px)!important;padding:6px 10px!important;border:1px solid #087df0!important;border-radius:4px!important;background:#087df0!important;color:#fff!important;font-size:13px!important;font-weight:600!important}
+@media(max-width:520px){
+ body.vehicle-detail-open #vehicleDetailContent .vehicle-duty-course.is-current{padding:9px 7px!important}
+ body.vehicle-detail-open #vehicleDetailContent .vehicle-duty-timeline-stop{min-height:44px!important;grid-template-columns:82px 30px minmax(0,1fr)!important}
+ body.vehicle-detail-open #vehicleDetailContent .vehicle-duty-timeline-stop:not(:last-child):after{left:calc(82px + 8px + 15px)!important}
+ body.vehicle-detail-open #vehicleDetailContent .vehicle-duty-course-meta,
+ body.vehicle-detail-open #vehicleDetailContent .vehicle-duty-expand,
+ body.vehicle-detail-open #vehicleDetailContent .vehicle-duty-map-button{margin-left:calc(82px + 8px + 30px + 8px)!important}
+}
+
 </style>
 </head>
 <body class="menu-closed">
@@ -8277,25 +8300,3 @@ async def get_departures(stop_id: str, city: str = "gdansk"):
                 errors.append(endpoint.rsplit("/", 1)[-1] + ": pusta lista odjazdów")
             except Exception as error:
                 errors.append(endpoint.rsplit("/", 1)[-1] + ": " + str(error)[:140])
-
-/* Rozkład brygadowy: kompaktowe karty i niebieskie akcenty */
-body.vehicle-detail-open #vehicleDetailContent .vehicle-duty-course{padding:8px 6px!important}
-body.vehicle-detail-open #vehicleDetailContent .vehicle-duty-course.is-current{padding:10px 10px!important;margin-bottom:10px!important;border:2px solid #087df0!important;border-radius:4px!important}
-body.vehicle-detail-open #vehicleDetailContent .vehicle-duty-course.is-current .vehicle-duty-course-heading{margin-bottom:10px!important;color:#f2f4f4!important;font-size:17px!important}
-body.vehicle-detail-open #vehicleDetailContent .vehicle-duty-timeline-stop{min-height:48px!important}
-body.vehicle-detail-open #vehicleDetailContent .vehicle-duty-timeline-stop time{font-size:15px!important;padding-top:2px!important}
-body.vehicle-detail-open #vehicleDetailContent .vehicle-duty-pin{width:15px!important;height:15px!important;margin-top:5px!important;background:#087df0!important}
-body.vehicle-detail-open #vehicleDetailContent .vehicle-duty-pin:before{left:4px!important;top:4px!important;width:7px!important;height:7px!important}
-body.vehicle-detail-open #vehicleDetailContent .vehicle-duty-timeline-stop:not(:last-child):after{left:calc(94px + 8px + 17px)!important;top:20px!important;bottom:-4px!important;width:3px!important;background:#087df0!important}
-body.vehicle-detail-open #vehicleDetailContent .vehicle-duty-stop-info{padding-bottom:7px!important;font-size:15px!important;line-height:1.3!important}
-body.vehicle-detail-open #vehicleDetailContent .vehicle-duty-course-meta{margin:1px 0 0 calc(94px + 8px + 34px + 8px)!important;color:#b8c9df!important;font-size:13px!important;line-height:1.35!important}
-body.vehicle-detail-open #vehicleDetailContent .vehicle-duty-expand{margin:3px 0 7px calc(94px + 8px + 34px + 8px)!important;padding:3px 0!important;color:#1687ff!important;font-size:13px!important}
-body.vehicle-detail-open #vehicleDetailContent .vehicle-duty-map-button{display:block!important;margin:0 0 4px calc(94px + 8px + 34px + 8px)!important;padding:6px 10px!important;border:1px solid #087df0!important;border-radius:4px!important;background:#087df0!important;color:#fff!important;font-size:13px!important;font-weight:600!important}
-@media(max-width:520px){
- body.vehicle-detail-open #vehicleDetailContent .vehicle-duty-course.is-current{padding:9px 7px!important}
- body.vehicle-detail-open #vehicleDetailContent .vehicle-duty-timeline-stop{min-height:44px!important;grid-template-columns:82px 30px minmax(0,1fr)!important}
- body.vehicle-detail-open #vehicleDetailContent .vehicle-duty-timeline-stop:not(:last-child):after{left:calc(82px + 8px + 15px)!important}
- body.vehicle-detail-open #vehicleDetailContent .vehicle-duty-course-meta,
- body.vehicle-detail-open #vehicleDetailContent .vehicle-duty-expand,
- body.vehicle-detail-open #vehicleDetailContent .vehicle-duty-map-button{margin-left:calc(82px + 8px + 30px + 8px)!important}
-}
