@@ -3630,7 +3630,7 @@ body.vehicle-detail-open #vehicleDetailOverlay #vehicleDetailContent #vehicleBri
  <button onclick="showSection('odjazdy',this)">🚏 Odjazdy z przystanku</button>
  <button onclick="showSection('rozklady',this)">▤ Rozkłady jazdy</button>
  <button onclick="showSection('ustawienia',this)">⚙️ Ustawienia</button>
- <button onclick="showSection('baza',this)">🚍 Baza pojazdów ZTM</button>
+ <button id="fleetDatabaseNavButton" onclick="showSection('baza',this)">🚍 Baza pojazdów ZTM Gdańsk</button>
  <button onclick="showSection('konto',this)">👤 Konto</button>
  <button id="adminNavButton" style="display:none" onclick="showSection('administracja',this)">🛡️ Administracja</button>
  <a class="nav-instagram" href="https://www.instagram.com/boruwkowlosa/" target="_blank" rel="noopener noreferrer"><svg class="instagram-glyph" viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="3" width="18" height="18" rx="5" fill="none" stroke="url(#igGradient)" stroke-width="2"/><circle cx="12" cy="12" r="4.2" fill="none" stroke="url(#igGradient)" stroke-width="2"/><circle cx="17.6" cy="6.6" r="1.25" fill="url(#igGradient)"/><defs><linearGradient id="igGradient" x1="3" y1="21" x2="21" y2="3" gradientUnits="userSpaceOnUse"><stop stop-color="#feda75"/><stop offset=".35" stop-color="#fa7e1e"/><stop offset=".68" stop-color="#d62976"/><stop offset="1" stop-color="#4f5bd5"/></linearGradient></defs></svg><span>@boruwkowlosa</span></a>
@@ -3823,6 +3823,9 @@ window.changeTransportieCity = function(city){
  if(typeof loadVehicleLines==='function'&&document.getElementById('linia')?.classList.contains('active'))loadVehicleLines(true);
  if(typeof loadAnnouncements==='function'&&document.getElementById('komunikaty')?.classList.contains('active'))loadAnnouncements();
  if(typeof loadFleetDatabase==='function'&&document.getElementById('baza')?.classList.contains('active'))loadFleetDatabase(true);
+ const fleetNavButton=document.getElementById('fleetDatabaseNavButton');if(fleetNavButton)fleetNavButton.textContent=gdynia?'🚍 Baza pojazdów ZKM Gdynia':'🚍 Baza pojazdów ZTM Gdańsk';
+ const fleetTitle=document.getElementById('fleetDatabaseTitle');if(fleetTitle)fleetTitle.textContent=gdynia?'Baza pojazdów ZKM Gdynia':'Baza pojazdów ZTM Gdańsk';
+ const fleetEditor=document.getElementById('gdyniaFleetEditor');if(fleetEditor)fleetEditor.style.display=gdynia?'block':'none';
 };
 
 const markers={};let stopMarkers={};let vehicles=[];let userLocationMarker=null;
@@ -3851,9 +3854,10 @@ async function loadFleetDatabase(force){
  if(!status||!box)return;
  const gdynia=window.transportieCity==='gdynia';
  document.getElementById('fleetDatabaseTitle').textContent=gdynia?'Baza pojazdów ZKM Gdynia':'Baza pojazdów ZTM Gdańsk';
- document.getElementById('fleetDatabaseHint').textContent=gdynia?'Własna baza taboru ZKM Gdynia · edycja moderatorów i administratorów':'Katalog pojazdów na podstawie danych źródłowych ZTM Gdańsk';
+ document.getElementById('fleetDatabaseHint').textContent=gdynia?'Własna baza taboru ZKM Gdynia · dodawanie dla moderatorów i administratorów':'Katalog pojazdów na podstawie danych źródłowych ZTM Gdańsk';
+ const navButton=document.getElementById('fleetDatabaseNavButton');if(navButton)navButton.textContent=gdynia?'🚍 Baza pojazdów ZKM Gdynia':'🚍 Baza pojazdów ZTM Gdańsk';
  const editor=document.getElementById('gdyniaFleetEditor');
- if(editor)editor.style.display='none';
+ if(editor)editor.style.display=gdynia?'block':'none';
  status.textContent=gdynia?'Pobieranie bazy ZKM Gdynia…':'Pobieranie oficjalnej bazy pojazdów ZTM…';
  if(force)box.innerHTML='';
  try{
@@ -3861,7 +3865,7 @@ async function loadFleetDatabase(force){
    const session=getSession();
    const access=await authRequest('/api/fleet/gdynia/access',null,session?.access_token);
    gdyniaFleetCanEdit=!!access.can_edit;
-   if(editor)editor.style.display=gdyniaFleetCanEdit?'block':'none';
+   if(editor){editor.style.display='block';const accessNote=document.getElementById('gdyniaFleetEditorStatus');if(accessNote)accessNote.textContent=gdyniaFleetCanEdit?'Możesz dodawać pojazdy do bazy ZKM Gdynia.':'Dodawanie jest dostępne po zalogowaniu na konto moderatora lub administratora.';}
   }
   const response=await fetch(gdynia?'/api/fleet/gdynia':'/api/fleet',{cache:'no-store'});
   const data=await response.json();
