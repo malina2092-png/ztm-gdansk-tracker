@@ -3648,6 +3648,33 @@ body.vehicle-detail-open .vehicle-detail-card{height:64dvh!important;max-height:
  background:#12a85b!important;
 }
 
+
+/* FINAL FIX: zielone pinezki i ciągłe zielone łączenie w rozkładzie brygadowym.
+   Reguły są na końcu arkusza, aby nadpisać wcześniejsze niebieskie style. */
+body.vehicle-detail-open #vehicleDetailContent .vehicle-tab-panel[data-vehicle-panel="brigade"] .vehicle-duty-pin{
+ background:#12a85b!important;
+ border:0!important;
+ box-shadow:none!important;
+}
+body.vehicle-detail-open #vehicleDetailContent .vehicle-tab-panel[data-vehicle-panel="brigade"] .vehicle-duty-pin:before{
+ background:#fff!important;
+}
+body.vehicle-detail-open #vehicleDetailContent .vehicle-tab-panel[data-vehicle-panel="brigade"] .vehicle-duty-pin:after{
+ content:none!important;
+ display:none!important;
+}
+body.vehicle-detail-open #vehicleDetailContent .vehicle-tab-panel[data-vehicle-panel="brigade"] .vehicle-duty-timeline-stop:not(:last-child):after{
+ content:""!important;
+ display:block!important;
+ position:absolute!important;
+ z-index:1!important;
+ left:calc(94px + 8px + 17px)!important;
+ top:25px!important;
+ bottom:-7px!important;
+ width:4px!important;
+ transform:translateX(-50%)!important;
+ background:#12a85b!important;
+}
 </style>
 </head>
 <body class="menu-closed">
