@@ -7682,9 +7682,25 @@ async def get_vehicle_duty(route_id: str, vehicle_service: str, city: str = "gda
         try:
             service = str(vehicle_service or "").strip()
             block_id = service[len("GDYNIA-"):] if service.startswith("GDYNIA-") else ""
-            # Live Gdynia vehicles are enriched with the operator's current duty
-            # from CristalBUS. Prefer that exact assignment over guessing a GTFS block.
-            if service and not service.startswith("GDYNIA-"):
+            # The live card may send the raw GTFS block (for example "26-09")
+            # without the GDYNIA- prefix. Resolve it against trips.txt before
+            # trying CristalBUS, otherwise a valid GTFS block is mistaken for
+            # an operator brigade and the vehicle duty panel stays empty.
+            if service and not block_id:
+                feed_for_block = await _gdynia_feed()
+                matching_blocks = {
+                    str(row.get("block_id") or "").strip()
+                    for row in feed_for_block.get("trips", {}).values()
+                    if str(row.get("block_id") or "").strip()
+                }
+                if service in matching_blocks:
+                    block_id = service
+                else:
+                    normalized_service = service.casefold()
+                    block_id = next((candidate for candidate in matching_blocks
+                                     if candidate.casefold() == normalized_service), "")
+            # Prefer CristalBUS only when the identifier is not a known GTFS block.
+            if service and not block_id and not service.startswith("GDYNIA-"):
                 cristal = await _cristalbus_duty_schedule(service)
                 if cristal.get("courses"):
                     # Enrich CristalBUS stop names with official GTFS coordinates
