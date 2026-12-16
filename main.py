@@ -4216,18 +4216,32 @@ async function loadVehicleDuty(routeId,service,tripId){
   const toMinutes=value=>{const m=String(value||'').match(/(\d{1,2}):(\d{2})/);return m?Number(m[1])*60+Number(m[2]):-1;};
   const currentIndex=courses.findIndex(course=>{const start=toMinutes(course.startTime),end=toMinutes(course.endTime);return start>=0&&end>=0&&(end>=start?(nowMinutes>=start&&nowMinutes<=end):(nowMinutes>=start||nowMinutes<=end));});
   const stopMarkup=(stop,index,total,expanded)=>'<div class="vehicle-duty-timeline-stop'+(index===0?' is-first':'')+(index===total-1?' is-last':'')+(expanded?'':' is-collapsed')+'"><time>'+safe(stop.time||'—')+'</time><span class="vehicle-duty-pin" aria-hidden="true"></span><div class="vehicle-duty-stop-info"><strong>'+safe(stop.name||'Przystanek')+(stop.code?' '+safe(stop.code):'')+'</strong>'+(stop.isOnDemand||stop.onDemand?' <small>(n/ż)</small>':'')+(expanded&&stop.note?'<small>'+safe(stop.note)+'</small>':'')+'</div></div>';
-  const courseDistanceKm=course=>{
-   const direct=Number(course.distanceKm||course.distance_km||course.distance);
+  const courseDistanceCache=new Map();
+  const courseDistancePoints=course=>(course.stops||[]).map(stop=>{
+   const lat=Number(stop.lat??stop.stopLat??stop.stop_lat??stop.latitude);
+   const lon=Number(stop.lon??stop.stopLon??stop.stop_lon??stop.longitude);
+   return Number.isFinite(lat)&&Number.isFinite(lon)&&lat>=-90&&lat<=90&&lon>=-180&&lon<=180?[lon,lat]:null;
+  }).filter(Boolean);
+  const loadCourseDistanceKm=async course=>{
+   const direct=Number(course.distanceKm??course.distance_km??course.distance);
    if(Number.isFinite(direct)&&direct>0)return direct;
-   const points=(course.stops||[]).filter(stop=>stop.lat!==null&&stop.lat!==undefined&&stop.lat!==''&&stop.lon!==null&&stop.lon!==undefined&&stop.lon!==''&&Number.isFinite(Number(stop.lat))&&Number.isFinite(Number(stop.lon)));
+   const points=courseDistancePoints(course);
    if(points.length<2)return null;
-   const rad=x=>x*Math.PI/180;let metres=0;
-   for(let i=1;i<points.length;i++){
-    const p1=points[i-1],p2=points[i],dLat=rad(Number(p2.lat)-Number(p1.lat)),dLon=rad(Number(p2.lon)-Number(p1.lon));
-    const a=Math.sin(dLat/2)**2+Math.cos(rad(Number(p1.lat)))*Math.cos(rad(Number(p2.lat)))*Math.sin(dLon/2)**2;
-    metres+=6371000*2*Math.atan2(Math.sqrt(a),Math.sqrt(1-a));
-   }
-   return metres>0?metres/1000:null;
+   const key=points.map(point=>point.map(value=>value.toFixed(5)).join(',')).join(';');
+   if(courseDistanceCache.has(key))return courseDistanceCache.get(key);
+   const pending=(async()=>{
+    try{
+     const coordinates=points.map(point=>point.join(',')).join(';');
+     const response=await fetch('https://router.project-osrm.org/route/v1/driving/'+coordinates+'?overview=false&steps=false');
+     if(!response.ok)throw new Error('route unavailable');
+     const payload=await response.json();
+     const route=payload.routes&&payload.routes[0];
+     const metres=route&&Array.isArray(route.legs)?route.legs.reduce((sum,leg)=>sum+Number(leg.distance||0),0):0;
+     return metres>0?metres/1000:null;
+    }catch(error){return null;}
+   })();
+   courseDistanceCache.set(key,pending);
+   return pending;
   };
   const renderCourse=(course,index)=>{
    const stops=Array.isArray(course.stops)?course.stops:[];
@@ -4238,12 +4252,12 @@ async function loadVehicleDuty(routeId,service,tripId){
    const start=toMinutes(startTime),end=toMinutes(endTime);
    const duration=course.durationMinutes!=null?Number(course.durationMinutes):(start>=0&&end>=0?Math.max(0,(end-start+1440)%1440):null);
    const durationLabel=duration==null||!Number.isFinite(duration)?'—':Math.floor(duration/60)+'h '+(duration%60)+'min';
-   const distance=courseDistanceKm(course);
-   const distanceLabel=distance==null?'—':safe(distance.toFixed(2))+' km';
+   const directDistance=Number(course.distanceKm??course.distance_km??course.distance);
+   const distanceLabel=Number.isFinite(directDistance)&&directDistance>0?safe(directDistance.toFixed(2))+' km':'Obliczanie…';
    const fleetLabel=requestedVehicleCode?'#'+safe(requestedVehicleCode):'';
    const middle='<div class="vehicle-duty-mid-course"><span></span><span></span><div class="vehicle-duty-mid-content">'+
     '<div class="vehicle-duty-course-meta">Czas przejazdu: '+durationLabel+'</div>'+
-    '<div class="vehicle-duty-course-meta">Dystans: '+distanceLabel+'</div>'+
+    '<div class="vehicle-duty-course-meta">Dystans: <span data-duty-distance="'+index+'">'+distanceLabel+'</span></div>'+
     (stops.length>2?'<button type="button" class="vehicle-duty-expand" data-duty-expand="'+index+'" data-expanded="false">ROZWIŃ <span aria-hidden="true">⌄</span></button>':'')+
 
     '</div></div>';
@@ -4265,6 +4279,11 @@ async function loadVehicleDuty(routeId,service,tripId){
    parts.push(renderCourse(course,index));
   });
   box.innerHTML='<div class="vehicle-duty-source">Rozkład ZTM · '+safe(data.date||'dzisiaj')+' · '+safe(data.count||courses.length)+' kursów</div><div class="vehicle-duty-current-note" aria-live="polite"></div>'+parts.join('');
+  courses.forEach((course,index)=>{
+   const label=box.querySelector('[data-duty-distance="'+index+'"]');
+   if(!label)return;
+   loadCourseDistanceKm(course).then(distance=>{if(!label.isConnected)return;label.textContent=distance==null?'—':distance.toFixed(2)+' km';});
+  });
   box.querySelectorAll('[data-duty-map]').forEach(button=>button.addEventListener('click',()=>{
    const index=Number(button.getAttribute('data-duty-map'));
    const course=courses[index];if(course)showDutyCourseOnMap(course,requestedVehicleCode);
@@ -4282,10 +4301,12 @@ async function loadVehicleDuty(routeId,service,tripId){
    const start=toMinutes(startTime),end=toMinutes(endTime);
    const duration=course.durationMinutes!=null?Number(course.durationMinutes):(start>=0&&end>=0?Math.max(0,(end-start+1440)%1440):null);
    const durationLabel=duration==null||!Number.isFinite(duration)?'—':Math.floor(duration/60)+'h '+(duration%60)+'min';
-   const distance=courseDistanceKm(course),distanceLabel=distance==null?'—':safe(distance.toFixed(2))+' km';
+   const distanceLabel='Obliczanie…';
    const fleetLabel=requestedVehicleCode?'#'+safe(requestedVehicleCode):'';
-   const middle='<div class="vehicle-duty-mid-course"><span></span><span></span><div class="vehicle-duty-mid-content"><div class="vehicle-duty-course-meta">Czas przejazdu: '+durationLabel+'</div><div class="vehicle-duty-course-meta">Dystans: '+distanceLabel+'</div><button type="button" class="vehicle-duty-expand" data-duty-expand="'+index+'" data-expanded="'+String(!isExpanded)+'">'+(isExpanded?'ROZWIŃ <span aria-hidden="true">⌄</span>':'ZWIŃ <span aria-hidden="true">⌃</span>')+'</button></div></div>';
+   const middle='<div class="vehicle-duty-mid-course"><span></span><span></span><div class="vehicle-duty-mid-content"><div class="vehicle-duty-course-meta">Czas przejazdu: '+durationLabel+'</div><div class="vehicle-duty-course-meta">Dystans: <span data-duty-distance="'+index+'">'+distanceLabel+'</span></div><button type="button" class="vehicle-duty-expand" data-duty-expand="'+index+'" data-expanded="'+String(!isExpanded)+'">'+(isExpanded?'ROZWIŃ <span aria-hidden="true">⌄</span>':'ZWIŃ <span aria-hidden="true">⌃</span>')+'</button></div></div>';
    timeline.innerHTML=(stops.length?stopMarkup(stops[0],0,stops.length,!isExpanded):'')+(stops.length>1?middle:'')+(isExpanded?stops.slice(1).map((stop,i)=>stopMarkup(stop,i+1,stops.length,true)).join(''):(stops.length>1?stopMarkup(stops[stops.length-1],stops.length-1,stops.length,false):''));
+   const distanceNode=timeline.querySelector('[data-duty-distance="'+index+'"]');
+   if(distanceNode)loadCourseDistanceKm(course).then(distance=>{if(distanceNode.isConnected)distanceNode.textContent=distance==null?'—':distance.toFixed(2)+' km';});
   });
   if(currentIndex<0){const note=box.querySelector('.vehicle-duty-current-note');if(note)note.textContent='Aktualnie nie trwa żaden kurs według godzin rozkładowych.';}
  }catch(error){box.innerHTML='<div class="vehicle-detail-empty">'+safe(error.message||'Błąd pobierania danych ZTM.')+'</div>';}
@@ -8256,3 +8277,17 @@ async def get_departures(stop_id: str, city: str = "gdansk"):
                 errors.append(endpoint.rsplit("/", 1)[-1] + ": pusta lista odjazdów")
             except Exception as error:
                 errors.append(endpoint.rsplit("/", 1)[-1] + ": " + str(error)[:140])
+/* Compactny układ rozkładu brygadowego — bez pustych odstępów */
+#vehicleDetailContent #vehicleBrigadeCourses .vehicle-duty-courses{gap:6px!important;padding:2px 0 8px!important}
+#vehicleDetailContent #vehicleBrigadeCourses .vehicle-duty-course{padding:7px 9px!important;margin:0 0 6px!important}
+#vehicleDetailContent #vehicleBrigadeCourses .vehicle-duty-course-heading{min-height:0!important;margin:0 0 5px!important;font-size:13px!important;line-height:1.2!important}
+#vehicleDetailContent #vehicleBrigadeCourses .vehicle-duty-timeline{gap:0!important;padding:0!important}
+#vehicleDetailContent #vehicleBrigadeCourses .vehicle-duty-timeline-stop{min-height:48px!important;padding:2px 0!important}
+#vehicleDetailContent #vehicleBrigadeCourses .vehicle-duty-stop-info{padding:0 0 5px!important;font-size:12px!important;line-height:1.2!important}
+#vehicleDetailContent #vehicleBrigadeCourses .vehicle-duty-timeline-stop time{padding-top:2px!important;font-size:11px!important}
+#vehicleDetailContent #vehicleBrigadeCourses .vehicle-duty-pin{margin-top:3px!important;width:11px!important;height:11px!important}
+#vehicleDetailContent #vehicleBrigadeCourses .vehicle-duty-mid-course{margin:0!important;padding:3px 0!important;min-height:0!important}
+#vehicleDetailContent #vehicleBrigadeCourses .vehicle-duty-mid-content{gap:2px!important;padding:0!important}
+#vehicleDetailContent #vehicleBrigadeCourses .vehicle-duty-mid-content .vehicle-duty-course-meta{font-size:11px!important;line-height:1.25!important;margin:0 0 2px!important}
+#vehicleDetailContent #vehicleBrigadeCourses .vehicle-duty-expand{margin:2px 0 0!important;padding:2px 0!important;font-size:11px!important}
+#vehicleDetailContent #vehicleBrigadeCourses .vehicle-duty-map-button{margin:5px 0 0!important;padding:5px 8px!important;font-size:11px!important}
