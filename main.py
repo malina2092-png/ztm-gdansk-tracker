@@ -3675,6 +3675,135 @@ body.vehicle-detail-open #vehicleDetailContent .vehicle-tab-panel[data-vehicle-p
  transform:translateX(-50%)!important;
  background:#12a85b!important;
 }
+
+/* Transportie — układ rozkładu brygadowego wzorowany na Czynaczas, w ciemnym motywie. */
+#vehicleDetailContent .vehicle-tab-panel[data-vehicle-panel="brigade"]{
+ background:#101112!important;color:#f1f3f3!important;
+}
+#vehicleDetailContent .vehicle-tab-panel[data-vehicle-panel="brigade"] .vehicle-duty-jump{
+ display:block!important;width:min(100%,390px)!important;margin:8px auto 18px!important;
+ padding:13px 12px!important;border:0!important;border-radius:6px!important;
+ background:#16a34a!important;color:#fff!important;font-size:14px!important;
+ font-weight:750!important;text-align:center!important;box-shadow:0 2px 6px #0005!important;
+}
+#vehicleDetailContent .vehicle-tab-panel[data-vehicle-panel="brigade"] .vehicle-duty-source{
+ color:#9ca3a3!important;font-size:11px!important;margin:0 0 8px!important;
+}
+#vehicleDetailContent .vehicle-tab-panel[data-vehicle-panel="brigade"] .vehicle-duty-current-note{
+ color:#aeb5b5!important;font-size:12px!important;margin:0 0 8px!important;
+}
+#vehicleDetailContent .vehicle-tab-panel[data-vehicle-panel="brigade"] .vehicle-duty-courses{
+ display:flex!important;flex-direction:column!important;gap:0!important;
+ padding:0 16px 24px!important;
+}
+#vehicleDetailContent .vehicle-tab-panel[data-vehicle-panel="brigade"] .vehicle-duty-course,
+#vehicleDetailContent .vehicle-tab-panel[data-vehicle-panel="brigade"] .vehicle-duty-course.is-current{
+ width:100%!important;margin:0!important;padding:16px 0 22px!important;
+ border:0!important;border-bottom:1px solid #343839!important;border-radius:0!important;
+ background:transparent!important;box-shadow:none!important;color:#f1f3f3!important;
+}
+#vehicleDetailContent .vehicle-tab-panel[data-vehicle-panel="brigade"] .vehicle-duty-course-heading{
+ display:none!important;
+}
+#vehicleDetailContent .vehicle-tab-panel[data-vehicle-panel="brigade"] .vehicle-duty-timeline{
+ --duty-time-col:82px;--duty-pin-col:30px;--duty-gap:8px;
+ display:flex!important;flex-direction:column!important;gap:0!important;
+ position:relative!important;width:100%!important;padding:0!important;margin:0!important;
+}
+#vehicleDetailContent .vehicle-tab-panel[data-vehicle-panel="brigade"] .vehicle-duty-timeline-stop{
+ display:grid!important;grid-template-columns:var(--duty-time-col) var(--duty-pin-col) minmax(0,1fr)!important;
+ column-gap:var(--duty-gap)!important;align-items:start!important;position:relative!important;
+ min-height:54px!important;height:auto!important;padding:0!important;margin:0!important;
+ color:#f1f3f3!important;
+}
+#vehicleDetailContent .vehicle-tab-panel[data-vehicle-panel="brigade"] .vehicle-duty-timeline-stop time{
+ display:block!important;padding:1px 0 0!important;margin:0!important;text-align:center!important;
+ color:#aeb5b5!important;font-size:17px!important;line-height:1.2!important;
+ font-variant-numeric:tabular-nums!important;white-space:nowrap!important;
+}
+#vehicleDetailContent .vehicle-tab-panel[data-vehicle-panel="brigade"] .vehicle-duty-stop-info,
+#vehicleDetailContent .vehicle-tab-panel[data-vehicle-panel="brigade"] .vehicle-duty-stop-info strong{
+ color:#f1f3f3!important;font-size:17px!important;line-height:1.3!important;font-weight:450!important;
+}
+#vehicleDetailContent .vehicle-tab-panel[data-vehicle-panel="brigade"] .vehicle-duty-stop-info small{
+ color:#aeb5b5!important;
+}
+#vehicleDetailContent .vehicle-tab-panel[data-vehicle-panel="brigade"] .vehicle-duty-pin{
+ display:block!important;position:relative!important;z-index:2!important;justify-self:center!important;
+ width:20px!important;height:20px!important;margin:1px 0 0!important;
+ border:0!important;border-radius:50% 50% 50% 0!important;transform:rotate(-45deg)!important;
+ background:#087c4b!important;box-shadow:none!important;
+}
+#vehicleDetailContent .vehicle-tab-panel[data-vehicle-panel="brigade"] .vehicle-duty-pin:before{
+ content:""!important;display:block!important;position:absolute!important;
+ left:6px!important;top:6px!important;width:8px!important;height:8px!important;
+ border-radius:50%!important;background:#fff!important;
+}
+#vehicleDetailContent .vehicle-tab-panel[data-vehicle-panel="brigade"] .vehicle-duty-pin:after,
+#vehicleDetailContent .vehicle-tab-panel[data-vehicle-panel="brigade"] .vehicle-duty-timeline-stop:after{
+ display:none!important;content:none!important;
+}
+#vehicleDetailContent .vehicle-tab-panel[data-vehicle-panel="brigade"] .vehicle-duty-timeline:before{
+ content:""!important;display:block!important;position:absolute!important;z-index:1!important;
+ left:calc(var(--duty-time-col) + var(--duty-gap) + var(--duty-pin-col)/2)!important;
+ top:var(--duty-line-top,0px)!important;height:var(--duty-line-height,0px)!important;
+ bottom:auto!important;width:4px!important;transform:translateX(-50%)!important;
+ background:#087c4b!important;border-radius:4px!important;pointer-events:none!important;
+}
+#vehicleDetailContent .vehicle-tab-panel[data-vehicle-panel="brigade"] .vehicle-duty-mid-course{
+ display:grid!important;grid-template-columns:var(--duty-time-col) var(--duty-pin-col) minmax(0,1fr)!important;
+ column-gap:var(--duty-gap)!important;align-items:start!important;min-height:0!important;
+ height:auto!important;margin:0!important;padding:0!important;position:relative!important;
+}
+#vehicleDetailContent .vehicle-tab-panel[data-vehicle-panel="brigade"] .vehicle-duty-mid-course>span{
+ display:none!important;
+}
+#vehicleDetailContent .vehicle-tab-panel[data-vehicle-panel="brigade"] .vehicle-duty-mid-content{
+ grid-column:3!important;display:flex!important;flex-direction:column!important;
+ align-items:flex-start!important;gap:0!important;padding:0!important;margin:0!important;
+}
+#vehicleDetailContent .vehicle-tab-panel[data-vehicle-panel="brigade"] .vehicle-duty-course-meta{
+ margin:0!important;padding:0!important;color:#aeb5b5!important;
+ font-size:16px!important;line-height:1.35!important;
+}
+#vehicleDetailContent .vehicle-tab-panel[data-vehicle-panel="brigade"] .vehicle-duty-expand{
+ display:flex!important;align-items:center!important;justify-content:flex-start!important;
+ gap:8px!important;margin:8px 0 10px!important;padding:0!important;border:0!important;
+ background:transparent!important;color:#16a34a!important;font-size:16px!important;font-weight:700!important;
+}
+#vehicleDetailContent .vehicle-tab-panel[data-vehicle-panel="brigade"] .vehicle-duty-course>.vehicle-duty-map-button{
+ display:inline-flex!important;align-items:center!important;justify-content:center!important;
+ width:auto!important;max-width:100%!important;min-height:38px!important;
+ margin:7px 0 0 calc(var(--duty-time-col) + var(--duty-gap) + var(--duty-pin-col) + var(--duty-gap))!important;
+ padding:7px 12px!important;border:1px solid #087c4b!important;border-radius:6px!important;
+ background:transparent!important;color:#16a34a!important;font-size:15px!important;font-weight:650!important;
+}
+#vehicleDetailContent .vehicle-tab-panel[data-vehicle-panel="brigade"] .vehicle-duty-break{
+ display:grid!important;grid-template-columns:var(--duty-time-col,82px) var(--duty-pin-col,30px) minmax(0,1fr)!important;
+ column-gap:var(--duty-gap,8px)!important;align-items:center!important;
+ margin:0!important;padding:17px 0!important;border-top:1px solid #343839!important;
+ border-bottom:1px solid #343839!important;background:transparent!important;color:#f1f3f3!important;
+}
+#vehicleDetailContent .vehicle-tab-panel[data-vehicle-panel="brigade"] .vehicle-duty-break span{
+ color:#aeb5b5!important;font-size:17px!important;text-align:center!important;
+}
+#vehicleDetailContent .vehicle-tab-panel[data-vehicle-panel="brigade"] .vehicle-duty-break i{
+ width:13px!important;height:13px!important;border-radius:50%!important;
+ background:#aeb5b5!important;justify-self:center!important;box-shadow:none!important;
+}
+#vehicleDetailContent .vehicle-tab-panel[data-vehicle-panel="brigade"] .vehicle-duty-break strong{
+ color:#f1f3f3!important;font-size:17px!important;font-weight:450!important;
+}
+@media(max-width:520px){
+ #vehicleDetailContent .vehicle-tab-panel[data-vehicle-panel="brigade"] .vehicle-duty-courses{padding:0 14px 22px!important}
+ #vehicleDetailContent .vehicle-tab-panel[data-vehicle-panel="brigade"] .vehicle-duty-timeline{--duty-time-col:82px;--duty-pin-col:30px;--duty-gap:8px}
+ #vehicleDetailContent .vehicle-tab-panel[data-vehicle-panel="brigade"] .vehicle-duty-timeline-stop{min-height:52px!important}
+ #vehicleDetailContent .vehicle-tab-panel[data-vehicle-panel="brigade"] .vehicle-duty-stop-info,
+ #vehicleDetailContent .vehicle-tab-panel[data-vehicle-panel="brigade"] .vehicle-duty-stop-info strong{font-size:16px!important}
+ #vehicleDetailContent .vehicle-tab-panel[data-vehicle-panel="brigade"] .vehicle-duty-course-meta{font-size:15px!important}
+ #vehicleDetailContent .vehicle-tab-panel[data-vehicle-panel="brigade"] .vehicle-duty-course>.vehicle-duty-map-button{font-size:14px!important}
+}
+
 </style>
 </head>
 <body class="menu-closed">
@@ -4650,7 +4779,7 @@ async function loadVehicleDuty(routeId,service,tripId){
    }
    parts.push(renderCourse(course,index));
   });
-  box.innerHTML='<div class="vehicle-duty-source">Rozkład ZTM · '+safe(data.date||'dzisiaj')+' · '+safe(data.count||courses.length)+' kursów</div><div class="vehicle-duty-current-note" aria-live="polite"></div>'+parts.join('');
+  box.innerHTML='<button type="button" class="vehicle-duty-jump" onclick="jumpToCurrentVehicleCourse()">PRZENIEŚ DO AKTUALNEGO KURSU ↓</button><div class="vehicle-duty-source">Rozkład ZTM · '+safe(data.date||'dzisiaj')+' · '+safe(data.count||courses.length)+' kursów</div><div class="vehicle-duty-current-note" aria-live="polite"></div>'+parts.join('');
   requestAnimationFrame(updateDutyTimelineLines);
   courses.forEach((course,index)=>{
    const label=box.querySelector('[data-duty-distance="'+index+'"]');
