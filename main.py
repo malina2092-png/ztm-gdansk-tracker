@@ -3835,6 +3835,10 @@ if(window.transportieCity==='gdynia'){
  document.querySelectorAll('header .subtitle').forEach(el=>el.textContent=initialSubtitle);
  const initialNavSmall=document.querySelector('.nav-brand small');if(initialNavSmall)initialNavSmall.textContent=initialSubtitle;
  document.title='Transportie – komunikacja miejska Gdyni';
+ const fleetNavButton=document.getElementById('fleetDatabaseNavButton');if(fleetNavButton)fleetNavButton.textContent='🚍 Baza pojazdów ZKM Gdynia';
+ const fleetTitle=document.getElementById('fleetDatabaseTitle');if(fleetTitle)fleetTitle.textContent='Baza pojazdów ZKM Gdynia';
+ const fleetHint=document.getElementById('fleetDatabaseHint');if(fleetHint)fleetHint.textContent='Własna baza taboru ZKM Gdynia · dodawanie dla moderatorów i administratorów';
+ const fleetEditor=document.getElementById('gdyniaFleetEditor');if(fleetEditor)fleetEditor.style.display='block';
 }
 loadMapLibrary();
 let labelSettings={line:true,brigade:true,fleet:true};
