@@ -3511,6 +3511,75 @@ body.vehicle-detail-open #vehicleDetailContent .vehicle-duty-map-button{display:
   }
 }
 
+
+/* Precyzyjne spięcie osi z pinezkami oraz usunięcie pustej przestrzeni */
+#vehicleDetailOverlay #vehicleDetailContent #vehicleBrigadeCourses .vehicle-duty-timeline{
+  --duty-time-col:94px;--duty-pin-col:34px;--duty-gap:8px;
+  position:relative!important;display:flex!important;flex-direction:column!important;
+  gap:0!important;padding:0!important;
+}
+#vehicleDetailOverlay #vehicleDetailContent #vehicleBrigadeCourses .vehicle-duty-timeline-stop,
+#vehicleDetailOverlay #vehicleDetailContent #vehicleBrigadeCourses .vehicle-duty-mid-course{
+  display:grid!important;
+  grid-template-columns:var(--duty-time-col) var(--duty-pin-col) minmax(0,1fr)!important;
+  column-gap:var(--duty-gap)!important;
+  min-height:0!important;height:auto!important;
+  margin:0!important;padding:0!important;
+}
+#vehicleDetailOverlay #vehicleDetailContent #vehicleBrigadeCourses .vehicle-duty-timeline-stop{
+  align-items:start!important;
+}
+#vehicleDetailOverlay #vehicleDetailContent #vehicleBrigadeCourses .vehicle-duty-timeline-stop .vehicle-duty-pin{
+  grid-column:2!important;grid-row:1!important;justify-self:center!important;
+  margin-top:3px!important;align-self:start!important;
+}
+#vehicleDetailOverlay #vehicleDetailContent #vehicleBrigadeCourses .vehicle-duty-stop-info{
+  grid-column:3!important;grid-row:1!important;
+  padding:0!important;margin:0!important;line-height:1.15!important;
+}
+#vehicleDetailOverlay #vehicleDetailContent #vehicleBrigadeCourses .vehicle-duty-timeline-stop time{
+  grid-column:1!important;grid-row:1!important;padding:0!important;margin:0!important;
+  line-height:1.15!important;
+}
+#vehicleDetailOverlay #vehicleDetailContent #vehicleBrigadeCourses .vehicle-duty-mid-course{
+  align-items:start!important;padding:0!important;margin:0!important;
+}
+#vehicleDetailOverlay #vehicleDetailContent #vehicleBrigadeCourses .vehicle-duty-mid-content{
+  grid-column:3!important;min-width:0!important;
+  display:flex!important;flex-direction:column!important;align-items:flex-start!important;
+  gap:0!important;padding:0!important;margin:0!important;
+}
+#vehicleDetailOverlay #vehicleDetailContent #vehicleBrigadeCourses .vehicle-duty-mid-content .vehicle-duty-course-meta{
+  margin:0 0 1px!important;padding:0!important;line-height:1.15!important;
+}
+#vehicleDetailOverlay #vehicleDetailContent #vehicleBrigadeCourses .vehicle-duty-mid-content .vehicle-duty-expand{
+  min-height:0!important;margin:1px 0 2px!important;padding:1px 0!important;
+}
+#vehicleDetailOverlay #vehicleDetailContent #vehicleBrigadeCourses .vehicle-duty-timeline:before{
+  left:calc(var(--duty-time-col) + var(--duty-gap) + var(--duty-pin-col)/2)!important;
+  top:var(--duty-line-top,0px)!important;
+  bottom:auto!important;height:var(--duty-line-height,0px)!important;
+  width:3px!important;background:#16a34a!important;
+}
+#vehicleDetailOverlay #vehicleDetailContent #vehicleBrigadeCourses .vehicle-duty-pin{
+  background:#16a34a!important;
+}
+#vehicleDetailOverlay #vehicleDetailContent #vehicleBrigadeCourses .vehicle-duty-timeline-stop:after,
+#vehicleDetailOverlay #vehicleDetailContent #vehicleBrigadeCourses .vehicle-duty-pin:after{
+  display:none!important;content:none!important;
+}
+#vehicleDetailOverlay #vehicleDetailContent #vehicleBrigadeCourses .vehicle-duty-course>.vehicle-duty-map-button{
+  margin:2px 0 0 calc(var(--duty-time-col) + var(--duty-gap) + var(--duty-pin-col) + var(--duty-gap))!important;
+  min-height:30px!important;padding:4px 10px!important;
+  border:1px solid #16a34a!important;border-radius:5px!important;
+  background:#16a34a!important;color:#fff!important;
+}
+@media(max-width:520px){
+  #vehicleDetailOverlay #vehicleDetailContent #vehicleBrigadeCourses .vehicle-duty-timeline{
+    --duty-time-col:82px;--duty-pin-col:30px;--duty-gap:8px;
+  }
+}
+
 </style>
 </head>
 <body class="menu-closed">
@@ -4394,12 +4463,13 @@ async function loadVehicleDuty(routeId,service,tripId){
   const toMinutes=value=>{const m=String(value||'').match(/(\d{1,2}):(\d{2})/);return m?Number(m[1])*60+Number(m[2]):-1;};
   const updateDutyTimelineLines=()=>{
    box.querySelectorAll('.vehicle-duty-timeline').forEach(timeline=>{
-    const pins=timeline.querySelectorAll('.vehicle-duty-timeline-stop .vehicle-duty-pin');
+    const pins=Array.from(timeline.querySelectorAll('.vehicle-duty-timeline-stop .vehicle-duty-pin')).filter(pin=>pin.getClientRects().length);
     if(!pins.length)return;
     const rect=timeline.getBoundingClientRect(),first=pins[0].getBoundingClientRect(),last=pins[pins.length-1].getBoundingClientRect();
-    const top=first.top+first.height/2-rect.top,bottom=rect.bottom-(last.top+last.height/2);
+    const top=first.top+first.height/2-rect.top;
+    const end=last.top+last.height/2-rect.top;
     timeline.style.setProperty('--duty-line-top',Math.max(0,top)+'px');
-    timeline.style.setProperty('--duty-line-bottom',Math.max(0,bottom)+'px');
+    timeline.style.setProperty('--duty-line-height',Math.max(0,end-top)+'px');
    });
   };
   const currentIndex=courses.findIndex(course=>{const start=toMinutes(course.startTime),end=toMinutes(course.endTime);return start>=0&&end>=0&&(end>=start?(nowMinutes>=start&&nowMinutes<=end):(nowMinutes>=start||nowMinutes<=end));});
