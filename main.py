@@ -48,8 +48,8 @@ SUPABASE_SERVICE_ROLE_KEY = (
 )
 OWNER_USERNAME = (
     _supabase_parts[2].strip().lower()
-    if len(_supabase_parts) > 2
-    else os.getenv("OWNER_USERNAME", "").strip().lower()
+    if len(_supabase_parts) > 2 and _supabase_parts[2].strip()
+    else os.getenv("OWNER_USERNAME", "mallytransportie").strip().lower()
 )
 _stops_cache = []
 _stops_loaded_at = 0
