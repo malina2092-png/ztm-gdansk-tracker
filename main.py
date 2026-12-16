@@ -3356,6 +3356,59 @@ body.vehicle-detail-open #vehicleDetailContent .vehicle-duty-map-button{display:
  body.vehicle-detail-open #vehicleDetailContent .vehicle-duty-map-button{margin-left:calc(82px + 8px + 30px + 8px)!important}
 }
 
+
+/* Finalna korekta rozkładu brygadowego: zielona oś i przycisk, zwarte odstępy */
+#vehicleDetailOverlay #vehicleDetailContent #vehicleBrigadeCourses .vehicle-duty-timeline:before{
+  background:#16a34a!important;
+  top:8px!important;
+  bottom:11px!important;
+  width:3px!important;
+}
+#vehicleDetailOverlay #vehicleDetailContent #vehicleBrigadeCourses .vehicle-duty-timeline-stop.is-last .vehicle-duty-pin:after{
+  content:""!important;
+  position:absolute!important;
+  z-index:2!important;
+  left:4.5px!important;
+  top:6px!important;
+  width:3px!important;
+  height:48px!important;
+  background:#101112!important;
+  pointer-events:none!important;
+}
+#vehicleDetailOverlay #vehicleDetailContent #vehicleBrigadeCourses .vehicle-duty-pin{
+  background:#16a34a!important;
+}
+#vehicleDetailOverlay #vehicleDetailContent #vehicleBrigadeCourses .vehicle-duty-map-button{
+  background:#16a34a!important;
+  border:1px solid #16a34a!important;
+  color:#fff!important;
+  margin-top:2px!important;
+  margin-bottom:0!important;
+  min-height:30px!important;
+  padding:4px 10px!important;
+}
+#vehicleDetailOverlay #vehicleDetailContent #vehicleBrigadeCourses .vehicle-duty-course-heading{
+  margin-bottom:5px!important;
+}
+#vehicleDetailOverlay #vehicleDetailContent #vehicleBrigadeCourses .vehicle-duty-timeline-stop{
+  min-height:36px!important;
+}
+#vehicleDetailOverlay #vehicleDetailContent #vehicleBrigadeCourses .vehicle-duty-stop-info{
+  padding-bottom:3px!important;
+  line-height:1.2!important;
+}
+#vehicleDetailOverlay #vehicleDetailContent #vehicleBrigadeCourses .vehicle-duty-mid-course{
+  padding-bottom:3px!important;
+}
+#vehicleDetailOverlay #vehicleDetailContent #vehicleBrigadeCourses .vehicle-duty-mid-content .vehicle-duty-course-meta{
+  margin:0 0 1px!important;
+  line-height:1.2!important;
+  color:#16a34a!important;
+}
+#vehicleDetailOverlay #vehicleDetailContent #vehicleBrigadeCourses .vehicle-duty-mid-content .vehicle-duty-expand{
+  margin:1px 0 0!important;
+  padding:0!important;
+}
 </style>
 </head>
 <body class="menu-closed">
