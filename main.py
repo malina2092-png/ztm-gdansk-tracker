@@ -3594,6 +3594,11 @@ body.vehicle-detail-open #vehicleDetailOverlay #vehicleDetailContent #vehicleBri
 body.vehicle-detail-open #vehicleDetailOverlay #vehicleDetailContent #vehicleBrigadeCourses .vehicle-duty-mid-content .vehicle-duty-expand{margin:2px 0 3px!important;padding:1px 0!important;min-height:0!important}
 body.vehicle-detail-open #vehicleDetailOverlay #vehicleDetailContent #vehicleBrigadeCourses .vehicle-duty-timeline:before{content:""!important;position:absolute!important;z-index:0!important;left:calc(var(--duty-time-col,82px) + var(--duty-gap,8px) + var(--duty-pin-col,30px)/2)!important;top:var(--duty-line-top,0px)!important;bottom:auto!important;height:var(--duty-line-height,0px)!important;width:3px!important;transform:translateX(-50%)!important;background:#16a34a!important}
 body.vehicle-detail-open #vehicleDetailOverlay #vehicleDetailContent #vehicleBrigadeCourses .vehicle-duty-course>.vehicle-duty-map-button{display:flex!important;width:max-content!important;max-width:100%!important;min-height:30px!important;margin:3px 0 0 calc(var(--duty-time-col,82px) + var(--duty-gap,8px) + var(--duty-pin-col,30px) + var(--duty-gap,8px))!important;padding:4px 10px!important;border:1px solid #16a34a!important;border-radius:5px!important;background:#16a34a!important;color:#fff!important}
+
+/* Usuń znaczniki-kropki przystanków z osi rozkładu brygadowego */
+body.vehicle-detail-open #vehicleDetailOverlay #vehicleDetailContent #vehicleBrigadeCourses .vehicle-duty-pin,
+body.vehicle-detail-open #vehicleDetailOverlay #vehicleDetailContent #vehicleBrigadeCourses .vehicle-duty-pin:before,
+body.vehicle-detail-open #vehicleDetailOverlay #vehicleDetailContent #vehicleBrigadeCourses .vehicle-duty-pin:after{visibility:hidden!important;background:transparent!important;box-shadow:none!important;border-color:transparent!important;}
 </style>
 </head>
 <body class="menu-closed">
