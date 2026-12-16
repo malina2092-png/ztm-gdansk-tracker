@@ -3580,6 +3580,20 @@ body.vehicle-detail-open #vehicleDetailContent .vehicle-duty-map-button{display:
   }
 }
 
+
+/* Finalny kompaktowy układ rozkładu brygadowego */
+body.vehicle-detail-open #vehicleDetailOverlay #vehicleDetailContent #vehicleBrigadeCourses .vehicle-duty-course.is-current{padding:9px 8px!important}
+body.vehicle-detail-open #vehicleDetailOverlay #vehicleDetailContent #vehicleBrigadeCourses .vehicle-duty-course.is-current .vehicle-duty-course-heading{margin:0 0 8px!important}
+body.vehicle-detail-open #vehicleDetailOverlay #vehicleDetailContent #vehicleBrigadeCourses .vehicle-duty-timeline{display:flex!important;flex-direction:column!important;gap:0!important;padding:0!important;margin:0!important;position:relative!important}
+body.vehicle-detail-open #vehicleDetailOverlay #vehicleDetailContent #vehicleBrigadeCourses .vehicle-duty-timeline-stop,body.vehicle-detail-open #vehicleDetailOverlay #vehicleDetailContent #vehicleBrigadeCourses .vehicle-duty-mid-course{min-height:0!important;height:auto!important;margin:0!important;padding:0!important;column-gap:8px!important}
+body.vehicle-detail-open #vehicleDetailOverlay #vehicleDetailContent #vehicleBrigadeCourses .vehicle-duty-stop-info{padding:0!important;margin:0!important;line-height:1.15!important}
+body.vehicle-detail-open #vehicleDetailOverlay #vehicleDetailContent #vehicleBrigadeCourses .vehicle-duty-timeline-stop time{padding:0!important;margin:0!important;line-height:1.15!important}
+body.vehicle-detail-open #vehicleDetailOverlay #vehicleDetailContent #vehicleBrigadeCourses .vehicle-duty-pin{background:#16a34a!important;margin-top:2px!important}
+body.vehicle-detail-open #vehicleDetailOverlay #vehicleDetailContent #vehicleBrigadeCourses .vehicle-duty-mid-content{display:flex!important;flex-direction:column!important;align-items:flex-start!important;gap:0!important;padding:0!important;margin:0!important}
+body.vehicle-detail-open #vehicleDetailOverlay #vehicleDetailContent #vehicleBrigadeCourses .vehicle-duty-mid-content .vehicle-duty-course-meta{margin:0!important;padding:0!important;line-height:1.2!important}
+body.vehicle-detail-open #vehicleDetailOverlay #vehicleDetailContent #vehicleBrigadeCourses .vehicle-duty-mid-content .vehicle-duty-expand{margin:2px 0 3px!important;padding:1px 0!important;min-height:0!important}
+body.vehicle-detail-open #vehicleDetailOverlay #vehicleDetailContent #vehicleBrigadeCourses .vehicle-duty-timeline:before{content:""!important;position:absolute!important;z-index:0!important;left:calc(var(--duty-time-col,82px) + var(--duty-gap,8px) + var(--duty-pin-col,30px)/2)!important;top:var(--duty-line-top,0px)!important;bottom:auto!important;height:var(--duty-line-height,0px)!important;width:3px!important;transform:translateX(-50%)!important;background:#16a34a!important}
+body.vehicle-detail-open #vehicleDetailOverlay #vehicleDetailContent #vehicleBrigadeCourses .vehicle-duty-course>.vehicle-duty-map-button{display:flex!important;width:max-content!important;max-width:100%!important;min-height:30px!important;margin:3px 0 0 calc(var(--duty-time-col,82px) + var(--duty-gap,8px) + var(--duty-pin-col,30px) + var(--duty-gap,8px))!important;padding:4px 10px!important;border:1px solid #16a34a!important;border-radius:5px!important;background:#16a34a!important;color:#fff!important}
 </style>
 </head>
 <body class="menu-closed">
@@ -4463,12 +4477,11 @@ async function loadVehicleDuty(routeId,service,tripId){
   const toMinutes=value=>{const m=String(value||'').match(/(\d{1,2}):(\d{2})/);return m?Number(m[1])*60+Number(m[2]):-1;};
   const updateDutyTimelineLines=()=>{
    box.querySelectorAll('.vehicle-duty-timeline').forEach(timeline=>{
-    const pins=Array.from(timeline.querySelectorAll('.vehicle-duty-timeline-stop .vehicle-duty-pin')).filter(pin=>pin.getClientRects().length);
+    const pins=Array.from(timeline.querySelectorAll(':scope > .vehicle-duty-timeline-stop .vehicle-duty-pin')).filter(pin=>pin.getClientRects().length);
     if(!pins.length)return;
     const rect=timeline.getBoundingClientRect(),first=pins[0].getBoundingClientRect(),last=pins[pins.length-1].getBoundingClientRect();
-    const top=first.top+first.height/2-rect.top;
-    const end=last.top+last.height/2-rect.top;
-    timeline.style.setProperty('--duty-line-top',Math.max(0,top)+'px');
+    const top=first.top+first.height/2-rect.top,end=last.top+last.height/2-rect.top;
+    timeline.style.setProperty('--duty-line-top',top+'px');
     timeline.style.setProperty('--duty-line-height',Math.max(0,end-top)+'px');
    });
   };
