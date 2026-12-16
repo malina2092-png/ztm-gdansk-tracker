@@ -7109,7 +7109,9 @@ async def get_vehicle_route(route_id: str, trip_id: str, lat: float = None, lon:
                 wanted_block = wanted_block[len("GDYNIA-"):]
             if not wanted_block and live_trip_id:
                 wanted_block = live_trip_id
-            if not trip and wanted_block:
+            if wanted_block and (
+                not trip or str(trip.get("block_id") or "").strip() != wanted_block
+            ):
                 now = datetime.now(ZoneInfo("Europe/Warsaw"))
                 active, has_calendar = _gdynia_active_services(now)
                 candidates = {
