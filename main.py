@@ -8277,17 +8277,3 @@ async def get_departures(stop_id: str, city: str = "gdansk"):
                 errors.append(endpoint.rsplit("/", 1)[-1] + ": pusta lista odjazdów")
             except Exception as error:
                 errors.append(endpoint.rsplit("/", 1)[-1] + ": " + str(error)[:140])
-/* Compactny układ rozkładu brygadowego — bez pustych odstępów */
-#vehicleDetailContent #vehicleBrigadeCourses .vehicle-duty-courses{gap:6px!important;padding:2px 0 8px!important}
-#vehicleDetailContent #vehicleBrigadeCourses .vehicle-duty-course{padding:7px 9px!important;margin:0 0 6px!important}
-#vehicleDetailContent #vehicleBrigadeCourses .vehicle-duty-course-heading{min-height:0!important;margin:0 0 5px!important;font-size:13px!important;line-height:1.2!important}
-#vehicleDetailContent #vehicleBrigadeCourses .vehicle-duty-timeline{gap:0!important;padding:0!important}
-#vehicleDetailContent #vehicleBrigadeCourses .vehicle-duty-timeline-stop{min-height:48px!important;padding:2px 0!important}
-#vehicleDetailContent #vehicleBrigadeCourses .vehicle-duty-stop-info{padding:0 0 5px!important;font-size:12px!important;line-height:1.2!important}
-#vehicleDetailContent #vehicleBrigadeCourses .vehicle-duty-timeline-stop time{padding-top:2px!important;font-size:11px!important}
-#vehicleDetailContent #vehicleBrigadeCourses .vehicle-duty-pin{margin-top:3px!important;width:11px!important;height:11px!important}
-#vehicleDetailContent #vehicleBrigadeCourses .vehicle-duty-mid-course{margin:0!important;padding:3px 0!important;min-height:0!important}
-#vehicleDetailContent #vehicleBrigadeCourses .vehicle-duty-mid-content{gap:2px!important;padding:0!important}
-#vehicleDetailContent #vehicleBrigadeCourses .vehicle-duty-mid-content .vehicle-duty-course-meta{font-size:11px!important;line-height:1.25!important;margin:0 0 2px!important}
-#vehicleDetailContent #vehicleBrigadeCourses .vehicle-duty-expand{margin:2px 0 0!important;padding:2px 0!important;font-size:11px!important}
-#vehicleDetailContent #vehicleBrigadeCourses .vehicle-duty-map-button{margin:5px 0 0!important;padding:5px 8px!important;font-size:11px!important}
