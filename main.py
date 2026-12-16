@@ -3977,7 +3977,7 @@ window.selectStopCardTab=selectStopCardTab;
 async function loadStopSchedule(stopId,stopName){
  const box=document.getElementById('stopScheduleContent');
  if(!box)return;
- box.innerHTML='<div class="empty">Pobieranie linii i rozkładów ZTM…</div>';
+ box.innerHTML='<div class="empty">Pobieranie linii i rozkładów '+(window.transportieCity==='gdynia'?'ZKM':'ZTM')+'…</div>';
  try{
   const response=await fetch('/api/stop-schedule/'+encodeURIComponent(stopId)+'?city='+encodeURIComponent(window.transportieCity||'gdansk'),{cache:'no-store'});
   const data=await response.json();
@@ -3986,7 +3986,7 @@ async function loadStopSchedule(stopId,stopName){
   if(!lines.length){box.innerHTML='<div class="empty">Brak kursów w dzisiejszym rozkładzie dla tego słupka.</div>';return;}
   window.stopScheduleByStop=window.stopScheduleByStop||{};
   window.stopScheduleByStop[String(stopId)]=data;
-  box.innerHTML='<div class="small-note">'+safe(data.source||'Oficjalny rozkład ZTM')+' · '+safe(data.date||'dzisiaj')+' · wybierz linię</div>'+
+  box.innerHTML='<div class="small-note">'+safe(data.source||(window.transportieCity==='gdynia'?'Oficjalny rozkład ZKM':'Oficjalny rozkład ZTM'))+' · '+safe(data.date||'dzisiaj')+' · wybierz linię</div>'+
    '<div class="stop-line-buttons">'+lines.map(line=>'<button type="button" class="stop-line-button" data-stop-route="'+safe(line.routeId)+'"><b>'+safe(line.routeShortName||'—')+'</b><small>'+(Array.isArray(line.departures)?line.departures.length:0)+' odjazdów</small></button>').join('')+'</div>';
   box.querySelectorAll('[data-stop-route]').forEach(button=>button.addEventListener('click',()=>{
    const selected=lines.find(line=>String(line.routeId)===String(button.getAttribute('data-stop-route')));
@@ -4002,7 +4002,7 @@ function loadStopScheduleFromCache(stopId,stopName){
  const box=document.getElementById('stopScheduleContent'),data=window.stopScheduleByStop&&window.stopScheduleByStop[String(stopId)];
  if(!box||!data)return;
  const lines=Array.isArray(data.lines)?data.lines:[];
- box.innerHTML='<div class="small-note">Oficjalny rozkład ZTM · '+safe(data.date||'dzisiaj')+' · wybierz linię</div>'+
+ box.innerHTML='<div class="small-note">Oficjalny rozkład '+(window.transportieCity==='gdynia'?'ZKM':'ZTM')+' · '+safe(data.date||'dzisiaj')+' · wybierz linię</div>'+ 
   '<div class="stop-line-buttons">'+lines.map(line=>'<button type="button" class="stop-line-button" data-stop-route="'+safe(line.routeId)+'"><b>'+safe(line.routeShortName||'—')+'</b><small>'+(Array.isArray(line.departures)?line.departures.length:0)+' odjazdów</small></button>').join('')+'</div>';
  box.querySelectorAll('[data-stop-route]').forEach(button=>button.addEventListener('click',()=>{
   const selected=lines.find(line=>String(line.routeId)===String(button.getAttribute('data-stop-route')));
@@ -4682,9 +4682,9 @@ let scheduleRoutes=[];
 async function loadScheduleRoutes(force=false){
  const box=document.getElementById('routeSearchResults');if(!box)return;
  if(scheduleRoutes.length&&!force){filterScheduleLines();return;}
- box.innerHTML='<div class="empty">Pobieranie listy linii ZTM…</div>';
- try{const response=await fetch('/api/routes?city='+encodeURIComponent(window.transportieCity||'gdansk'));const data=await response.json();if(!response.ok)throw new Error(data.error||'Błąd listy linii');scheduleRoutes=Array.isArray(data.routes)?data.routes:[];if(!scheduleRoutes.length)throw new Error(data.error||'Źródło ZTM zwróciło pustą listę linii.');filterScheduleLines();}
- catch(error){box.innerHTML='<div class="empty">Nie udało się pobrać listy linii ZTM. Spróbuj ponownie.</div>';console.warn('Linie:',error);}
+ box.innerHTML='<div class="empty">Pobieranie listy linii '+(window.transportieCity==='gdynia'?'ZKM':'ZTM')+'…</div>';
+ try{const response=await fetch('/api/routes?city='+encodeURIComponent(window.transportieCity||'gdansk'));const data=await response.json();if(!response.ok)throw new Error(data.error||'Błąd listy linii');scheduleRoutes=Array.isArray(data.routes)?data.routes:[];if(!scheduleRoutes.length)throw new Error(data.error||('Źródło '+(window.transportieCity==='gdynia'?'ZKM':'ZTM')+' zwróciło pustą listę linii.'));filterScheduleLines();}
+ catch(error){box.innerHTML='<div class="empty">Nie udało się pobrać listy linii '+(window.transportieCity==='gdynia'?'ZKM':'ZTM')+': '+safe(error.message)+'. Spróbuj ponownie.</div>';console.warn('Linie:',error);}
 }
 let scheduleAlerts=[];
 async function loadScheduleAlerts(){try{const r=await fetch('/api/announcements');const d=await r.json();scheduleAlerts=Array.isArray(d.announcements)?d.announcements:[];if(scheduleRoutes.length)filterScheduleLines();}catch(e){scheduleAlerts=[];}}
@@ -4695,7 +4695,7 @@ function filterScheduleLines(){
  const matches=scheduleRoutes.filter(r=>normalizeSearchText(String(r.routeShortName||'')+' '+String(r.routeLongName||'')).includes(normalizeSearchText(q)));
  const trams=matches.filter(r=>/^(2|3|5|6|7|8|9|10|11|12)$/.test(String(r.routeShortName||''))).sort((a,b)=>Number(a.routeShortName)-Number(b.routeShortName));
  const buses=matches.filter(r=>!trams.includes(r)).sort((a,b)=>String(a.routeShortName||'').localeCompare(String(b.routeShortName||''),'pl',{numeric:true,sensitivity:'base'}));
- const group=(title,icon,items,tram)=>items.length?'<div class="schedule-line-group"><h3><span class="schedule-type-icon '+(tram?'tram':'')+'">'+icon+'</span>'+title+'</h3><div class="schedule-line-grid">'+items.map(r=>'<button type="button" class="schedule-line-button '+(scheduleRouteHasAlert(r)?'has-alert':'')+'" data-schedule-route="'+safe(r.routeId)+'">'+safe(r.routeShortName)+(scheduleRouteHasAlert(r)?'<small>Komunikat ZTM</small>':'')+'</button>').join('')+'</div></div>':'';
+ const group=(title,icon,items,tram)=>items.length?'<div class="schedule-line-group"><h3><span class="schedule-type-icon '+(tram?'tram':'')+'">'+icon+'</span>'+title+'</h3><div class="schedule-line-grid">'+items.map(r=>'<button type="button" class="schedule-line-button '+(scheduleRouteHasAlert(r)?'has-alert':'')+'" data-schedule-route="'+safe(r.routeId)+'">'+safe(r.routeShortName)+(scheduleRouteHasAlert(r)?'<small>Komunikat '+(window.transportieCity==='gdynia'?'ZKM':'ZTM')+'</small>':'')+'</button>').join('')+'</div></div>':'';
  box.innerHTML=group('Tramwaje','TRAM',trams,true)+group('Autobusy','BUS',buses,false);
  if(!box.innerHTML)box.innerHTML='<div class="empty">Nie znaleziono linii.</div>';
  // Bind directly after rendering so taps on iOS Safari always open the selected line.
