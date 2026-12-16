@@ -3599,6 +3599,13 @@ body.vehicle-detail-open #vehicleDetailOverlay #vehicleDetailContent #vehicleBri
 body.vehicle-detail-open #vehicleDetailOverlay #vehicleDetailContent #vehicleBrigadeCourses .vehicle-duty-pin,
 body.vehicle-detail-open #vehicleDetailOverlay #vehicleDetailContent #vehicleBrigadeCourses .vehicle-duty-pin:before,
 body.vehicle-detail-open #vehicleDetailOverlay #vehicleDetailContent #vehicleBrigadeCourses .vehicle-duty-pin:after{visibility:hidden!important;background:transparent!important;box-shadow:none!important;border-color:transparent!important;}
+
+/* Karta pojazdu pozostaje na wierzchu, ale mapa ma być widoczna pod spodem. */
+#vehicleDetailOverlay.open .vehicle-detail-backdrop{
+ background:rgba(12,24,42,.045)!important;
+ backdrop-filter:none!important;
+ -webkit-backdrop-filter:none!important;
+}
 </style>
 </head>
 <body class="menu-closed">
@@ -4013,7 +4020,8 @@ async function showStopDepartures(id,name){
  const stopDemandValues=selectedStop?[selectedStop.onDemand,selectedStop.isOnDemand,selectedStop.requestStop,selectedStop.request_stop,selectedStop.stopOnRequest,selectedStop.stop_on_request,selectedStop.stopType,selectedStop.stop_type,selectedStop.noteSymbol,selectedStop.noteDescription]:[];
  const stopDemandText=stopDemandValues.filter(value=>value!==undefined&&value!==null).map(value=>String(value).trim().toLowerCase()).join(' ');
  const stopIsOnDemand=stopDemandValues.some(value=>value===true||/^(1|true|yes|tak)$/i.test(String(value).trim()))||/(n\s*\/\s*[zż]|na\s+żądanie|na\s+zadanie|on[\s-]?demand)/i.test(stopDemandText);
- overlay.classList.add('open');overlay.setAttribute('aria-hidden','false');document.body.classList.add('stop-departures-open');
+ overlay.classList.add('open');
+  if(map){setTimeout(()=>{map.invalidateSize({pan:false});},80);}overlay.setAttribute('aria-hidden','false');document.body.classList.add('stop-departures-open');
  const stopPlatform=selectedStop?(selectedStop.stopCode??selectedStop.stop_code??''):'';
  const stopDisplayName=stopName+(stopPlatform?' '+stopPlatform:'');
  const heading='<div class="stop-board-top"><div class="stop-board-name"><span class="stop-board-icon"><svg viewBox="0 0 32 32" aria-hidden="true"><path fill="currentColor" d="M8 3h16a4 4 0 0 1 4 4v18a2 2 0 0 1-2 2h-1v2h-3v-2H10v2H7v-2H6a2 2 0 0 1-2-2V7a4 4 0 0 1 4-4Zm0 4v10h16V7H8Zm2 13a2 2 0 1 0 0 4 2 2 0 0 0 0-4Zm12 0a2 2 0 1 0 0 4 2 2 0 0 0 0-4Z"/></svg></span><b>'+safe(stopDisplayName)+(stopIsOnDemand?' <small class="stop-demand-heading">(n/z)</small>':'')+'</b></div><span class="stop-board-id">ID: '+safe(id)+'</span><button type="button" class="stop-card-close" onclick="closeStopDepartures()" aria-label="Zamknij">×</button></div>';
@@ -6353,7 +6361,8 @@ async def admin_set_role(user_id: str, payload: dict, authorization: str = Heade
 # Gdynia uses its own official GTFS and GTFS-Realtime feeds. Keep its caches
 # separate from Gdansk so stop/route IDs can never be mixed between cities.
 GDYNIA_GTFS_URL = "https://api.zdiz.gdynia.pl/pt/gtfs.zip"
-GDYNIA_VEHICLE_POSITIONS_URL = "https://api.zdiz.gdynia.pl/pt/gdynia-vehiclePositions"
+GDYNIA_VEHICLE_POSITIONS_URL = "https://api.zdiz.gdynia.pl/pt/gdynia-gtfs-rt-vehiclePositions"
+GDYNIA_VEHICLE_POSITIONS_LEGACY_URL = "https://api.zdiz.gdynia.pl/pt/gdynia-vehiclePositions"
 _gdynia_gtfs_bytes = None
 _gdynia_gtfs_loaded_at = 0
 _gdynia_gtfs_lock = asyncio.Lock()
@@ -6814,62 +6823,121 @@ async def _gdynia_live():
     if _gdynia_live_cache is not None and time.time() - _gdynia_live_loaded_at < 12:
         return {**_gdynia_live_cache, "cached": True}
     try:
-        feed = await _gdynia_feed()
-        route_names = {str(r.get("route_id")): str(r.get("route_short_name") or r.get("route_long_name") or r.get("route_id"))
-                       for r in feed["routes"]}
-        async with httpx.AsyncClient(timeout=httpx.Timeout(18.0, connect=7.0),
-                                     follow_redirects=True,
-                                     headers={"Accept": "application/json", "User-Agent": "Transportie/1.0"}) as client:
+        # Najpierw pobieramy GPS; statyczny GTFS jest tylko dodatkiem do danych.
+        async with httpx.AsyncClient(
+            timeout=httpx.Timeout(18.0, connect=7.0),
+            follow_redirects=True,
+            headers={"Accept": "application/x-protobuf, application/octet-stream, application/json",
+                     "User-Agent": "Transportie/1.0"},
+        ) as client:
             response = await client.get(GDYNIA_VEHICLE_POSITIONS_URL)
+            if response.status_code >= 400:
+                response = await client.get(GDYNIA_VEHICLE_POSITIONS_LEGACY_URL)
             response.raise_for_status()
-            raw = response.json()
-        entities = raw.get("entity", []) if isinstance(raw, dict) else []
+            payload = response.content
+
+        vehicles_raw = []
+        feed_timestamp = None
+        if payload.lstrip().startswith(b"{"):
+            raw = json.loads(payload.decode("utf-8-sig"))
+            entities = raw.get("entity", raw.get("entities", [])) if isinstance(raw, dict) else []
+            feed_timestamp = (raw.get("header") or {}).get("timestamp") if isinstance(raw, dict) else None
+            for entity in entities if isinstance(entities, list) else []:
+                if not isinstance(entity, dict) or entity.get("is_deleted") or entity.get("isDeleted"):
+                    continue
+                item = entity.get("vehicle") or entity.get("vehicle_position") or entity.get("vehiclePosition") or {}
+                position, trip = item.get("position") or {}, item.get("trip") or {}
+                descriptor = item.get("vehicle") or item.get("vehicle_descriptor") or {}
+                vehicles_raw.append({
+                    "vehicleCode": descriptor.get("label") or descriptor.get("id"),
+                    "vehicleId": descriptor.get("id") or descriptor.get("label"),
+                    "routeId": trip.get("route_id") or trip.get("routeId") or "",
+                    "tripId": trip.get("trip_id") or trip.get("tripId") or "",
+                    "lat": position.get("latitude"), "lon": position.get("longitude"),
+                    "speed": position.get("speed"), "heading": position.get("bearing"),
+                    "gpsTimestamp": item.get("timestamp"),
+                })
+        else:
+            from google.transit import gtfs_realtime_pb2
+            message = gtfs_realtime_pb2.FeedMessage()
+            message.ParseFromString(payload)
+            if message.HasField("header") and message.header.HasField("timestamp"):
+                feed_timestamp = int(message.header.timestamp)
+            for entity in message.entity:
+                if not entity.HasField("vehicle"):
+                    continue
+                item = entity.vehicle
+                if not item.HasField("position") or not item.HasField("vehicle"):
+                    continue
+                trip = item.trip if item.HasField("trip") else None
+                position, descriptor = item.position, item.vehicle
+                vehicles_raw.append({
+                    "vehicleCode": descriptor.label or descriptor.id,
+                    "vehicleId": descriptor.id or descriptor.label,
+                    "routeId": trip.route_id if trip else "",
+                    "tripId": trip.trip_id if trip else "",
+                    "lat": position.latitude, "lon": position.longitude,
+                    "speed": position.speed if position.HasField("speed") else None,
+                    "heading": position.bearing if position.HasField("bearing") else None,
+                    "gpsTimestamp": int(item.timestamp) if item.HasField("timestamp") else None,
+                })
+
+        # Nie blokuj mapy, jeżeli chwilowo nie da się pobrać statycznego GTFS.
+        try:
+            feed = await _gdynia_feed()
+            route_names = {
+                str(row.get("route_id")): str(row.get("route_short_name") or row.get("route_long_name") or row.get("route_id"))
+                for row in feed.get("routes", [])
+            }
+            trip_lookup = feed.get("trips", {})
+        except Exception as feed_error:
+            print("[GDYNIA GTFS] Static feed unavailable; live GPS continues: " + str(feed_error)[:180])
+            route_names, trip_lookup = {}, {}
+
         vehicles = []
-        for entity in entities if isinstance(entities, list) else []:
-            if not isinstance(entity, dict) or entity.get("is_deleted"):
-                continue
-            measurement = entity.get("vehicle") or {}
-            position = measurement.get("position") or {}
-            identity = measurement.get("vehicle") or {}
-            trip = measurement.get("trip") or {}
+        for item in vehicles_raw:
+            code = str(item.get("vehicleCode") or item.get("vehicleId") or "").strip()
             try:
-                lat, lon = float(position.get("latitude")), float(position.get("longitude"))
+                lat, lon = float(item.get("lat")), float(item.get("lon"))
             except (TypeError, ValueError):
                 continue
-            code = str(identity.get("label") or identity.get("id") or "").strip()
-            if not code:
+            if not code or not (54.35 <= lat <= 54.75 and 18.20 <= lon <= 18.70):
                 continue
-            route_id = str(trip.get("route_id") or "")
-            trip_id = str(trip.get("trip_id") or "")
-            trip_info = feed["trips"].get(trip_id, {})
+            route_id, trip_id = str(item.get("routeId") or ""), str(item.get("tripId") or "")
+            trip_info = trip_lookup.get(trip_id, {})
             block_id = str(trip_info.get("block_id") or "").strip()
+            speed = item.get("speed")
+            try:
+                speed = round(float(speed) * 3.6, 1) if speed is not None else None
+            except (TypeError, ValueError):
+                speed = None
             vehicles.append({
-                "vehicleCode": code, "vehicleId": code, "routeId": route_id,
-                "routeShortName": route_names.get(route_id, route_id or "—"),
-                "tripId": trip_id,
-                "vehicleService": ("GDYNIA-" + block_id) if block_id else "",
-                "blockId": block_id,
-                "headsign": str(trip_info.get("trip_headsign") or ""),
-                "lat": lat, "lon": lon, "speed": None, "delay": None,
-                "delayInSeconds": None, "carrier": "ZKM Gdynia",
+                **item,
+                "vehicleCode": code, "vehicleId": str(item.get("vehicleId") or code),
+                "routeId": route_id, "routeShortName": route_names.get(route_id, route_id or "—"),
+                "tripId": trip_id, "vehicleService": ("GDYNIA-" + block_id) if block_id else "",
+                "blockId": block_id, "headsign": str(trip_info.get("trip_headsign") or ""),
+                "lat": lat, "lon": lon, "speed": speed,
+                "delay": None, "delayInSeconds": None, "carrier": "ZKM Gdynia",
                 "vehicleType": "AUTOBUS / TROLEJBUS",
-                "gpsTimestamp": measurement.get("timestamp"),
-                "sourceCity": "gdynia",
+                "generated": item.get("gpsTimestamp") or feed_timestamp, "sourceCity": "gdynia",
             })
-        # Refresh the public brigade assignment in the background so a slow
-        # third-party page never delays live GPS rendering.
+        if not vehicles:
+            raise ValueError("Oficjalny feed Gdyni odpowiedział, ale nie zawiera poprawnych pozycji pojazdów.")
         _schedule_cristalbus_history_refresh()
         _enrich_gdynia_vehicles_with_cristalbus(vehicles)
-        result = {"lastUpdate": raw.get("header", {}).get("timestamp") if isinstance(raw, dict) else None,
-                  "vehicles": vehicles, "count": len(vehicles), "source": "ZDiZ Gdynia GTFS-Realtime + CristalBUS"}
+        result = {"lastUpdate": feed_timestamp, "vehicles": vehicles, "count": len(vehicles),
+                  "source": "ZDiZ Gdynia GTFS-Realtime VehiclePositions"}
         _gdynia_live_cache, _gdynia_live_loaded_at = result, time.time()
         return result
     except Exception as error:
         if _gdynia_live_cache is not None and time.time() - _gdynia_live_loaded_at < 120:
             return {**_gdynia_live_cache, "cached": True, "stale": True}
-        return JSONResponse(status_code=502, content={"lastUpdate": None, "vehicles": [], "count": 0,
-            "source": "ZDiZ Gdynia GTFS-Realtime", "error": "Nie udało się pobrać GPS Gdyni: " + str(error)[:200]})
-
+        return JSONResponse(status_code=502, content={
+            "lastUpdate": None, "vehicles": [], "count": 0,
+            "source": "ZDiZ Gdynia GTFS-Realtime",
+            "error": "Nie udało się pobrać GPS Gdyni: " + str(error)[:200],
+        })
 
 @app.get("/api/stops")
 async def get_stops(refresh: bool = False, city: str = "gdansk"):
