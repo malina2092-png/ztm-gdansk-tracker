@@ -7646,6 +7646,8 @@ async def get_vehicle_route(route_id: str, trip_id: str, lat: float = None, lon:
             "sampleRows": [],
             "error": None,
         }
+        trip_schedule = []
+        route_schedule = []
         try:
             today = datetime.now(ZoneInfo("Europe/Warsaw")).strftime("%Y-%m-%d")
             cache_key = today + ":" + str(route_id)
@@ -7759,6 +7761,42 @@ async def get_vehicle_route(route_id: str, trip_id: str, lat: float = None, lon:
                                 schedule_match = "vehicleService+stopOverlap"
             if trip_schedule and schedule_match == "none":
                 schedule_match = "tripId"
+            # If stopsInTrip did not contain this live trip, resolve the run
+            # from stopTimes using the vehicle duty and the GPS start timestamp.
+            if not trip_schedule and vehicle_service:
+                service_rows = [
+                    item for item in route_schedule
+                    if norm_id(item.get("busServiceName") or item.get("bus_service_name") or item.get("vehicleService") or item.get("vehicle_service")) == norm_id(vehicle_service)
+                ]
+                service_groups = {}
+                for item in service_rows:
+                    service_groups.setdefault(norm_id(item.get("order")), []).append(item)
+                if service_groups:
+                    chosen_group = None
+                    if scheduled_trip_start_time:
+                        try:
+                            gps_start = datetime.fromisoformat(str(scheduled_trip_start_time).replace("Z", "+00:00"))
+                            if gps_start.tzinfo is not None:
+                                gps_start = gps_start.astimezone(ZoneInfo("Europe/Warsaw"))
+                            gps_seconds = gps_start.hour * 3600 + gps_start.minute * 60 + gps_start.second
+                            def group_start_seconds(group):
+                                first = min(group, key=lambda item: int(item.get("stopSequence") or item.get("stop_sequence") or 0))
+                                raw = first.get("departureTime") or first.get("departure_time") or first.get("arrivalTime") or first.get("arrival_time")
+                                parsed = datetime.fromisoformat(str(raw).replace("Z", "+00:00"))
+                                return parsed.hour * 3600 + parsed.minute * 60 + parsed.second
+                            def group_distance(group):
+                                diff = abs(group_start_seconds(group) - gps_seconds)
+                                return min(diff, abs(diff - 86400), abs(diff + 86400))
+                            chosen_group = min(service_groups.values(), key=group_distance)
+                            schedule_match = "vehicleService+scheduledTripStartTimeFallback"
+                        except (TypeError, ValueError, OverflowError):
+                            chosen_group = None
+                    if chosen_group is None and len(service_groups) == 1:
+                        chosen_group = next(iter(service_groups.values()))
+                        schedule_match = "vehicleServiceFallback"
+                    if chosen_group:
+                        trip_schedule = chosen_group
+
             if not trip_schedule and route_schedule:
                 grouped = {}
                 for item in route_schedule:
@@ -7799,6 +7837,21 @@ async def get_vehicle_route(route_id: str, trip_id: str, lat: float = None, lon:
             scheduled_by_sequence = {}
             schedule_match = "error: " + str(schedule_error)[:120]
             schedule_diagnostics["error"] = str(schedule_error)[:220]
+
+        # Last-resort route source: stopTimes itself carries the ordered
+        # stop IDs for each trip/duty, so the route card must not stay empty
+        # merely because the separate stopsInTrip feed is incomplete.
+        if not matches and trip_schedule:
+            matches = [
+                {
+                    "stopId": item.get("stopId", item.get("stop_id")),
+                    "stopSequence": item.get("stopSequence", item.get("stop_sequence")),
+                    "passenger": True,
+                }
+                for item in trip_schedule
+                if item.get("stopId", item.get("stop_id")) is not None
+            ]
+            matches.sort(key=lambda row: int(row.get("stopSequence") or 0))
 
         result = []
         for row in matches:
@@ -8949,4 +9002,27 @@ body.vehicle-detail-open #mapa .map-layout,
 body.vehicle-detail-open #map{
   pointer-events:auto!important;
   touch-action:pan-x pan-y!important;
+}
+
+
+/* Keep the live map visible and interactive behind the vehicle sheet. */
+body.vehicle-detail-open #mapa{
+  display:block!important;visibility:visible!important;opacity:1!important;
+  position:fixed!important;inset:0!important;z-index:1!important;
+}
+body.vehicle-detail-open #mapa .map-layout,
+body.vehicle-detail-open #mapa .map-layout>.surface,
+body.vehicle-detail-open #map{
+  display:block!important;visibility:visible!important;opacity:1!important;
+  pointer-events:auto!important;
+}
+body.vehicle-detail-open .vehicle-detail-overlay,
+body.vehicle-detail-open .vehicle-detail-overlay.open{
+  z-index:5000!important;pointer-events:none!important;background:transparent!important;
+}
+body.vehicle-detail-open .vehicle-detail-backdrop{
+  pointer-events:none!important;background:transparent!important;backdrop-filter:none!important;
+}
+body.vehicle-detail-open .vehicle-detail-card{
+  position:relative!important;z-index:5001!important;pointer-events:auto!important;
 }
