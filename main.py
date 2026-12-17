@@ -7606,13 +7606,26 @@ async def get_vehicle_route(route_id: str, trip_id: str, lat: float = None, lon:
                 "isOnDemand": is_on_demand,
             }
 
+        # ZTM publishes routeId/tripId as integer identifiers, while the
+        # realtime feed can expose the same values as strings (or as "123.0").
+        # Normalize both API naming styles before matching the exact variant.
+        def _norm_gtfs_id(value):
+            if value is None:
+                return ""
+            value = str(value).strip()
+            if value.endswith(".0") and value[:-2].lstrip("-").isdigit():
+                value = value[:-2]
+            return value
+
+        wanted_route_id = _norm_gtfs_id(route_id)
+        wanted_trip_id = _norm_gtfs_id(trip_id)
         matches = [
             row for row in _stops_in_trips_cache
             if isinstance(row, dict)
-            and str(row.get("routeId")) == str(route_id)
-            and str(row.get("tripId")) == str(trip_id)
+            and _norm_gtfs_id(row.get("routeId", row.get("route_id"))) == wanted_route_id
+            and _norm_gtfs_id(row.get("tripId", row.get("trip_id"))) == wanted_trip_id
         ]
-        matches.sort(key=lambda row: int(row.get("stopSequence") or 0))
+        matches.sort(key=lambda row: int(row.get("stopSequence", row.get("stop_sequence")) or 0))
 
         # Match timetable to the live vehicle, tolerating different tripId formats.
         scheduled_by_stop = {}
