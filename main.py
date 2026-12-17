@@ -3843,6 +3843,12 @@ body.vehicle-detail-open .vehicle-detail-card{
   position:relative!important;z-index:5001!important;pointer-events:auto!important;touch-action:pan-y!important;
 }
 
+
+/* Vehicle sheet: keep the map interactive outside the card. */
+.vehicle-detail-overlay.open{pointer-events:none!important}
+.vehicle-detail-overlay.open .vehicle-detail-backdrop{pointer-events:none!important;background:transparent!important;backdrop-filter:none!important}
+.vehicle-detail-overlay.open .vehicle-detail-card{pointer-events:auto!important;position:relative;z-index:2}
+#mapa.active,#mapa.active .map-layout,#mapa.active .map-layout>.surface,#mapa.active #map{visibility:visible!important}
 </style>
 </head>
 <body class="menu-closed">
@@ -4442,6 +4448,9 @@ function openVehicleDetails(v){
  // the vehicle was opened from the search, departures or another panel.
  document.querySelectorAll('main section').forEach(section=>section.classList.toggle('active',section.id==='mapa'));
  document.body.classList.remove('panel-open','map-controls-hidden');
+ // The map was often initialized while its section was hidden. Recalculate
+ // Leaflet's viewport after activating it, and again after the sheet paints.
+ if(map){requestAnimationFrame(()=>map.invalidateSize({pan:false}));setTimeout(()=>{if(map)map.invalidateSize({pan:false});},180);setTimeout(()=>{if(map)map.invalidateSize({pan:false});},420);}
  if(window.innerWidth<=850)document.querySelectorAll('#bottomNav button').forEach(button=>button.classList.toggle('active',String(button.getAttribute('onclick')||'').includes("'mapa'")));
  const info=v.fleetInfo&&typeof v.fleetInfo==='object'?v.fleetInfo:{};
  const get=(obj,keys)=>vehicleValue(obj,keys);
