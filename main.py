@@ -63,6 +63,7 @@ _vehicle_duty_schedule_cache = {}
 _vehicle_db = {}
 _vehicle_db_loaded_at = 0
 _vehicle_db_refresh_lock = asyncio.Lock()
+_vehicle_db_refresh_attempted_at = 0
 # Today's live duty history, observed by the server (Europe/Warsaw).
 _vehicle_sessions = {}
 _vehicle_active_sessions = {}
@@ -113,14 +114,17 @@ def _extract_fleet_rows(data):
 
 async def _refresh_vehicle_db_background():
     """Refresh optional fleet metadata without delaying live GPS responses."""
-    global _vehicle_db, _vehicle_db_loaded_at
-    if time.time() - _vehicle_db_loaded_at <= 3600:
+    global _vehicle_db, _vehicle_db_loaded_at, _vehicle_db_refresh_attempted_at
+    now = time.time()
+    if now - _vehicle_db_loaded_at <= 3600:
         return
-    if _vehicle_db_refresh_lock.locked():
+    if now - _vehicle_db_refresh_attempted_at < 300 or _vehicle_db_refresh_lock.locked():
         return
     async with _vehicle_db_refresh_lock:
-        if time.time() - _vehicle_db_loaded_at <= 3600:
+        now = time.time()
+        if now - _vehicle_db_loaded_at <= 3600 or now - _vehicle_db_refresh_attempted_at < 300:
             return
+        _vehicle_db_refresh_attempted_at = now
         try:
             headers = {"Accept": "application/json", "User-Agent": "Transportie/1.0"}
             async with httpx.AsyncClient(
