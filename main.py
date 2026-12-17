@@ -62,6 +62,7 @@ _stop_times_cache = {}
 _vehicle_duty_schedule_cache = {}
 _vehicle_db = {}
 _vehicle_db_loaded_at = 0
+_vehicle_db_refresh_lock = asyncio.Lock()
 # Today's live duty history, observed by the server (Europe/Warsaw).
 _vehicle_sessions = {}
 _vehicle_active_sessions = {}
@@ -109,6 +110,42 @@ def _extract_fleet_rows(data):
                         return rows
             queue.extend(value for value in node.values() if isinstance(value, (dict, list)))
     return []
+
+async def _refresh_vehicle_db_background():
+    """Refresh optional fleet metadata without delaying live GPS responses."""
+    global _vehicle_db, _vehicle_db_loaded_at
+    if time.time() - _vehicle_db_loaded_at <= 3600:
+        return
+    if _vehicle_db_refresh_lock.locked():
+        return
+    async with _vehicle_db_refresh_lock:
+        if time.time() - _vehicle_db_loaded_at <= 3600:
+            return
+        try:
+            headers = {"Accept": "application/json", "User-Agent": "Transportie/1.0"}
+            async with httpx.AsyncClient(
+                timeout=httpx.Timeout(8.0, connect=3.0),
+                follow_redirects=True,
+                headers=headers,
+            ) as client:
+                response = await client.get(VEHICLE_DB_URL)
+                response.raise_for_status()
+                rows = _extract_fleet_rows(response.json())
+            refreshed = {
+                str(item.get("vehicleCode", item.get("VehicleCode",
+                    item.get("fleetNumber", item.get("FleetNumber"))))): item
+                for item in rows
+                if isinstance(item, dict) and item.get("vehicleCode",
+                    item.get("VehicleCode", item.get("fleetNumber",
+                    item.get("FleetNumber")))) is not None
+            }
+            if refreshed:
+                _vehicle_db = refreshed
+                _vehicle_db_loaded_at = time.time()
+        except Exception as error:
+            print("[ZTM FLEET] Odświeżenie bazy taborowej nie powiodło się: " +
+                  str(error)[:160])
+
 
 # Keep a small rolling set of route timetables in RAM so the vehicle card, departures history and timetable panel reuse the same download.
 # The public API returns wide records; only these fields are used by the app.
@@ -3848,7 +3885,17 @@ body.vehicle-detail-open .vehicle-detail-card{
 .vehicle-detail-overlay.open{pointer-events:none!important}
 .vehicle-detail-overlay.open .vehicle-detail-backdrop{pointer-events:none!important;background:transparent!important;backdrop-filter:none!important}
 .vehicle-detail-overlay.open .vehicle-detail-card{pointer-events:auto!important;position:relative;z-index:2}
-#mapa.active,#mapa.active .map-layout,#mapa.active .map-layout>.surface,#mapa.active #map{visibility:visible!important}
+body.vehicle-detail-open #mapa,
+body.vehicle-detail-open #mapa.active,
+body.vehicle-detail-open #mapa .map-layout,
+body.vehicle-detail-open #mapa .map-layout>.surface,
+body.vehicle-detail-open #mapa #map{
+ display:block!important;visibility:visible!important;opacity:1!important;
+ position:fixed!important;inset:0!important;width:100vw!important;
+ height:100dvh!important;min-height:100dvh!important;
+}
+body.vehicle-detail-open #mapa #map{z-index:1!important;pointer-events:auto!important}
+body.vehicle-detail-open .vehicle-detail-overlay.open{background:transparent!important;backdrop-filter:none!important}
 </style>
 </head>
 <body class="menu-closed">
@@ -4438,6 +4485,23 @@ function vehicleField(label,value,extra){if(value===undefined||value===null||val
 function vehicleValue(v,keys){for(const key of keys){if(v[key]!==undefined&&v[key]!==null&&v[key]!=='')return v[key];}return null;}
 function isolateSelectedVehicleOnMap(code){if(!map)return;Object.entries(markers||{}).forEach(([id,marker])=>{if(id!==String(code)){if(map.hasLayer(marker))map.removeLayer(marker);}else if(!map.hasLayer(marker)){marker.addTo(map);}});Object.values(stopMarkers||{}).forEach(marker=>{if(map.hasLayer(marker))map.removeLayer(marker);});}
 function restoreMapAfterVehicleFocus(){if(!map)return;Object.values(markers||{}).forEach(marker=>{if(!map.hasLayer(marker))marker.addTo(map);});updateStopMarkerVisibility();}
+function refreshVehicleMapViewport(){
+ const section=document.getElementById('mapa'),container=document.getElementById('map');
+ if(section){section.classList.add('active');section.style.display='block';section.style.visibility='visible';}
+ if(!window.L){if(typeof loadMapLibrary==='function')loadMapLibrary();return;}
+ if(!map&&typeof initMap==='function')initMap();
+ if(!map)return;
+ const redraw=()=>{
+  if(!map)return;
+  if(container){container.style.display='block';container.style.visibility='visible';container.style.width='100%';container.style.height='100dvh';}
+  try{
+   map.invalidateSize({pan:false,animate:false});
+   if(window.L&&window.L.TileLayer)map.eachLayer(layer=>{if(layer instanceof window.L.TileLayer)layer.redraw();});
+  }catch(error){console.warn('Nie udało się odświeżyć widoku mapy:',error);}
+ };
+ requestAnimationFrame(()=>requestAnimationFrame(redraw));
+ [120,350,700,1100].forEach(delay=>setTimeout(redraw,delay));
+}
 function openVehicleDetails(v){
  if(!v)return;
  if(vehicleDutyRoutePins&&map){map.removeLayer(vehicleDutyRoutePins);vehicleDutyRoutePins=null;}
@@ -4448,9 +4512,8 @@ function openVehicleDetails(v){
  // the vehicle was opened from the search, departures or another panel.
  document.querySelectorAll('main section').forEach(section=>section.classList.toggle('active',section.id==='mapa'));
  document.body.classList.remove('panel-open','map-controls-hidden');
- // The map was often initialized while its section was hidden. Recalculate
- // Leaflet's viewport after activating it, and again after the sheet paints.
- if(map){requestAnimationFrame(()=>map.invalidateSize({pan:false}));setTimeout(()=>{if(map)map.invalidateSize({pan:false});},180);setTimeout(()=>{if(map)map.invalidateSize({pan:false});},420);}
+ // Re-open and resize the live map before rendering the vehicle sheet.
+ refreshVehicleMapViewport();
  if(window.innerWidth<=850)document.querySelectorAll('#bottomNav button').forEach(button=>button.classList.toggle('active',String(button.getAttribute('onclick')||'').includes("'mapa'")));
  const info=v.fleetInfo&&typeof v.fleetInfo==='object'?v.fleetInfo:{};
  const get=(obj,keys)=>vehicleValue(obj,keys);
@@ -4509,17 +4572,8 @@ function openVehicleDetails(v){
 overlay.classList.add('open');
  overlay.setAttribute('aria-hidden','false');
  document.body.classList.add('vehicle-detail-open','vehicle-map-focus');
- // Keep the live map rendered beneath the vehicle sheet and recalculate Leaflet tiles
- // after the sheet starts opening (important on mobile Safari/PWA).
- const mapSection=document.getElementById('mapa');
-  if(mapSection)mapSection.classList.add('active');
-  if(map){
-   const redrawMap=()=>{try{map.invalidateSize({pan:false,animate:false});}catch(error){}};
-   requestAnimationFrame(redrawMap);
-   setTimeout(redrawMap,120);
-   setTimeout(redrawMap,420);
-   setTimeout(redrawMap,850);
-  }
+ // Keep the live map and its tiles visible beneath the sheet on mobile Safari/PWA.
+ refreshVehicleMapViewport();
  selectedVehicleCode=String(v.vehicleCode||'');
  // Keep the full map, other vehicles and stop markers visible behind the sheet.
  updateVehicleFavoriteButton();
@@ -6091,24 +6145,10 @@ async def _live_uncached():
                       str(gps_error)[:180])
                 data = await _load_gdansk_gtfs_rt_data(client)
 
-            # Static fleet data is optional; live positions must work without it.
+            # Fleet metadata is optional. Never hold up the live GPS response
+            # while a second, static dataset is downloading.
             if time.time() - _vehicle_db_loaded_at > 3600:
-                try:
-                    fleet_response = await client.get(
-                        VEHICLE_DB_URL, timeout=httpx.Timeout(1.8, connect=1.0))
-                    fleet_response.raise_for_status()
-                    rows = _extract_fleet_rows(fleet_response.json())
-                    _vehicle_db = {
-                        str(item.get("vehicleCode", item.get("VehicleCode",
-                            item.get("fleetNumber", item.get("FleetNumber"))))): item
-                        for item in rows
-                        if isinstance(item, dict) and item.get("vehicleCode",
-                            item.get("VehicleCode", item.get("fleetNumber",
-                            item.get("FleetNumber")))) is not None
-                    }
-                    _vehicle_db_loaded_at = time.time()
-                except Exception:
-                    pass
+                asyncio.create_task(_refresh_vehicle_db_background())
 
         raw_vehicles = (data.get("vehicles") or data.get("Vehicles") or
                        data.get("vehiclePositions") or data.get("VehiclePositions") or [])
