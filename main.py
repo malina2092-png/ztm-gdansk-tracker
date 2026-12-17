@@ -3813,6 +3813,29 @@ body.vehicle-detail-open #vehicleDetailOverlay #vehicleDetailContent #vehicleBri
 body.vehicle-detail-open #vehicleDetailOverlay #vehicleDetailContent #vehicleBrigadeCourses .vehicle-duty-mid-content>.vehicle-duty-map-button{display:inline-flex!important;visibility:visible!important;align-items:center!important;justify-content:center!important;width:max-content!important;max-width:100%!important;min-height:34px!important;margin:8px 0 2px 0!important;padding:5px 12px!important;border:1px solid #087c4b!important;border-radius:5px!important;background:transparent!important;color:#16a34a!important;font-size:14px!important;font-weight:650!important}
 @media(max-width:520px){body.vehicle-detail-open #vehicleDetailOverlay #vehicleDetailContent #vehicleBrigadeCourses .vehicle-duty-timeline{--duty-time-col:82px;--duty-pin-col:30px;--duty-gap:8px}}
 
+
+/* Vehicle details overlay: keep the live map visible and draggable behind the card. */
+body.vehicle-detail-open #mapa{
+  display:block!important;visibility:visible!important;opacity:1!important;
+  position:fixed!important;inset:0!important;z-index:1!important;
+}
+body.vehicle-detail-open #mapa .map-layout,
+body.vehicle-detail-open #mapa .map-layout>.surface,
+body.vehicle-detail-open #map{
+  display:block!important;visibility:visible!important;opacity:1!important;
+  pointer-events:auto!important;touch-action:pan-x pan-y!important;
+}
+body.vehicle-detail-open .vehicle-detail-overlay,
+body.vehicle-detail-open .vehicle-detail-overlay.open{
+  z-index:5000!important;pointer-events:none!important;background:transparent!important;
+}
+body.vehicle-detail-open .vehicle-detail-backdrop{
+  pointer-events:none!important;background:transparent!important;backdrop-filter:none!important;
+}
+body.vehicle-detail-open .vehicle-detail-card{
+  position:relative!important;z-index:5001!important;pointer-events:auto!important;touch-action:pan-y!important;
+}
+
 </style>
 </head>
 <body class="menu-closed">
@@ -8980,49 +9003,3 @@ async def get_departures(stop_id: str, city: str = "gdansk"):
                 errors.append(endpoint.rsplit("/", 1)[-1] + ": pusta lista odjazdów")
             except Exception as error:
                 errors.append(endpoint.rsplit("/", 1)[-1] + ": " + str(error)[:140])
-
-
-/* Karta pojazdu nad aktywną mapą: gesty poza kartą trafiają do Leaflet. */
-body.vehicle-detail-open .vehicle-detail-overlay,
-body.vehicle-detail-open .vehicle-detail-overlay.open{
-  pointer-events:none!important;
-  background:transparent!important;
-}
-body.vehicle-detail-open .vehicle-detail-overlay .vehicle-detail-backdrop{
-  pointer-events:none!important;
-  background:transparent!important;
-  backdrop-filter:none!important;
-}
-body.vehicle-detail-open .vehicle-detail-overlay .vehicle-detail-card{
-  pointer-events:auto!important;
-  touch-action:pan-y!important;
-}
-body.vehicle-detail-open #mapa,
-body.vehicle-detail-open #mapa .map-layout,
-body.vehicle-detail-open #map{
-  pointer-events:auto!important;
-  touch-action:pan-x pan-y!important;
-}
-
-
-/* Keep the live map visible and interactive behind the vehicle sheet. */
-body.vehicle-detail-open #mapa{
-  display:block!important;visibility:visible!important;opacity:1!important;
-  position:fixed!important;inset:0!important;z-index:1!important;
-}
-body.vehicle-detail-open #mapa .map-layout,
-body.vehicle-detail-open #mapa .map-layout>.surface,
-body.vehicle-detail-open #map{
-  display:block!important;visibility:visible!important;opacity:1!important;
-  pointer-events:auto!important;
-}
-body.vehicle-detail-open .vehicle-detail-overlay,
-body.vehicle-detail-open .vehicle-detail-overlay.open{
-  z-index:5000!important;pointer-events:none!important;background:transparent!important;
-}
-body.vehicle-detail-open .vehicle-detail-backdrop{
-  pointer-events:none!important;background:transparent!important;backdrop-filter:none!important;
-}
-body.vehicle-detail-open .vehicle-detail-card{
-  position:relative!important;z-index:5001!important;pointer-events:auto!important;
-}
