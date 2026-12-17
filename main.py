@@ -3900,6 +3900,14 @@ body.vehicle-detail-open #mapa #map{
 }
 body.vehicle-detail-open #mapa #map{z-index:1!important;pointer-events:auto!important}
 body.vehicle-detail-open .vehicle-detail-overlay.open{background:transparent!important;backdrop-filter:none!important}
+/* Stabilne warstwy mapy pod kartą pojazdu (także Safari/iOS). */
+body.vehicle-detail-open #mapa,body.vehicle-detail-open #mapa.active{position:fixed!important;inset:0!important;width:100vw!important;height:100dvh!important;z-index:1!important;display:block!important;visibility:visible!important;opacity:1!important;overflow:visible!important}
+body.vehicle-detail-open #mapa .map-layout,body.vehicle-detail-open #mapa .map-layout>.surface,body.vehicle-detail-open #mapa #map{position:absolute!important;inset:0!important;width:100%!important;height:100%!important;min-height:100%!important;display:block!important;visibility:visible!important;opacity:1!important}
+body.vehicle-detail-open #mapa #map{z-index:1!important}
+body.vehicle-detail-open .vehicle-detail-overlay.open{position:fixed!important;inset:0!important;z-index:5000!important;display:flex!important;align-items:flex-end!important;justify-content:center!important;padding:0!important;background:transparent!important;pointer-events:none!important}
+body.vehicle-detail-open .vehicle-detail-backdrop{display:none!important}
+body.vehicle-detail-open .vehicle-detail-card{position:relative!important;z-index:5001!important;pointer-events:auto!important;max-height:82dvh!important;}
+@media(min-width:851px){body.vehicle-detail-open .vehicle-detail-overlay.open{align-items:center!important;justify-content:flex-end!important;padding:18px 22px!important}body.vehicle-detail-open .vehicle-detail-card{max-height:calc(100dvh - 36px)!important}}
 </style>
 </head>
 <body class="menu-closed">
@@ -4497,7 +4505,7 @@ function refreshVehicleMapViewport(){
  if(!map)return;
  const redraw=()=>{
   if(!map)return;
-  if(container){container.style.display='block';container.style.visibility='visible';container.style.width='100%';container.style.height='100dvh';}
+  if(container){container.style.display='block';container.style.visibility='visible';container.style.opacity='1';container.style.width='100vw';container.style.height='100dvh';container.style.minHeight='100dvh';}
   try{
    map.invalidateSize({pan:false,animate:false});
    if(window.L&&window.L.TileLayer)map.eachLayer(layer=>{if(layer instanceof window.L.TileLayer)layer.redraw();});
@@ -4617,7 +4625,7 @@ async function loadVehicleRouteStops(routeId,tripId,vehicleCode,vehicle,forceRef
    let request=vehicleRouteDataInflight.get(routeCacheKey);
    if(!request){
     request=(async()=>{
-     const routeResponse=await fetch('/api/vehicle-route/'+encodeURIComponent(routeId)+'/'+encodeURIComponent(tripId)+query,{cache:'no-store'});
+     const routeResponse=await fetch('/api/vehicle-route/'+encodeURIComponent(routeId)+'/'+encodeURIComponent(tripId)+query,{cache:'no-store',signal:AbortSignal.timeout(25000)});
      const routePayload=await routeResponse.json();
      if(!routeResponse.ok)throw new Error(routePayload.error||'Błąd pobierania rozkładu');
      vehicleRouteDataCache.set(routeCacheKey,{at:Date.now(),data:routePayload});
@@ -5302,8 +5310,8 @@ async function updateVehicles(){
  vehiclesUpdateInFlight=true;
  try{
   setGpsConnectionStatus("connecting");
-  const response=await fetch('/api/live?city='+encodeURIComponent(requestedCity||'gdansk'),{cache:'no-store'});
-  const data=await response.json();
+  const response=await fetch('/api/live?city='+encodeURIComponent(requestedCity||'gdansk'),{cache:'no-store',signal:AbortSignal.timeout(25000)});
+  const data=await response.json().catch(()=>({error:'Serwer zwrócił nieprawidłową odpowiedź JSON.'}));
   if(requestedCity!==window.transportieCity)return;
   if(!response.ok||data.error)throw new Error(data.error||('Błąd API GPS ('+response.status+')'));
   vehicles=Array.isArray(data.vehicles)?data.vehicles:[];
