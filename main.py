@@ -3931,6 +3931,14 @@ body.vehicle-detail-open .vehicle-detail-card{position:relative!important;z-inde
 @media(max-width:850px){#vehicleDetailOverlay .vehicle-detail-card{height:76dvh!important;max-height:94dvh!important;border-radius:20px 20px 0 0!important}}
 @media(min-width:851px){#vehicleDetailOverlay .vehicle-detail-card{height:min(82dvh,850px)!important;max-height:calc(100dvh - 36px)!important;width:min(620px,calc(100vw - 340px))!important;border-radius:20px!important}}
 
+
+/* Nadpisanie starszych, bardziej szczegółowych reguł kolorów rozkładu brygady. */
+body.vehicle-detail-open #vehicleDetailOverlay #vehicleDetailContent .vehicle-tab-panel[data-vehicle-panel="brigade"] .vehicle-duty-pin{background:#00a56a!important;border-color:#00a56a!important}
+body.vehicle-detail-open #vehicleDetailOverlay #vehicleDetailContent .vehicle-tab-panel[data-vehicle-panel="brigade"] .vehicle-duty-pin:before{background:#101112!important}
+body.vehicle-detail-open #vehicleDetailOverlay #vehicleDetailContent .vehicle-tab-panel[data-vehicle-panel="brigade"] .vehicle-duty-timeline:before{background:#00a56a!important}
+body.vehicle-detail-open #vehicleDetailOverlay #vehicleDetailContent .vehicle-tab-panel[data-vehicle-panel="brigade"] .vehicle-duty-timeline-stop:after,
+body.vehicle-detail-open #vehicleDetailOverlay #vehicleDetailContent .vehicle-tab-panel[data-vehicle-panel="brigade"] .vehicle-duty-timeline-stop .vehicle-duty-pin:after{background:#00a56a!important}
+
 </style>
 </head>
 <body class="menu-closed">
@@ -4615,7 +4623,7 @@ overlay.classList.add('open');
  if(vehicleRouteStopsTimer){clearInterval(vehicleRouteStopsTimer);vehicleRouteStopsTimer=null;}
  vehicleRouteLastProgress=null;vehicleRouteStopsInFlight=false;
  loadVehicleRouteStops(routeId,tripId,selectedVehicleCode,v);
- loadVehicleDuty(routeId,get(v,['vehicleService','vehicle_service','BusServiceName','busServiceName']),tripId);
+ loadVehicleDuty(get(v,['routeId','route_id'])||(String(window.transportieCity||'gdansk')==='gdynia'?'gdynia':null),get(v,['vehicleService','vehicle_service','BusServiceName','busServiceName']),tripId);
  vehicleRouteStopsTimer=setInterval(()=>{
   if(String(selectedVehicleCode)!==String(v.vehicleCode||''))return;
   const latest=Array.isArray(vehicles)?vehicles.find(item=>String(item.vehicleCode||'')===String(v.vehicleCode||'')):null;
@@ -4827,7 +4835,7 @@ async function loadVehicleDuty(routeId,service,tripId){
  const requestedVehicleCode=String(selectedVehicleCode||'');
  const box=document.getElementById('vehicleBrigadeCourses');if(!box)return;
  const city=String(window.transportieCity||'gdansk');
- if((routeId==null&&!tripId)||(!service&&!tripId)){box.innerHTML='<div class="vehicle-detail-empty">GPS nie przekazał identyfikatora brygady ani kursu, więc nie można dopasować rozkładu.</div>';return;}
+ if(routeId==null||(!service&&!tripId)){box.innerHTML='<div class="vehicle-detail-empty">GPS nie przekazał identyfikatora brygady ani kursu, więc nie można dopasować rozkładu.</div>';return;}
  const today=new Date().toLocaleDateString('sv-SE',{timeZone:'Europe/Warsaw'});
  const cacheKey=city+':'+today+':'+String(routeId)+':'+String(service||'')+':'+String(tripId||'');
  try{
@@ -4837,7 +4845,7 @@ async function loadVehicleDuty(routeId,service,tripId){
   if(!data){
    let request=vehicleDutyBrowserInflight.get(cacheKey);
    if(!request){
-    request=(async()=>{const response=await fetch('/api/vehicle-duty/'+encodeURIComponent(routeId||'unknown')+'/'+encodeURIComponent(service||'—')+'?city='+encodeURIComponent(window.transportieCity||'gdansk')+'&trip_id='+encodeURIComponent(tripId||''),{cache:'no-store',signal:AbortSignal.timeout(30000)});const payload=await response.json().catch(()=>({error:'Serwer zwrócił nieprawidłową odpowiedź JSON.'}));if(!response.ok)throw new Error(payload.error||'Nie udało się pobrać rozkładu brygady.');vehicleDutyBrowserCache.set(cacheKey,{at:Date.now(),data:payload});while(vehicleDutyBrowserCache.size>80)vehicleDutyBrowserCache.delete(vehicleDutyBrowserCache.keys().next().value);return payload;})();
+    request=(async()=>{const response=await fetch('/api/vehicle-duty/'+encodeURIComponent(routeId||'')+'/'+encodeURIComponent(service||'—')+'?city='+encodeURIComponent(window.transportieCity||'gdansk')+'&trip_id='+encodeURIComponent(tripId||''),{cache:'no-store',signal:AbortSignal.timeout(30000)});const payload=await response.json().catch(()=>({error:'Serwer zwrócił nieprawidłową odpowiedź JSON.'}));if(!response.ok)throw new Error(payload.error||'Nie udało się pobrać rozkładu brygady.');vehicleDutyBrowserCache.set(cacheKey,{at:Date.now(),data:payload});while(vehicleDutyBrowserCache.size>80)vehicleDutyBrowserCache.delete(vehicleDutyBrowserCache.keys().next().value);return payload;})();
     vehicleDutyBrowserInflight.set(cacheKey,request);
    }
    try{data=await request;}finally{if(vehicleDutyBrowserInflight.get(cacheKey)===request)vehicleDutyBrowserInflight.delete(cacheKey);}
