@@ -3908,6 +3908,29 @@ body.vehicle-detail-open .vehicle-detail-overlay.open{position:fixed!important;i
 body.vehicle-detail-open .vehicle-detail-backdrop{display:none!important}
 body.vehicle-detail-open .vehicle-detail-card{position:relative!important;z-index:5001!important;pointer-events:auto!important;max-height:82dvh!important;}
 @media(min-width:851px){body.vehicle-detail-open .vehicle-detail-overlay.open{align-items:center!important;justify-content:flex-end!important;padding:18px 22px!important}body.vehicle-detail-open .vehicle-detail-card{max-height:calc(100dvh - 36px)!important}}
+
+/* Końcowe uporządkowanie karty pojazdu: stabilne zakładki i zielony rozkład brygady. */
+#vehicleDetailOverlay.open{display:flex!important;visibility:visible!important;opacity:1!important;pointer-events:none!important}
+#vehicleDetailOverlay .vehicle-detail-card{display:flex!important;flex-direction:column!important;min-height:0!important;overflow:hidden!important;pointer-events:auto!important}
+#vehicleDetailContent{display:flex!important;flex-direction:column!important;min-height:0!important;flex:1 1 auto!important;overflow:hidden!important;background:#101112!important;color:#f1f3f3!important}
+#vehicleDetailContent>.vehicle-detail-head,#vehicleDetailContent>.vehicle-detail-meta{flex:0 0 auto!important}
+#vehicleDetailContent>.vehicle-detail-tabs{position:sticky!important;top:0!important;flex:0 0 auto!important;z-index:20!important;background:#101112!important}
+#vehicleDetailContent>.vehicle-tab-panel.active{display:block!important;flex:1 1 auto!important;min-height:0!important;overflow-y:auto!important;overflow-x:hidden!important;overscroll-behavior:contain!important;-webkit-overflow-scrolling:touch!important}
+#vehicleDetailContent>.vehicle-tab-panel[data-vehicle-panel="route"] .vehicle-detail-stops{max-height:none!important;overflow:visible!important}
+#vehicleDetailContent>.vehicle-tab-panel[data-vehicle-panel="brigade"]{background:#101112!important;color:#f1f3f3!important}
+#vehicleDetailContent>.vehicle-tab-panel[data-vehicle-panel="brigade"] .vehicle-duty-course,#vehicleDetailContent>.vehicle-tab-panel[data-vehicle-panel="brigade"] .vehicle-duty-course.is-current{background:#101112!important;color:#f1f3f3!important;border:0!important;box-shadow:none!important}
+#vehicleDetailContent>.vehicle-tab-panel[data-vehicle-panel="brigade"] .vehicle-duty-pin{background:#00a56a!important;border-color:#00a56a!important}
+#vehicleDetailContent>.vehicle-tab-panel[data-vehicle-panel="brigade"] .vehicle-duty-pin:before{background:#101112!important}
+#vehicleDetailContent>.vehicle-tab-panel[data-vehicle-panel="brigade"] .vehicle-duty-timeline:before{background:#00a56a!important}
+#vehicleDetailContent>.vehicle-tab-panel[data-vehicle-panel="brigade"] .vehicle-duty-timeline-stop:after,#vehicleDetailContent>.vehicle-tab-panel[data-vehicle-panel="brigade"] .vehicle-duty-timeline-stop .vehicle-duty-pin:after{background:#00a56a!important}
+#vehicleDetailContent>.vehicle-tab-panel[data-vehicle-panel="brigade"] .vehicle-duty-course-meta{color:#c6ceca!important}
+#vehicleDetailContent>.vehicle-tab-panel[data-vehicle-panel="brigade"] .vehicle-duty-map-button{background:#078b50!important;color:#fff!important}
+#vehicleDetailContent>.vehicle-tab-panel[data-vehicle-panel="brigade"] .vehicle-duty-expand{color:#00bd70!important}
+#vehicleDetailContent>.vehicle-tab-panel[data-vehicle-panel="brigade"] .vehicle-duty-break{border-color:#343839!important;color:#c6ceca!important}
+#vehicleDetailContent>.vehicle-tab-panel[data-vehicle-panel="brigade"] .vehicle-duty-break strong{color:#f1f3f3!important}
+@media(max-width:850px){#vehicleDetailOverlay .vehicle-detail-card{height:76dvh!important;max-height:94dvh!important;border-radius:20px 20px 0 0!important}}
+@media(min-width:851px){#vehicleDetailOverlay .vehicle-detail-card{height:min(82dvh,850px)!important;max-height:calc(100dvh - 36px)!important;width:min(620px,calc(100vw - 340px))!important;border-radius:20px!important}}
+
 </style>
 </head>
 <body class="menu-closed">
@@ -4539,7 +4562,7 @@ function openVehicleDetails(v){
  // GTFS-Realtime in Gdynia may omit route_id even when trip_id is present.
  // Gdynia endpoints resolve the actual route from trip_id / vehicle block;
  // keep a non-empty path segment instead of generating a broken // URL.
- const routeId=get(v,['routeId','route_id'])||(String(window.transportieCity||'gdansk')==='gdynia'?'gdynia':null);
+ const routeId=get(v,['routeId','route_id'])||(String(window.transportieCity||'gdansk')==='gdynia'?'gdynia':(get(v,['tripId','trip_id'])?'unknown':null));
  const tripId=get(v,['tripId','trip_id']);
  const fields=
   vehicleField('Linia',line)+
@@ -4786,7 +4809,7 @@ async function showDutyCourseOnMap(course,vehicleCode){
  const routePins=L.layerGroup();vehicleDutyRoutePins=routePins;
  locatedStops.forEach((stop,index)=>{
   const point=[Number(stop.lat),Number(stop.lon)];
-  L.circleMarker(point,{radius:index===0||index===locatedStops.length-1?6:4,color:'#087df0',weight:2,fillColor:'#087df0',fillOpacity:1}).bindTooltip(safe(stop.name||('Przystanek '+(index+1)))).addTo(routePins);
+  L.circleMarker(point,{radius:index===0||index===locatedStops.length-1?6:4,color:'#00a56a',weight:2,fillColor:'#00a56a',fillOpacity:1}).bindTooltip(safe(stop.name||('Przystanek '+(index+1)))).addTo(routePins);
  });
  routePins.addTo(map);
  const bounds=vehicleRoutePolyline.getBounds();
@@ -4804,7 +4827,7 @@ async function loadVehicleDuty(routeId,service,tripId){
  const requestedVehicleCode=String(selectedVehicleCode||'');
  const box=document.getElementById('vehicleBrigadeCourses');if(!box)return;
  const city=String(window.transportieCity||'gdansk');
- if(routeId==null||(!service&&!tripId)){box.innerHTML='<div class="vehicle-detail-empty">GPS nie przekazał identyfikatora brygady ani kursu, więc nie można dopasować rozkładu.</div>';return;}
+ if((routeId==null&&!tripId)||(!service&&!tripId)){box.innerHTML='<div class="vehicle-detail-empty">GPS nie przekazał identyfikatora brygady ani kursu, więc nie można dopasować rozkładu.</div>';return;}
  const today=new Date().toLocaleDateString('sv-SE',{timeZone:'Europe/Warsaw'});
  const cacheKey=city+':'+today+':'+String(routeId)+':'+String(service||'')+':'+String(tripId||'');
  try{
@@ -4814,7 +4837,7 @@ async function loadVehicleDuty(routeId,service,tripId){
   if(!data){
    let request=vehicleDutyBrowserInflight.get(cacheKey);
    if(!request){
-    request=(async()=>{const response=await fetch('/api/vehicle-duty/'+encodeURIComponent(routeId||'')+'/'+encodeURIComponent(service||'—')+'?city='+encodeURIComponent(window.transportieCity||'gdansk')+'&trip_id='+encodeURIComponent(tripId||''),{cache:'no-store'});const payload=await response.json();if(!response.ok)throw new Error(payload.error||'Nie udało się pobrać rozkładu brygady.');vehicleDutyBrowserCache.set(cacheKey,{at:Date.now(),data:payload});while(vehicleDutyBrowserCache.size>80)vehicleDutyBrowserCache.delete(vehicleDutyBrowserCache.keys().next().value);return payload;})();
+    request=(async()=>{const response=await fetch('/api/vehicle-duty/'+encodeURIComponent(routeId||'unknown')+'/'+encodeURIComponent(service||'—')+'?city='+encodeURIComponent(window.transportieCity||'gdansk')+'&trip_id='+encodeURIComponent(tripId||''),{cache:'no-store',signal:AbortSignal.timeout(30000)});const payload=await response.json().catch(()=>({error:'Serwer zwrócił nieprawidłową odpowiedź JSON.'}));if(!response.ok)throw new Error(payload.error||'Nie udało się pobrać rozkładu brygady.');vehicleDutyBrowserCache.set(cacheKey,{at:Date.now(),data:payload});while(vehicleDutyBrowserCache.size>80)vehicleDutyBrowserCache.delete(vehicleDutyBrowserCache.keys().next().value);return payload;})();
     vehicleDutyBrowserInflight.set(cacheKey,request);
    }
    try{data=await request;}finally{if(vehicleDutyBrowserInflight.get(cacheKey)===request)vehicleDutyBrowserInflight.delete(cacheKey);}
@@ -4933,7 +4956,7 @@ async function loadVehicleDuty(routeId,service,tripId){
   if(currentIndex<0){const note=box.querySelector('.vehicle-duty-current-note');if(note)note.textContent='Aktualnie nie trwa żaden kurs według godzin rozkładowych.';}
  }catch(error){box.innerHTML='<div class="vehicle-detail-empty">'+safe(error.message||'Błąd pobierania danych ZTM.')+'</div>';}
 }
-function updateVehicleDetailsLive(v){if(!v||String(selectedVehicleCode)!==String(v.vehicleCode||''))return;const meta=document.querySelector('#vehicleDetailContent .vehicle-detail-meta');if(!meta)return;const delay=formatDelaySeconds(vehicleValue(v,['delayInSeconds','delay'])),speed=vehicleValue(v,['speed','speedKmh','velocity']),fleet=vehicleValue(v,['vehicleCode','fleetNumber']),brigade=brigadeFor(v);meta.innerHTML='<strong>#'+safe(fleet||'—')+'</strong><span>·</span><span>'+(String(window.transportieCity||'gdansk')==='gdynia'?'Blok GTFS ':'Brygada ')+safe(brigade)+'</span><span>·</span><span>'+safe(speed==null?'—':String(speed)+' km/h')+'</span><span>·</span><span>'+safe(delay)+'</span><span>·</span><span>GPS ZTM: '+safe(formatZtmTimestamp(vehicleValue(v,['generated','dataGenerated','DataGenerated']))||'—')+'</span>';}
+function updateVehicleDetailsLive(v){if(!v||String(selectedVehicleCode)!==String(v.vehicleCode||''))return;const meta=document.querySelector('#vehicleDetailContent .vehicle-detail-meta');if(!meta)return;const gdynia=String(window.transportieCity||'gdansk')==='gdynia',delay=formatDelaySeconds(vehicleValue(v,['delayInSeconds','delay'])),speed=vehicleValue(v,['speed','speedKmh','velocity']),fleet=vehicleValue(v,['vehicleCode','fleetNumber']),brigade=brigadeFor(v);meta.innerHTML='<strong>#'+safe(fleet||'—')+'</strong><span>·</span><span>'+(gdynia?'Blok GTFS ':'Brygada ')+safe(brigade)+'</span><span>·</span><span>'+safe(speed==null?'—':String(speed)+' km/h')+'</span><span>·</span><span>'+safe(delay)+'</span><span>·</span><span>GPS '+(gdynia?'ZKM':'ZTM')+': '+safe(formatZtmTimestamp(vehicleValue(v,['generated','dataGenerated','DataGenerated']))||'—')+'</span>';}
 function selectVehicleTab(tab,button){const root=document.getElementById('vehicleDetailContent');if(!root)return;root.querySelectorAll('[data-vehicle-tab]').forEach(x=>x.classList.toggle('active',x===button));root.querySelectorAll('[data-vehicle-panel]').forEach(x=>x.classList.toggle('active',x.getAttribute('data-vehicle-panel')===tab));}
 window.selectVehicleTab=selectVehicleTab;
 window.openVehicleDetails=openVehicleDetails;window.closeVehicleDetails=closeVehicleDetails;
