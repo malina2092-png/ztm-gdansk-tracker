@@ -3825,6 +3825,13 @@ body.vehicle-detail-open #map{
   display:block!important;visibility:visible!important;opacity:1!important;
   pointer-events:auto!important;touch-action:pan-x pan-y!important;
 }
+body.vehicle-detail-open #mapa.active,
+body.vehicle-detail-open #mapa.active .map-layout,
+body.vehicle-detail-open #mapa.active .map-layout>.surface,
+body.vehicle-detail-open #mapa.active #map{
+  width:100vw!important;height:100dvh!important;min-height:100dvh!important;
+  display:block!important;visibility:visible!important;opacity:1!important;
+}
 body.vehicle-detail-open .vehicle-detail-overlay,
 body.vehicle-detail-open .vehicle-detail-overlay.open{
   z-index:5000!important;pointer-events:none!important;background:transparent!important;
@@ -4431,6 +4438,11 @@ function openVehicleDetails(v){
  if(vehicleRoutePolyline&&map){map.removeLayer(vehicleRoutePolyline);vehicleRoutePolyline=null;}
  const overlay=document.getElementById('vehicleDetailOverlay'),content=document.getElementById('vehicleDetailContent');
  if(!overlay||!content)return;
+ // Always put the live map underneath the vehicle sheet, even when
+ // the vehicle was opened from the search, departures or another panel.
+ document.querySelectorAll('main section').forEach(section=>section.classList.toggle('active',section.id==='mapa'));
+ document.body.classList.remove('panel-open','map-controls-hidden');
+ if(window.innerWidth<=850)document.querySelectorAll('#bottomNav button').forEach(button=>button.classList.toggle('active',String(button.getAttribute('onclick')||'').includes("'mapa'")));
  const info=v.fleetInfo&&typeof v.fleetInfo==='object'?v.fleetInfo:{};
  const get=(obj,keys)=>vehicleValue(obj,keys);
  const line=get(v,['routeShortName','route','line']);
@@ -7860,6 +7872,40 @@ async def get_vehicle_route(route_id: str, trip_id: str, lat: float = None, lon:
             scheduled_by_sequence = {}
             schedule_match = "error: " + str(schedule_error)[:120]
             schedule_diagnostics["error"] = str(schedule_error)[:220]
+
+        # Final fallback: resolve the exact static GTFS trip and read its
+        # stop_times directly when the live API feeds do not contain this trip.
+        if not matches and not trip_schedule and wanted_trip_id:
+            try:
+                gtfs_stops, gtfs_trips = await asyncio.gather(_gdansk_gtfs_table("stops.txt"), _gdansk_gtfs_table("trips.txt"))
+                static_trip = next((item for item in gtfs_trips if _norm_gtfs_id(item.get("trip_id")) == wanted_trip_id and (not wanted_route_id or _norm_gtfs_id(item.get("route_id")) == wanted_route_id)), None)
+                if static_trip and _gtfs_feed_bytes:
+                    names = {_norm_gtfs_id(item.get("stop_id")): str(item.get("stop_name") or "Przystanek") for item in gtfs_stops}
+                    static_rows = []
+                    with zipfile.ZipFile(io.BytesIO(_gtfs_feed_bytes)) as gtfs_zip:
+                        filename = next((name for name in gtfs_zip.namelist() if name == "stop_times.txt" or name.endswith("/stop_times.txt")), None)
+                        if filename:
+                            with gtfs_zip.open(filename) as raw:
+                                for item in csv.DictReader(io.TextIOWrapper(raw, encoding="utf-8-sig", newline="")):
+                                    if _norm_gtfs_id(item.get("trip_id")) != wanted_trip_id:
+                                        continue
+                                    sid = _norm_gtfs_id(item.get("stop_id"))
+                                    try: sequence = int(float(item.get("stop_sequence") or 0))
+                                    except (TypeError, ValueError): sequence = 0
+                                    clock = str(item.get("departure_time") or item.get("arrival_time") or "").strip()
+                                    static_rows.append({"stopId":sid,"stopSequence":sequence,"passenger":True,"_name":names.get(sid,"Przystanek"),"_time":clock[:5] if clock else None})
+                    static_rows.sort(key=lambda item:item["stopSequence"])
+                    if static_rows:
+                        matches = static_rows
+                        for item in static_rows:
+                            sid=item["stopId"]
+                            if item.get("_time"):
+                                scheduled_by_stop[sid]=item["_time"]
+                                scheduled_by_sequence[str(item["stopSequence"])]=item["_time"]
+                            stop_lookup.setdefault(sid,{"stopId":sid,"name":item["_name"],"code":"","lat":None,"lon":None,"isOnDemand":False})
+                        schedule_match="exactStaticGTFS-tripId"
+            except Exception as gtfs_fallback_error:
+                schedule_diagnostics["gtfsFallbackError"]=str(gtfs_fallback_error)[:180]
 
         # Last-resort route source: stopTimes itself carries the ordered
         # stop IDs for each trip/duty, so the route card must not stay empty
