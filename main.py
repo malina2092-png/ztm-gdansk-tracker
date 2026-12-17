@@ -7922,12 +7922,35 @@ async def get_vehicle_route(route_id: str, trip_id: str, lat: float = None, lon:
             ]
             matches.sort(key=lambda row: int(row.get("stopSequence") or 0))
 
+        # Some realtime stop records contain IDs but no usable names.
+        # Resolve those IDs against the official GTFS stops table rather than
+        # exposing the generic "Przystanek" placeholder in the route card.
+        gtfs_stop_names = {}
+        if matches and any(
+            not stop_lookup.get(_norm_gtfs_id(row.get("stopId", row.get("stop_id"))), {}).get("name")
+            or str(stop_lookup.get(_norm_gtfs_id(row.get("stopId", row.get("stop_id"))), {}).get("name") or "").strip().casefold() == "przystanek"
+            for row in matches
+        ):
+            try:
+                gtfs_stop_rows = await _gdansk_gtfs_table("stops.txt")
+                gtfs_stop_names = {
+                    _norm_gtfs_id(item.get("stop_id")): str(item.get("stop_name") or "").strip()
+                    for item in gtfs_stop_rows
+                    if item.get("stop_id") and item.get("stop_name")
+                }
+            except Exception as gtfs_names_error:
+                schedule_diagnostics["stopNamesFallbackError"] = str(gtfs_names_error)[:160]
+
         result = []
         for row in matches:
             if row.get("passenger") is False:
                 continue
-            sid = str(row.get("stopId", ""))
-            stop = stop_lookup.get(sid, {"stopId": sid, "name": "Przystanek", "code": "", "lat": None, "lon": None})
+            sid = str(row.get("stopId", row.get("stop_id", ""))).strip()
+            normalized_sid = _norm_gtfs_id(sid)
+            stop = stop_lookup.get(sid) or stop_lookup.get(normalized_sid) or {"stopId": sid, "name": "", "code": "", "lat": None, "lon": None}
+            stop_name = str(stop.get("name") or "").strip()
+            if not stop_name or stop_name.casefold() == "przystanek":
+                stop_name = str(row.get("_name") or gtfs_stop_names.get(normalized_sid) or "Przystanek").strip()
             sequence_key = str(row.get("stopSequence", row.get("stop_sequence", ""))).strip().replace(".0", "")
             time_value = scheduled_by_stop.get(str(sid).strip().replace(".0", "")) or scheduled_by_sequence.get(sequence_key)
             scheduled_time = None
@@ -7951,7 +7974,7 @@ async def get_vehicle_route(route_id: str, trip_id: str, lat: float = None, lon:
                     pass
             result.append({
                 "stopId": sid,
-                "name": stop["name"],
+                "name": stop_name,
                 "code": stop["code"],
                 "sequence": row.get("stopSequence"),
                 "lat": stop["lat"],
