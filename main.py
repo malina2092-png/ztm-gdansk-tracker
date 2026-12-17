@@ -8283,7 +8283,7 @@ async def get_vehicle_duty(route_id: str, vehicle_service: str, city: str = "gda
     global _stops_cache, _stops_loaded_at, _stop_times_cache
     try:
         today = datetime.now(ZoneInfo("Europe/Warsaw")).strftime("%Y-%m-%d")
-        response_key = today + ":" + str(route_id) + ":" + str(vehicle_service)
+        response_key = today + ":" + str(route_id) + ":" + str(vehicle_service) + ":" + str(trip_id or "")
         response_cached = _vehicle_duty_response_cache.get(response_key)
         if response_cached and time.time() - response_cached.get("loaded_at", 0) < 1800:
             return {**response_cached["data"], "cached": True}
@@ -8329,13 +8329,34 @@ async def get_vehicle_duty(route_id: str, vehicle_service: str, city: str = "gda
         def norm(value):
             return str(value).strip().replace(".0", "") if value is not None else ""
         wanted_service = norm(vehicle_service)
-        duty_rows = [row for row in cached.get("records", [])
-                     if isinstance(row, dict) and norm(row.get("busServiceName") or
-                        row.get("bus_service_name") or row.get("vehicleService") or
-                        row.get("vehicle_service")) == wanted_service]
+        route_rows = [row for row in cached.get("records", []) if isinstance(row, dict)]
+        duty_rows = [row for row in route_rows
+                     if norm(row.get("busServiceName") or row.get("bus_service_name") or
+                             row.get("vehicleService") or row.get("vehicle_service")) == wanted_service]
+        # GPS may identify the active trip correctly while its vehicleService
+        # differs from the value used by the static stopTimes feed. In that case,
+        # resolve the trip first and use its service assignment; if that is absent,
+        # still show the active trip instead of an empty vehicle card.
+        if not duty_rows and trip_id:
+            wanted_trip = norm(trip_id)
+            trip_rows = [row for row in route_rows
+                         if norm(row.get("tripId") or row.get("trip_id")) == wanted_trip]
+            if trip_rows:
+                matched_service = next((norm(row.get("busServiceName") or row.get("bus_service_name") or
+                                             row.get("vehicleService") or row.get("vehicle_service"))
+                                        for row in trip_rows
+                                        if norm(row.get("busServiceName") or row.get("bus_service_name") or
+                                                row.get("vehicleService") or row.get("vehicle_service"))), "")
+                if matched_service:
+                    duty_rows = [row for row in route_rows
+                                 if norm(row.get("busServiceName") or row.get("bus_service_name") or
+                                         row.get("vehicleService") or row.get("vehicle_service")) == matched_service]
+                if not duty_rows:
+                    duty_rows = trip_rows
         if not duty_rows:
             return {"date": today, "vehicleService": vehicle_service, "courses": [],
-                    "count": 0, "source": "ZTM stopTimes"}
+                    "count": 0, "source": "ZTM stopTimes",
+                    "error": "Nie znaleziono brygady ani kursu GPS w rozkładzie ZTM dla tej linii."}
         stop_lookup = {}
         for item in _stops_cache:
             if not isinstance(item, dict):
