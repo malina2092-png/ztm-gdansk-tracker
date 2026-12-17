@@ -8927,3 +8927,26 @@ async def get_departures(stop_id: str, city: str = "gdansk"):
                 errors.append(endpoint.rsplit("/", 1)[-1] + ": pusta lista odjazdów")
             except Exception as error:
                 errors.append(endpoint.rsplit("/", 1)[-1] + ": " + str(error)[:140])
+
+
+/* Karta pojazdu nad aktywną mapą: gesty poza kartą trafiają do Leaflet. */
+body.vehicle-detail-open .vehicle-detail-overlay,
+body.vehicle-detail-open .vehicle-detail-overlay.open{
+  pointer-events:none!important;
+  background:transparent!important;
+}
+body.vehicle-detail-open .vehicle-detail-overlay .vehicle-detail-backdrop{
+  pointer-events:none!important;
+  background:transparent!important;
+  backdrop-filter:none!important;
+}
+body.vehicle-detail-open .vehicle-detail-overlay .vehicle-detail-card{
+  pointer-events:auto!important;
+  touch-action:pan-y!important;
+}
+body.vehicle-detail-open #mapa,
+body.vehicle-detail-open #mapa .map-layout,
+body.vehicle-detail-open #map{
+  pointer-events:auto!important;
+  touch-action:pan-x pan-y!important;
+}
