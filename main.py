@@ -4656,7 +4656,7 @@ async function loadVehicleRouteStops(routeId,tripId,vehicleCode,vehicle,forceRef
    let request=vehicleRouteDataInflight.get(routeCacheKey);
    if(!request){
     request=(async()=>{
-     const routeResponse=await fetch('/api/vehicle-route/'+encodeURIComponent(routeId)+'/'+encodeURIComponent(tripId)+query,{cache:'no-store',signal:AbortSignal.timeout(25000)});
+     const routeResponse=await fetch('/api/vehicle-route/'+encodeURIComponent(routeId)+'/'+encodeURIComponent(tripId)+query,{cache:'no-store',signal:AbortSignal.timeout(60000)});
      const routePayload=await routeResponse.json();
      if(!routeResponse.ok)throw new Error(routePayload.error||'Błąd pobierania rozkładu');
      vehicleRouteDataCache.set(routeCacheKey,{at:Date.now(),data:routePayload});
@@ -4845,7 +4845,7 @@ async function loadVehicleDuty(routeId,service,tripId){
   if(!data){
    let request=vehicleDutyBrowserInflight.get(cacheKey);
    if(!request){
-    request=(async()=>{const response=await fetch('/api/vehicle-duty/'+encodeURIComponent(routeId||'')+'/'+encodeURIComponent(service||'—')+'?city='+encodeURIComponent(window.transportieCity||'gdansk')+'&trip_id='+encodeURIComponent(tripId||''),{cache:'no-store',signal:AbortSignal.timeout(30000)});const payload=await response.json().catch(()=>({error:'Serwer zwrócił nieprawidłową odpowiedź JSON.'}));if(!response.ok)throw new Error(payload.error||'Nie udało się pobrać rozkładu brygady.');vehicleDutyBrowserCache.set(cacheKey,{at:Date.now(),data:payload});while(vehicleDutyBrowserCache.size>80)vehicleDutyBrowserCache.delete(vehicleDutyBrowserCache.keys().next().value);return payload;})();
+    request=(async()=>{const response=await fetch('/api/vehicle-duty/'+encodeURIComponent(routeId||'')+'/'+encodeURIComponent(service||'—')+'?city='+encodeURIComponent(window.transportieCity||'gdansk')+'&trip_id='+encodeURIComponent(tripId||''),{cache:'no-store',signal:AbortSignal.timeout(90000)});const payload=await response.json().catch(()=>({error:'Serwer zwrócił nieprawidłową odpowiedź JSON.'}));if(!response.ok)throw new Error(payload.error||'Nie udało się pobrać rozkładu brygady.');vehicleDutyBrowserCache.set(cacheKey,{at:Date.now(),data:payload});while(vehicleDutyBrowserCache.size>80)vehicleDutyBrowserCache.delete(vehicleDutyBrowserCache.keys().next().value);return payload;})();
     vehicleDutyBrowserInflight.set(cacheKey,request);
    }
    try{data=await request;}finally{if(vehicleDutyBrowserInflight.get(cacheKey)===request)vehicleDutyBrowserInflight.delete(cacheKey);}
