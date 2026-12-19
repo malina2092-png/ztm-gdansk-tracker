@@ -5341,7 +5341,7 @@ async function updateVehicles(){
  vehiclesUpdateInFlight=true;
  try{
   setGpsConnectionStatus("connecting");
-  const response=await fetch('/api/live?city='+encodeURIComponent(requestedCity||'gdansk'),{cache:'no-store',signal:AbortSignal.timeout(25000)});
+  const response=await fetch('/api/live?city='+encodeURIComponent(requestedCity||'gdansk'),{cache:'no-store',signal:AbortSignal.timeout(45000)});
   const data=await response.json().catch(()=>({error:'Serwer zwrócił nieprawidłową odpowiedź JSON.'}));
   if(requestedCity!==window.transportieCity)return;
   if(!response.ok||data.error)throw new Error(data.error||('Błąd API GPS ('+response.status+')'));
@@ -6172,7 +6172,7 @@ async def _live_uncached():
         "User-Agent": "Transportie/1.0 (ZTM Gdansk GTFS-Realtime)",
     }
     try:
-        async with httpx.AsyncClient(timeout=httpx.Timeout(16.0, connect=6.0),
+        async with httpx.AsyncClient(timeout=httpx.Timeout(35.0, connect=8.0),
                                      follow_redirects=True, headers=headers) as client:
             # Keep the proven ZTM GPS v2 feed as the primary live source.
             # GTFS-Realtime remains available as a fallback if GPS v2 is unavailable.
